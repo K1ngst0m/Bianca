@@ -19,7 +19,13 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 4 requires `{data}/game/ready-4`, `disc.iso` and `play`. The build checks all three paths. Setup writes the marker last. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 5 requires `{data}/game/ready-5`, `disc.iso` and `play`. The build checks all three paths. Setup writes the marker last. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+
+## Check the world map
+
+In a 1920×1080 window, enable 16:9 and open the world map with Square (Q by default) while travelling outdoors. The map and feather cursor should match the 4:3 view, with 240 black pixels on each side. Close the map and check that the scenery fills the window again. Repeat with Retro 240p and CRT enabled.
+
+For a frame comparison, use the [Japanese replay](../qa/README.md) at 1126668 (outdoors) and 1127019 (map). Compare the actual window, since the internal frame buffer does not include the presentation viewport.
 
 ## Identify inputs
 

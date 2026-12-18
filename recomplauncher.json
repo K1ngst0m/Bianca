@@ -17,7 +17,7 @@
   "prepare": {
     "program": ["DQ5-v0.0.1-preview-Linux-x64.AppImage", "dq5"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-4", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-5", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {

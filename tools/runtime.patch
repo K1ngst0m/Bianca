@@ -156,7 +156,7 @@ index dd2fdf1..227824b 100644
      std::size_t chars = std::max(kTitleText.size(), kHint.size());
      for (int i = 0; i < kEntries; ++i) {
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..c5aea62 100644
+index 419c9cc..2d2e574 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -56,6 +56,8 @@
@@ -298,6 +298,21 @@ index 419c9cc..c5aea62 100644
      if (g_menu_redraw) menu_show_again();
      if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
          std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
+@@ -1410,12 +1456,12 @@ void poll() {
+
+ void show_pixels(const std::uint32_t *rgba, std::uint32_t w, std::uint32_t h) {
+     static bool tex_wide = false;
+-    if (w != g_tex_w || h != g_tex_h || tex_wide != ps2::g_options.widescreen) {
++    if (w != g_tex_w || h != g_tex_h || tex_wide != ps2::gs::wide_display()) {
+         if (w != g_tex_w || h != g_tex_h) {
+             if (g_texture) SDL_DestroyTexture(g_texture);
+             g_texture = SDL_CreateTexture(g_renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, static_cast<int>(w), static_cast<int>(h));
+         }
+-        tex_wide = ps2::g_options.widescreen;  // the quick menu can switch it while the game runs
++        tex_wide = ps2::gs::wide_display();  // the quick menu can switch it while the game runs
+         SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
+         g_tex_w = w;
+         g_tex_h = h;
 @@ -1484,13 +1530,21 @@ void wait_until(std::uint64_t target) {
 
  void pace() {
@@ -377,8 +392,20 @@ index 419c9cc..c5aea62 100644
      const bool threads = !std::getenv("PS2_ONE_THREAD") && !std::getenv("PS2_TIME") && ps2::g_options.frames_dir.empty();
      if (!threads) {
          ps2::g_options.on_vblank = on_vblank;
+diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
+index e45bb27..2f8ac56 100644
+--- a/runtime/include/ps2/system.hpp
++++ b/runtime/include/ps2/system.hpp
+@@ -103,6 +103,7 @@ struct Options {
+ };
+
+ extern Options g_options;
++namespace gs { bool wide_display(); }
+
+ struct ThreadContext {
+     Reg128 r[32];
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..e8437fd 100644
+index 432d5a2..95c53cf 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
 @@ -88,6 +88,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
@@ -392,8 +419,12 @@ index 432d5a2..e8437fd 100644
  // PS2_BLIT_CHECK=<file>: a second present pass from that WGSL file (the blit to compare with, e.g. blit.wgsl before a change), drawn
  // with g_blit into two textures of the window's size after every timed present of a PS2_GPU_PROFILE window run; the bytes are compared
  // and a line "[blit-check]" says how many window pixels differ (a measuring aid for changes to blit.wgsl: they must give the same pixels)
-@@ -3824,7 +3828,7 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
-     const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+@@ -3821,10 +3825,10 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+     rd.timestampWrites = timestamps;
+     WGPURenderPassEncoder rp = wgpuCommandEncoderBeginRenderPass(enc, &rd);
+     const float w = static_cast<float>(g_surface_width), h = static_cast<float>(g_surface_height);
+-    const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
++    const float aspect = wide_display() ? 16.0f / 9.0f : 4.0f / 3.0f;
      const float vw = std::min(w, h * aspect), vh = vw / aspect;
      wgpuRenderPassEncoderSetViewport(rp, (w - vw) * 0.5f, (h - vh) * 0.5f, vw, vh, 0.0f, 1.0f);
 -    wgpuRenderPassEncoderSetPipeline(rp, pipeline ? pipeline : g_blit);
@@ -464,27 +495,45 @@ index 432d5a2..e8437fd 100644
      if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
          std::string ref_text;
          if (std::FILE *f = os::open(path.c_str(), "rb")) {
-@@ -6774,7 +6818,7 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6772,9 +6816,9 @@ void set_scale(std::uint32_t new_scale) {
+         const std::uint32_t param = display_params(g_last_src, current);
+         push_display(g_last_src, current, param);
          const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
-         const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+-        const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
++        const float aspect = wide_display() ? 16.0f / 9.0f : 4.0f / 3.0f;
          const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
 -        const std::uint32_t blit[8] = {g_last_src.width * g_scale, g_last_src.height * g_scale, current, previous, 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
 +        const std::uint32_t blit[8] = {g_last_src.width * g_scale, g_last_src.height * g_scale, current, previous, 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options() | (g_last_src.odd_field ? 0x80000000u : 0u)};
          wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
          ++g_field;
          g_have_previous = true;
-@@ -6874,7 +6918,7 @@ bool present(const DisplaySource &src) {
+@@ -6817,7 +6861,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
+     const DisplayOverlay &o = src.overlay;
+     const std::uint32_t words[29] = {src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby,
+                                      static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height, g_surface_width, g_surface_height,
+-                                     g_options.widescreen ? 1u : 0u, ps2::video_options(), g_scale, g_overlay.on ? 1u : 0u, g_overlay.x, g_overlay.y, g_overlay.width, g_overlay.height, g_picture_epoch};
++                                     wide_display() ? 1u : 0u, ps2::video_options(), g_scale, g_overlay.on ? 1u : 0u, g_overlay.x, g_overlay.y, g_overlay.width, g_overlay.height, g_picture_epoch};
+     std::memcpy(key, words, sizeof words);
+ }
+
+@@ -6872,9 +6916,9 @@ bool present(const DisplaySource &src) {
+     const std::uint32_t param = display_params(src, current);
+     push_display(src, current, param);
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
-     const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+-    const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
++    const float aspect = wide_display() ? 16.0f / 9.0f : 4.0f / 3.0f;
      const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
 -    const std::uint32_t blit[8] = {src.width * g_scale, src.height * g_scale, current, previous, blend ? 1u : 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
 +    const std::uint32_t blit[8] = {src.width * g_scale, src.height * g_scale, current, previous, blend ? 1u : 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options() | (src.odd_field ? 0x80000000u : 0u)};
      post::drain();  // the last picture is presented before this one's acquire
      std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
      post::g_blit_pending = true;
-@@ -7074,7 +7118,7 @@ bool present_again() {
+@@ -7072,9 +7116,9 @@ bool present_again() {
+     // the same picture as the last present (its fields are still in the scratch buffer: the game draws nothing while it waits), with the
+     // window's size and the picture look of now
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
-     const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+-    const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
++    const float aspect = wide_display() ? 16.0f / 9.0f : 4.0f / 3.0f;
      const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
 -    const std::uint32_t tail[3] = {static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
 +    const std::uint32_t tail[3] = {static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options() | (g_last_src.odd_field ? 0x80000000u : 0u)};
@@ -504,10 +553,45 @@ index 336b5b7..6952d8f 100644
 
  struct SurfaceTarget {
 diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
-index 9392958..819157e 100644
+index 9392958..a198638 100644
 --- a/runtime/src/gs/gs.cpp
 +++ b/runtime/src/gs/gs.cpp
-@@ -849,6 +849,41 @@ void transfer(const State &s, std::uint64_t dir) {
+@@ -40,6 +40,26 @@ bool any();  // PS2_TRACE_DRAWS is set: kick() looks at this flag instead of cal
+ }
+
+ State g_state;
++
++// Opening the atlas leaves the 3D world camera running behind it. Tag the
++// page that received the map, since drawing and scanout use different pages
++// and the four tiles may straddle two vertical blanks.
++static bool atlas_page[512]{};
++static bool showing_atlas = false;
++
++bool wide_display() {
++    return g_options.widescreen && !showing_atlas;
++}
++
++static void select_display_page(std::uint64_t fb) {
++    showing_atlas = atlas_page[fb & 0x1ffu] &&
++        dq5_wide_camera.load(std::memory_order_relaxed) == 0x81a770;
++}
++
++static void reset_atlas() {
++    std::fill_n(atlas_page, 512, false);
++    showing_atlas = false;
++}
+ std::uint32_t g_setup_generation = 0;
+
+ void serve_state(const void *payload);
+@@ -623,6 +643,7 @@ void init() {
+ }
+
+ void render_reset() {
++    reset_atlas();
+ #ifdef PS2_GPU
+     g_seen_ranges.clear();
+     g_transfer_stale = false;
+@@ -849,6 +870,41 @@ void transfer(const State &s, std::uint64_t dir) {
 
  }
 
@@ -549,7 +633,7 @@ index 9392958..819157e 100644
  // Inlined into the PACKED run (write_packed_run): as a call of its own it cost the ship about 0.15 ms of the drawing thread a frame.
  [[gnu::always_inline]] static inline void kick(bool draw) {
      State &s = g_state;
-@@ -856,11 +891,43 @@ void transfer(const State &s, std::uint64_t dir) {
+@@ -856,11 +912,52 @@ void transfer(const State &s, std::uint64_t dir) {
      const int needed = prim == 0 ? 1 : (prim == 1 || prim == 2 || prim == 6) ? 2 : prim == 7 ? 1 : 3;
      if (s.count < needed) return;
      if (draw) {
@@ -569,7 +653,16 @@ index 9392958..819157e 100644
 +        const auto z = s.queue[0].z;
 +        const auto camera = (prim == 5 || prim == 6) && trace::g_path == 3 && (attr & 0x350) == 0x150
 +            ? dq5_wide_camera.load(std::memory_order_relaxed) : 0u;
++        if (prim == 5 && camera == 0x81a770 && z == 0xc80000) {
++            const auto tex = s.ctx[0].tex0;
++            // The feather uses the same page at 64x64. Only the 512x512
++            // indexed tiles identify an atlas rather than the ordinary sky.
++            if ((tex & 0x3fffu) == 0x3800 && ((tex >> 20) & 63u) == PSMT8 &&
++                ((tex >> 26) & 255u) == 0x99u && ((tex >> 37) & 0x3fffu) == 0x3f00)
++                atlas_page[s.ctx[0].frame & 0x1ffu] = true;
++        }
 +        if (prim == 5 && camera == 0x81a770 && z == 1 && world_strip(s)) {
++            atlas_page[s.ctx[0].frame & 0x1ffu] = false;
 +            State sky = s;
 +            // Add one repeat to avoid a negative U when the layer scrolls.
 +            // Both rasterizers consume these widened coordinates as floats.
@@ -596,7 +689,7 @@ index 9392958..819157e 100644
          }
          ++g_primitives;
      }
-@@ -1921,7 +1988,7 @@ double gpu_busy_ms() {
+@@ -1921,7 +2018,7 @@ double gpu_busy_ms() {
  #endif
  }
 
@@ -605,7 +698,12 @@ index 9392958..819157e 100644
 
  bool present() { return present(display_regs()); }
 
-@@ -1935,7 +2002,7 @@ bool present(const DisplayRegs &r) {
+@@ -1931,11 +2028,12 @@ bool present(const DisplayRegs &r) {
+     const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
+     if (circuit < 0) return true;
+     const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
++    select_display_page(fb);
+     const std::uint32_t magh = (static_cast<std::uint32_t>(disp >> 23) & 0xFu) + 1;
      const std::uint32_t width = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, height = display_height(disp, r.smode2);
      if (!width || !height || width > 2048 || height > 2048) return true;
      const gpu::DisplaySource src{(static_cast<std::uint32_t>(fb) & 0x1FFu) * 32, static_cast<std::uint32_t>(fb >> 9) & 0x3Fu, static_cast<std::uint32_t>(fb >> 15) & 0x1Fu,
@@ -614,6 +712,30 @@ index 9392958..819157e 100644
      return gpu::present(src);
  #else
      return false;
+@@ -1948,6 +2046,7 @@ bool display(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32
+     const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
+     if (circuit < 0) return false;
+     const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
++    select_display_page(fb);
+     const std::uint32_t fbp = static_cast<std::uint32_t>(fb) & 0x1FFu, fbw = static_cast<std::uint32_t>(fb >> 9) & 0x3Fu;
+     const std::uint32_t psm = static_cast<std::uint32_t>(fb >> 15) & 0x1Fu;
+     const std::uint32_t dbx = static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, dby = static_cast<std::uint32_t>(fb >> 43) & 0x7FFu;
+@@ -2016,6 +2115,7 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+         const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
+         if (circuit < 0) return false;
+         const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
++        select_display_page(fb);
+         const std::uint32_t magh = (static_cast<std::uint32_t>(disp >> 23) & 0xFu) + 1;
+         const std::uint32_t w = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, h = display_height(disp, r.smode2);
+         if (!w || !h || w > 2048 || h > 2048) return false;
+@@ -2302,6 +2402,7 @@ void render_state(ps2::state::Stream &s) {
+     s.pod(g_siglblid);
+     if (s.version() >= 9) s.pod(g_finish_pending);
+     else g_finish_pending = 0;
++    if (s.loading()) reset_atlas();
+     if (s.loading()) g_finish_queued = 0;   // a state keeps the event that is on its way, not the ones queued behind it
+     s.pod(g_primitives);
+     s.pod(g_odd_field);
 diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
 index b394800..30658ed 100644
 --- a/runtime/src/gs/gs.hpp
