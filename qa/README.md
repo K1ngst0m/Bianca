@@ -516,3 +516,52 @@ python3 -B qa/check.py lint qa/jp-assisted-elheaven.txt 6909 >/dev/null
 python3 -B qa/export.py crown464 --after crown426 | cmp - qa/jp-assisted-carpet.txt
 python3 -B qa/check.py lint qa/jp-assisted-carpet.txt 9069 >/dev/null
 ```
+
+`jp-assisted-zenith.txt` runs 26178 steps from `crown464` at 1797576 to `crown561` at 1823754. Keep 8x EXP, 6x gold and 4x speed. Fight on the first floor at 1798655. Rex attacks at 1800009. After both twins reach level 9, heal the party and follow the red path at 1806849 to the west stairs at 1808363. Collect the mini medal at 1813743 and turn the camera to see the next doorway at 1815995. Reach the roof at 1822344. Talk to the Zenithian at 1822523, then investigate the staff at the foot of the broken stairs. Rex gets the Magma Staff at 1823480.
+
+```sh
+python3 -B qa/export.py crown561 --after crown464 | cmp - qa/jp-assisted-zenith.txt
+python3 -B qa/check.py lint qa/jp-assisted-zenith.txt 26178 >/dev/null
+```
+
+`jp-assisted-magma.txt` runs 6995 steps from `crown561` at 1823754 to `crown579` at 1830749. Keep 8x EXP, 6x gold and 4x speed. Fly to the northern church, then cross the channel by carpet. The underwater castle is visible from the landing at 1827824. Face the mountain and select the Magma Staff from Rex at 1828286. See the eruption at 1829003 and the open cave at 1829592. Return to the field at 1830424 and enter the mine at 1830749.
+
+```sh
+python3 -B qa/export.py crown579 --after crown561 | cmp - qa/jp-assisted-magma.txt
+python3 -B qa/check.py lint qa/jp-assisted-magma.txt 6995 >/dev/null
+```
+
+`jp-assisted-mine.txt` runs 27888 steps from `crown579` at 1830749 to `crown655` at 1858637. Follow the carts across B2. Throw the lower eastern switch at 1836569 and land by the stairs at 1837441. Cross the falls at 1843107. Defeat three dragon warriors for 9120 EXP each at 1848370 and 1458 gold at 1854827. The spring restores the party at 1855881. Select empty record 13 at 1857889 and finish the church save at 1858637. Keep the prior card and records 11 and 12.
+
+```sh
+python3 -B qa/export.py crown655 --after crown579 | cmp - qa/jp-assisted-mine.txt
+python3 -B qa/check.py lint qa/jp-assisted-mine.txt 27888 >/dev/null
+```
+
+`jp-assisted-rails.txt` runs 28040 steps from `crown655` at 1858637 to `crown719` at 1886677. Free the looping passenger at 1862313 and speak to Pusan at 1864565. He follows the family at 1868147. Ride the pivot track at 1878085, restore the lower switch at 1879237 and reach the ladder at 1881142. Take the tall cart at 1881610, couple with the engine at 1883922 and descend through the water at 1885711. Arrive in submerged Zenithia at 1886677.
+
+```sh
+python3 -B qa/export.py crown719 --after crown655 | cmp - qa/jp-assisted-rails.txt
+python3 -B qa/check.py lint qa/jp-assisted-rails.txt 28040 >/dev/null
+```
+
+`jp-assisted-vision.txt` runs 21955 steps from `crown719` at 1886677 to `crown762` at 1908632. Search the carpet behind the throne at 1890017. Enter the stairs at 1890553 and descend the ladder at 1890795. Pusan finds the empty pedestal at 1891497. The vision begins with Zenithia in the sky at 1893907. Follow the falling orb at 1896130 and 1897716, Bianca at 1899019, Pankraz at 1901361 and Gema at 1905013. These are flashbacks. The orb shatters at 1905465. Return to the empty altar at 1907125 and Zoom to Port Selmi at 1908243.
+
+```sh
+python3 -B qa/export.py crown762 --after crown719 | cmp - qa/jp-assisted-vision.txt
+python3 -B qa/check.py lint qa/jp-assisted-vision.txt 21955 >/dev/null
+```
+
+`jp-assisted-lost-woods.txt` runs 9225 steps from `crown762` at 1908632 to `crown787b` at 1917857. Keep 8x EXP, 6x gold and 4x speed. The initial detour from Port Selmi reaches the paired towers. Select Salabona at 1912861 and check the tower and town at 1913263. Cross the swamp by carpet and land on the second bridge at 1915838. Walk south past the ridge and escape from the two bombs. Enter the woods at 1917857.
+
+```sh
+python3 -B qa/export.py crown787b --after crown762 | cmp - qa/jp-assisted-lost-woods.txt
+python3 -B qa/check.py lint qa/jp-assisted-lost-woods.txt 9225 >/dev/null
+```
+
+`jp-assisted-horn.txt` runs 21865 steps from `crown787b` at 1917857 to `crown825` at 1939722. Pass the cabin and turn east above the pond. Defeat four dancing jewels at 1926490 for 2560 EXP at 1926704 and 4800 gold at 1927913. Rex spots someone by the fire at 1932166. Cross the lily pads at 1934490 and enter the village at 1935667. Reuse the childhood spiral staircase inputs on the adult party from 1937104 to 1938670. Speak with Powan and check Rex receiving the Fairy Horn at 1939411 in item slot 11.
+
+```sh
+python3 -B qa/export.py crown825 --after crown787b | cmp - qa/jp-assisted-horn.txt
+python3 -B qa/check.py lint qa/jp-assisted-horn.txt 21865 >/dev/null
+```

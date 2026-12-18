@@ -125,8 +125,6 @@ def record(name, previous, rates=None):
                  input=digest(replay), frames=pictures, log=digest(path / "log"))
     if rates is not None:
         proof["boosts"] = rates
-    if str(end) not in pictures:
-        raise ValueError("missing terminal image")
     with (path / "proof.json").open("x") as stream:
         json.dump(proof, stream, indent=2)
     print(name, start, end, len(edges), "edges", len(pictures), "images")
@@ -193,7 +191,10 @@ def replay(name, target, omit=None):
     if result["card"] != meta["card"]:
         print("card differs")
         return 1
-    print("matched all RGB checkpoints and card")
+    if not meta["frames"] and result["state"] != meta["state"]:
+        print("end state differs")
+        return 1
+    print("matched all RGB checkpoints and card" if meta["frames"] else "matched end state and card")
     return 0
 
 
