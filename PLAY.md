@@ -4,13 +4,13 @@
 
 ## What you need
 
-Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
+Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
 Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
 ## Download the player
 
-Get [v0.0.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.2-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.1.0-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.0-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.0.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.2-prev
 **Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.0.2-preview-Linux-x64.AppImage
-./DQ5-v0.0.2-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.1.0-preview-Linux-x64.AppImage
+./DQ5-v0.1.0-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -33,9 +33,9 @@ The extracted AppImage works without FUSE. Use the resulting `squashfs-root` dir
 1. Keep the extracted player folder somewhere writable. The launcher stores your game and saves there.
 2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2 on Linux. The client may need to load its public catalog on first use.
 3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
-4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button, boosts and mod setting. In v0.0.2-preview, to switch languages use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
+4. The launcher remembers your display, battle speed button, boosts, language and mod choices. To add a language, select **Game Settings → Change**, pick another supported disc and choose **Set Up**. Switch between installed languages without rebuilding.
 
-Use the **Saves** tab to back up and restore cards. The launcher leaves out the disc, build cache and F5 snapshots. The original v0.0.2-preview downloads cover regular cards only. If you use mods with those downloads, also copy `recompdata/saves` manually after quitting. New builds list each language's mod cards separately and add **Open Saves Folder** under Game Settings.
+Use the **Saves** tab to back up and restore regular and resource mod cards. The launcher excludes discs, caches and F5 snapshots. To copy your cards manually, quit the game and choose **Game Settings → Open Saves Folder**.
 
 Before upgrading, quit and back up the entire `recompdata` folder. Keep it in place while replacing the player files. If you see **Build It Again**, use the retained ISO. Select the original disc again if the copy is missing or damaged. You can retry interrupted setup.
 
@@ -50,9 +50,7 @@ In the extracted player folder, replace the example path with your disc. You can
 
 Run `./dq5` to play again, or `./dq5 --mode 240i --crt` for interlaced Retro mode. After an update, `./dq5 --prepare` rebuilds from the retained copy if necessary. See `./dq5 --help` for all options.
 
-## Languages in newer builds
-
-**The v0.0.2-preview downloads still require setup each time you change discs.** The following instructions apply to Windows and Linux players built from the current repository. See [Build from source](BUILD.md) for the separate Linux source launcher.
+## Languages
 
 Keep the same data folder when upgrading. Quit, back it up and run `./dq5 --prepare` once to rebuild from the retained disc. Add other languages with **Change → Set Up** or repeat setup with each disc. Allow 5 GB per language. No game data or translations are included.
 
@@ -158,7 +156,7 @@ For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallbac
 
 ## Character models
 
-Builds from current source support [custom models](docs/model-mods.md) for adult Bianca in her regular field outfit. The v0.0.2-preview downloads predate this feature. No models are bundled.
+You can [replace adult Bianca’s regular field model](docs/model-mods.md). No models are bundled.
 
 Quit the game. In RecompLauncher choose **Open Mods Folder**, create a `models` folder and put one file there as `active.bmodel`. Enable **Character model** and press **Play**. Leave **Local resource replacements** off unless you also want a DATA mod.
 
@@ -168,7 +166,7 @@ WebGPU replaces only complete matching field draws. Unrecognized outfits and inv
 
 ## Resource mods
 
-In **Game Settings**, choose **Open Mods Folder**. For v0.0.2-preview place replacements under `DATA/`. In newer builds use `ja/DATA/`, `zh/DATA/` or `en/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
+In **Game Settings**, choose **Open Mods Folder**. Place replacements under `ja/DATA/`, `zh/DATA/` or `en/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
 
 The source build can look up a resource's offset and length.
 

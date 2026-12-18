@@ -4,29 +4,29 @@ Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/19cf64f0-4840-4b20-9b0e-beb2d77d6eba
 
-**[Download v0.0.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.2-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Linux-x64.AppImage)
+**[Download v0.1.0-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.0-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Linux-x64.AppImage)
 
 ## Play
 
-Bring your own PS2 ISO or CHD. In v0.0.2-preview, your disc sets the language (Japanese, Chinese patch or English v1.2 DQ). You'll need Vulkan and 5 GB free.
+You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 
 - **Windows** · Extract the ZIP, open `dq5.exe` and select your disc.
 - **Linux** · Extract the tar.zst, run `./dq5 --prepare --game="disc.iso"`, then `./dq5`.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Games**, then choose **Set Up** and **Play**.
 
-**Source builds only** · Add each language once and switch on the next launch with F1.
+Add each disc once (Japanese, English v1.2 DQ or Chinese patch). Use **F1** or RecompLauncher to switch languages on restart. Each has its own saves.
 
 ## Features
 
-- Choose 2× HD, Retro 240p or 240i.
-- Compare five CRT filters with **F1**. Toggle with **F3**.
+- Play in 2× HD, Retro 240p or 240i.
+- Choose from five CRT filters in **F1**. Toggle with **F3**.
 - Expand supported scenes to 16:9.
 - Remap keyboard, mouse and controller inputs.
 - Set EXP, gold and game speed separately from 1× to 8× in **F1**.
 - Hold **F4** for faster battles.
-- Keep separate saves for each disc edition and mod setup.
+- Swap adult Bianca’s [field model](docs/model-mods.md) without changing your save.
 
-*Windows tested under Wine only. A full playthrough remains unverified.*
+*We completed the Japanese version with boosts. Both builds loaded the clear save. Windows testing used Wine only.*
 
 [Player guide](PLAY.md) · [Build from source](BUILD.md)
 

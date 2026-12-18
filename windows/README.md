@@ -1,6 +1,6 @@
 # Build the Windows x64 player
 
-Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
+Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
 
 ## Developer build
 
@@ -28,4 +28,4 @@ Extract to an empty local folder. From PowerShell, test a data path containing s
 
 The second setup should report **Already built**. Check `logs/run0.log` for Vulkan and WebGPU. Verify F1, CRT switching, ordinary saves and a cold restart. RecompLauncher uses the same arguments and data contract. The Windows manifest checks `game/play.exe` alongside the retained ISO, `game/ready-9` and `game/library-9`. The Linux manifest checks `game/play`. Both use the shared [compatibility version](../linux/version).
 
-The Windows build was tested with Wine 11.23 and Vulkan on Linux. Native Windows testing and full playthrough verification are pending.
+The Windows build was tested with Wine 11.23 and Vulkan on Linux. The Windows player loaded a Japanese clear save and resumed gameplay under Wine. Native Windows testing is pending.

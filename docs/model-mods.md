@@ -2,7 +2,7 @@
 
 Build a self-contained `.bmodel` from a rigged mesh and PNG textures you have permission to use. The packer runs offline with Python 3.11+ and Pillow. It needs no disc, game executable or original character model.
 
-Format v1 supports one target, `bianca-adult-normal` (target ID 1). This replaces adult Bianca in her regular field outfit. The game supplies the animation. Childhood, other outfits and other characters are outside this target. Use a build that implements model loading and a GPU renderer. The v0.0.2-preview downloads predate this interface.
+Format v1 supports one target, `bianca-adult-normal` (target ID 1). This replaces adult Bianca in her regular field outfit. The game supplies the animation. Childhood, other outfits and other characters are outside this target. Use Bianca v0.1.0-preview or later with WebGPU.
 
 ## Try the sample
 
