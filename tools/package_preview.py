@@ -24,7 +24,7 @@ SHOWCASE = {
     "docs/showcase/B064.png": (3370858, "ca92f91d7c5ff08456a808eae9c43331b881dc802aafba3dbdc23765bb4889e9"),
     "docs/showcase/B070.png": (2041061, "2473443aedc40af728fe97d5dc4b325faa870ad284410913cbc7beb734ecef0f"),
     "docs/showcase/B072.png": (2268985, "e77ba889fadfd8c3fdbd90386292b1803dcddf05e1b66550068de2b213e313e8"),
-    "docs/showcase/B077.png": (1088666, "1b919cf97a7a312d631455848fec45807c75ac6ff0271e96e96f880618577510"),
+    "docs/showcase/B008.png": (3150551, "bc2220e2cd68663acf288043e02651026149be34e939067c01a6d428e6933d45"),
     "docs/showcase/B078.png": (2913466, "4c466e9c482f1c05cdb0ca949779dc627b052b76c212ae1daeaef50d4e9fa948"),
     "docs/showcase/B080.png": (2583844, "d927fa6c32c9630f9522a318ebf7a5855f490b2c6ef20d03dcfb38e061501626"),
 }

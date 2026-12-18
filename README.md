@@ -39,7 +39,7 @@ Prefer the AppImage? [Play without a launcher](PLAY.md).
     <td width="33%"><a href="docs/showcase/B072.png"><img src="docs/showcase/B072.png" alt="B072 Reunion with the great sabrecat" width="100%"></a></td>
   </tr>
   <tr>
-    <td width="33%"><a href="docs/showcase/B077.png"><img src="docs/showcase/B077.png" alt="B077 A castle above the clouds" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/B008.png"><img src="docs/showcase/B008.png" alt="B008 A family thanks Pankraz at the docks" width="100%"></a></td>
     <td width="33%"><a href="docs/showcase/B078.png"><img src="docs/showcase/B078.png" alt="B078 On the road with the party" width="100%"></a></td>
     <td width="33%"><a href="docs/showcase/B080.png"><img src="docs/showcase/B080.png" alt="B080 An ice spell in the forest" width="100%"></a></td>
   </tr>
