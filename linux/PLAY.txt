@@ -4,11 +4,8 @@ This early build has not been verified through the end of the game.
 Back up your saves before updating.
 Use a PC with a Vulkan driver. The offline build kit targets Ubuntu 22.04 or newer.
 In RecompLauncher choose your Japanese, Chinese or English v1.2 DQ PS2 disc.
-A matching ISO or DVD CHD is required. One prepared edition is active at a time.
-Setup keeps a private ISO and builds native code. Allow 5 GB plus space for mods.
-Play opens the game. Use the game page for rendering, aspect, CRT, full screen,
-R3 speed and mods. Select another disc in setup to switch languages. Saves are
-separate for each edition. No internet, shell scripts or compiler install needed.
+Setup verifies your ISO or DVD CHD and builds native code offline.
+Allow 5 GB per language plus room for mods. Use Play to start the game.
 
 Outside RecompLauncher, run these in the extracted directory
   ./dq5 --prepare --game="/path with spaces/disc.iso"
@@ -21,10 +18,26 @@ every call to use a portable folder. The environment takes precedence. Otherwise
 the default is $XDG_DATA_HOME/dq5-pc or ~/.local/share/dq5-pc.
 Updates can rebuild from the retained copy with ./dq5 --prepare.
 
+Add each language once with Game Settings > Change > Set Up or repeat
+--prepare with another disc. Set Language to Last used to follow F1.
+Standalone commands
+  ./dq5 --list-languages
+  ./dq5 --language en
+Choose ja (Japanese), zh (Chinese) or en (English). Use F1 > Language,
+Left/Right and Enter to remember the next language or Esc to cancel.
+Save normally before you quit. Restart to switch. Each uses a separate card.
+
+Experimental card copy, only into a language with no card or backups yet
+  ./dq5 --language en --import-card-from ja
+Quit and back up both profiles first. This copies the entire card once. It never
+syncs progress or snapshots. Save to a new slot. Names may be unreadable or
+truncated. Use --kana with English and Japanese installed to fill missing kana
+in English. Turn off mods first. Allow room for one extra ISO.
+
 Open F1 and use Left or Right on the Boosts rows. EXP and Gold apply to battle
 rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
 never stacks. Set each from 1x (default) to 8x, or launch with --exp 2 --gold 3
---game-speed 2. The launcher remembers its choices. F1 changes last until exit.
+--game-speed 2. The launcher remembers its choices. F1 boosts reset on exit.
 Turning boosts off keeps any rewards already earned.
 
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
@@ -53,7 +66,7 @@ Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
 Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
 placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
 Open Mods Folder on the game page, put exact-size replacements at their original
-paths under DATA/, then enable local replacements. On the command line use --mods
+paths under ja/DATA, zh/DATA or en/DATA. Enable local replacements. Use --mods
 for that directory or --mod DIR for a different parent of DATA/. Mod sets use
 separate cards. Use the same mod options for card operations. Switch mods off or
 omit the flag to recover the original game and card. The original ISO is never

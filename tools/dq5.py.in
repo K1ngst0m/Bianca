@@ -4,7 +4,7 @@ import argparse
 import fcntl
 import shutil
 from mods import prepare
-from sources import DIGESTS, fingerprint
+from sources import DIGESTS, fingerprint, save
 import hashlib
 import json
 import os
@@ -251,11 +251,21 @@ def main():
         p.error("--resume requires a window")
     if a.headless and (a.crt or a.shader or a.mode.startswith("240") or a.fullscreen):
         p.error("these presentation options require a window")
+    labels = {"ja": "Japanese", "zh": "Chinese", "en": "English"}
+    choice = WORK / "language"
+    ready = []
+    for lang in labels:
+        record = WORK / (lang + ".path")
+        if record.is_file() and Path(record.read_text()).is_file():
+            ready.append(lang)
     if not a.language and not a.disc:
-        ready = [lang for lang in DIGESTS if (WORK / (lang + ".path")).is_file()]
-        if len(ready) != 1:
+        previous = choice.read_text().strip() if choice.is_file() else ""
+        if previous in ready:
+            a.language = previous
+        elif len(ready) == 1:
+            a.language = ready[0]
+        else:
             p.error("choose --language from " + ", ".join(ready) if ready else "use ./dq5 prepare first")
-        a.language = ready[0]
     if a.language:
         record = WORK / (a.language + ".path")
         if not record.exists():
@@ -361,6 +371,15 @@ def main():
     env["PS2_WINDOW_TITLE"] = f"Dragon Quest V [{lang.upper()}]"
     video(a, profile, env)
     if not a.headless:
+        for key in ("DQ5_PICK_DISC", "DQ5_LANGUAGE_PINNED", "DQ5_LANGUAGES", "DQ5_LANGUAGE_FILE"):
+            env.pop(key, None)
+        if lang in ready and not a.profile:
+            env["DQ5_LANGUAGE"] = lang
+            env["DQ5_LANGUAGE_FILE"] = str(choice)
+            env["DQ5_LANGUAGES"] = " ".join(f"{code} {name} {int(code in ready)}"
+                                             for code, name in labels.items())
+            env["DQ5_IMPORT_HINT"] = "Quit and use ./dq5 prepare DISC"
+            save(choice, lang + "\n")
         os.chdir(profile)
         os.execve(runner, cmd, env)
     with tempfile.TemporaryDirectory(dir=profile) as tmp:

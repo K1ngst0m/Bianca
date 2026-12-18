@@ -5,7 +5,7 @@
 #include <linux/fs.h>
 #endif
 
-string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cache) {
+auto resourceIndex(const Path &disc, const Edition &ed) {
     const uint64_t offset = (ed.lang == "zh" ? 105704ULL : 629992ULL) * 2048;
     ifstream in(disc, ios::binary);
     auto word = [](const char *src) {
@@ -22,6 +22,11 @@ string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cac
             throw runtime_error("Invalid EB2 index");
         files.emplace(string(buf, strnlen(buf, 48)), make_pair(offset + word(buf + 48), word(buf + 52)));
     }
+    return files;
+}
+
+string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cache, bool translation = false) {
+    auto files = resourceIndex(disc, ed);
     if (fs::is_symlink(base) || fs::is_symlink(base / "DATA") || !fs::is_directory(base / "DATA"))
         throw runtime_error("Expected a mods/DATA directory.");
     map<string, string> items;
@@ -33,6 +38,10 @@ string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cac
         auto name = p.path().lexically_relative(base).generic_string();
         if (!p.is_regular_file() || !files.contains(name) || files.at(name).second != p.file_size())
             throw runtime_error("Unknown resource or wrong size: " + name);
+        if (translation && !(name.starts_with("DATA/MAP/") || name.starts_with("DATA/FIELD/") ||
+                             name == "DATA/FONT/dq5.msf" || name == "DATA/FONT/system.msd" ||
+                             name == "DATA/BTL/btldata.dat" || name == "DATA/EVENTFLAG/flaglist.tbl"))
+            throw runtime_error("Unsupported language resource: " + name);
         items[name] = hashFile(p.path());
     }
     if (items.empty())
@@ -40,6 +49,8 @@ string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cac
     string manifest = ed.hash;
     for (auto &[name, sum] : items)
         manifest += "\n" + name + " " + sum;
+    if (fs::is_symlink(cache) || fs::is_symlink(cache / "manifest"))
+        throw runtime_error("Unexpected linked image cache");
     fs::create_directories(cache);
     writeText(cache / "manifest", manifest);
     auto id = hashFile(cache / "manifest");

@@ -22,7 +22,7 @@ version = (p/'version').read_text()
 if not re.fullmatch(r'[1-9][0-9]*\n', version):
     raise ValueError('Expected a numeric build compatibility version')
 stamp = 'ready-' + version.strip()
-if set(m['prepare']['done']) != {'{data}/game/'+name for name in (stamp, 'disc.iso', 'play')}:
+if set(m['prepare']['done']) != {'{data}/game/'+name for name in (stamp, 'library-' + version.strip(), 'disc.iso', 'play')}:
     raise ValueError('Build compatibility version mismatch')
 PY
 fetch() {

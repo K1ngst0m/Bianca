@@ -8,9 +8,8 @@ Keep backups. This preview has not been verified through the end of the game.
 
 For RecompLauncher, import the extracted folder under Bring Your Games. Select
 the Japanese, Chinese or English v1.2 DQ disc and choose Set Up, then Play.
-Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Changing the
-disc selects its language and separate saves. Setup works offline. No extra
-compiler, WSL, account or BIOS is needed.
+Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Setup works
+offline. No extra compiler, WSL, account or BIOS is needed.
 
 Standalone data lives in %LOCALAPPDATA%\Bianca. RecompLauncher uses its own
 data folder. To choose a different standalone folder use --data=DIR every time.
@@ -21,10 +20,27 @@ RECOMPLAUNCHER_DATA takes precedence. From PowerShell in the extracted folder
   .\dq5.exe --mode 240i --crt --r3-speed
 Use --prepare without a disc to rebuild from the retained copy. Keep the whole
 package together. If setup fails, check available space and the console output.
+Add each language once with Game Settings > Change > Set Up or repeat
+--prepare with another disc. Set Language to Last used to follow F1.
+Standalone commands
+  .\dq5.exe --list-languages
+  .\dq5.exe --language en
+Choose ja (Japanese), zh (Chinese) or en (English). Use F1 > Language,
+Left/Right and Enter to remember the next language or Esc to cancel.
+Save normally before you quit. Restart to switch. Each uses a separate card.
+For an uninstalled language, confirm in F1 and open dq5.exe again to pick a disc.
+
+Experimental card copy, only into a language with no card or backups yet
+  .\dq5.exe --language en --import-card-from ja
+Quit and back up both profiles first. This copies the entire card once. It never
+syncs progress or snapshots. Save to a new slot. Names may be unreadable or
+truncated. Use --kana with English and Japanese installed to fill missing kana
+in English. Turn off mods first. Allow room for one extra ISO.
+
 Open F1 and use Left or Right on the Boosts rows. EXP and Gold apply to battle
 rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
 never stacks. Set each from 1x (default) to 8x, or launch with --exp 2 --gold 3
---game-speed 2. The launcher remembers its choices. F1 changes last until exit.
+--game-speed 2. The launcher remembers its choices. F1 boosts reset on exit.
 Turning boosts off keeps any rewards already earned.
 
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
@@ -53,7 +69,7 @@ Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
 Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
 placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
 Open Mods Folder on the game page, put exact-size replacements at their original
-paths under DATA/, then enable local replacements. On the command line use --mods
+paths under ja/DATA, zh/DATA or en/DATA. Enable local replacements. Use --mods
 for that directory or --mod DIR for a different parent of DATA/. Mod sets use
 separate cards. Use the same mod options for card operations. Switch mods off or
 omit the flag to recover the original game and card. The original ISO is never

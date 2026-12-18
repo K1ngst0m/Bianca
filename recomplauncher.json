@@ -20,7 +20,7 @@
     "label": "Verify the disc and build Bianca offline",
     "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-7", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-8", "{data}/game/library-8", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -65,7 +65,7 @@
     },
     {
       "id": "mods", "label": "Local resource replacements", "in": "args",
-      "help": "Exact-size files under mods/DATA. Each mod set uses a separate card. Switch off to return to the original.",
+      "help": "Use mods/ja/DATA, mods/zh/DATA or mods/en/DATA. Each mod set uses a separate card. Switch off to return to the original.",
       "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--mods"]}]
     },
     {
@@ -109,6 +109,21 @@
         {"label": "7x", "args": ["--game-speed", "7"]},
         {"label": "8x", "args": ["--game-speed", "8"]}
       ]
+    },
+    {
+      "id": "language", "label": "Language", "in": "args",
+      "help": "Add each disc once with Change and Set Up. Each language has separate saves. Choose Last used to follow F1.",
+      "choices": [
+        {"label": "Last used (F1)", "args": []},
+        {"label": "Japanese", "args": ["--language", "ja"]},
+        {"label": "Chinese", "args": ["--language", "zh"]},
+        {"label": "English", "args": ["--language", "en"]}
+      ]
+    },
+    {
+      "id": "kana", "label": "Japanese names in English", "in": "args",
+      "help": "Use missing kana from your installed Japanese copy in English. Requires both discs and Mods off.",
+      "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--kana"]}]
     }
   ],
   "saves": [
@@ -125,13 +140,14 @@
   },
   "actions": [
     {"id": "mods", "label": "Open Mods Folder", "open": "mods",
-     "help": "Put matching files in DATA, then turn on Local resource replacements."},
+     "help": "Put matching files in ja/DATA, zh/DATA or en/DATA, then turn on Local resource replacements."},
     {"id": "cards", "label": "Open Saves Folder", "open": "saves",
      "help": "Quit the game before copying cards. Each disc language and mod set has its own card."}
   ],
   "exit_codes": {
     "2": "Select a verified Dragon Quest V PS2 ISO or CHD and run setup.",
     "3": "Setup is incomplete. Run setup again and check the log.",
-    "4": "Another session is using this data folder, or the save card needs attention."
+    "4": "Another session is using this data folder, or the save card needs attention.",
+    "5": "Language not installed. Use Game Settings > Change and Set Up with its ISO or CHD, or select Last used."
   }
 }

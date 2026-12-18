@@ -4,7 +4,7 @@
 
 These commands run from the repository root or extracted source kit. The source launcher uses `./dq5 prepare`. The [prebuilt player](PLAY.md) uses `./dq5 --prepare` and has its own data directory.
 
-To build player packages from a full checkout, follow the [Windows cross-build guide](https://github.com/K1ngst0m/Bianca/tree/v0.0.2-preview/windows) or [Linux packaging guide](https://github.com/K1ngst0m/Bianca/tree/v0.0.2-preview/linux). The commands below build a Linux copy for personal use.
+To build player packages from a full checkout, follow the [Windows cross-build guide](https://github.com/K1ngst0m/Bianca/tree/main/windows) or [Linux packaging guide](https://github.com/K1ngst0m/Bianca/tree/main/linux). The commands below build a Linux copy for personal use.
 
 ## Dependencies
 
@@ -21,9 +21,11 @@ Extract the source kit into a writable folder you plan to keep. Replace the exam
 ./dq5
 ```
 
-Run preparation again after updating from a Hyllian-only build. The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
+After upgrading, repeat preparation for each language to rebuild its runtime menu. The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
 
-If you have only one registered edition, the launcher selects it automatically. Otherwise choose one at startup. Each edition uses its own executable, resources and saves.
+Use `./dq5 prepare` once per disc. Choose a language below for the first launch. Later, `./dq5` follows the last windowed selection. Under **F1 → Language**, use Left or Right, then Enter to select the next launch or Esc to cancel. Save and quit normally. Each edition uses its own executable, resources and saves.
+
+The source launcher uses registered files in place. To use the card import, language packs or English kana fallback in the [player guide](PLAY.md), build the packaged player from the full repository.
 
 ```sh
 ./dq5 --language ja --mode hd

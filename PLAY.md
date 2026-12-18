@@ -33,7 +33,7 @@ The extracted AppImage works without FUSE. Use the resulting `squashfs-root` dir
 1. Keep the extracted player folder somewhere writable. The launcher stores your game and saves there.
 2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2 on Linux. The client may need to load its public catalog on first use.
 3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
-4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button, boosts and mod setting. To switch languages, use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
+4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button, boosts and mod setting. In v0.0.2-preview, to switch languages use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
 
 Use the **Saves** tab to back up and restore cards. The launcher leaves out the disc, build cache and F5 snapshots. The original v0.0.2-preview downloads cover regular cards only. If you use mods with those downloads, also copy `recompdata/saves` manually after quitting. New builds list each language's mod cards separately and add **Open Saves Folder** under Game Settings.
 
@@ -49,6 +49,41 @@ In the extracted player folder, replace the example path with your disc. You can
 ```
 
 Run `./dq5` to play again, or `./dq5 --mode 240i --crt` for interlaced Retro mode. After an update, `./dq5 --prepare` rebuilds from the retained copy if necessary. See `./dq5 --help` for all options.
+
+## Languages in newer builds
+
+**The v0.0.2-preview downloads still require setup each time you change discs.** The following instructions apply to Windows and Linux players built from the current repository. See [Build from source](BUILD.md) for the separate Linux source launcher.
+
+Keep the same data folder when upgrading. Quit, back it up and run `./dq5 --prepare` once to rebuild from the retained disc. Add other languages with **Change → Set Up** or repeat setup with each disc. Allow 5 GB per language. No game data or translations are included.
+
+```sh
+./dq5 --prepare --game="path/to/another.iso"
+./dq5 --list-languages
+./dq5 --language en
+```
+
+- Use `ja` for Japanese, `zh` for Chinese or `en` for English. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
+- In **F1 → Language**, use Left or Right, then Enter to choose the next launch. Esc cancels before confirmation. Save at a church and quit normally. Your running session stays open until you quit. On Windows, confirming a missing language prompts for its disc next time you double-click `dq5.exe`.
+- In RecompLauncher, choose **Language → Last used (F1)** or pin a language in Game Settings. A pinned language takes precedence over F1.
+
+### Bring a card across once
+
+Every language has its own card, mods and quick saves. Always keep a backup. To try the same adventure in a second language, quit and **prepare the destination without playing it yet**. Run this example to copy the Japanese card to English. For a launcher installation, add `--data="path/to/recompdata"` pointing at that installation.
+
+```sh
+./dq5 --language en --import-card-from ja
+./dq5 --language en --kana
+```
+
+Import is experimental. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Never move snapshots across builds or languages.
+
+Optional **Japanese names in English** (`--kana`) uses your installed Japanese disc to fill missing kana in the English font. It keeps the English card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
+
+### Local language packs
+
+For a small translation, create `languages/x-example/` in the player data folder. Put the [base disc SHA-256](tools/sources.py) alone in `base.sha256`. Under `DATA/`, match the original case, paths and byte lengths. Supported entries are `MAP/`, `FIELD/`, `FONT/dq5.msf`, `FONT/system.msd`, `BTL/btldata.dat` and `EVENTFLAG/flaglist.tbl`. Pack IDs begin with `x-` and use up to 16 lowercase ASCII letters, digits or hyphens in total.
+
+Select the pack through F1 or `./dq5 --language x-example`. Keep mods and the kana option off. Each pack version gets its own card and cache. Select the original language to return. This format cannot replace an executable or resize resources. Use the corresponding full disc for the supported Chinese and English translations.
 
 ## Controls
 
@@ -123,7 +158,7 @@ For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallbac
 
 ## Resource mods
 
-In **Game Settings**, choose **Open Mods Folder** and place replacements under `DATA/`. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
+In **Game Settings**, choose **Open Mods Folder**. For v0.0.2-preview place replacements under `DATA/`. In newer builds use `ja/DATA/`, `zh/DATA/` or `en/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
 
 The source build can look up a resource's offset and length.
 

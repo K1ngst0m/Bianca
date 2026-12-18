@@ -8,11 +8,13 @@ https://github.com/user-attachments/assets/19cf64f0-4840-4b20-9b0e-beb2d77d6eba
 
 ## Play
 
-Bring your own PS2 ISO or CHD. The disc sets the language (Japanese, Chinese patch or English v1.2 DQ). You'll need Vulkan and 5 GB free.
+Bring your own PS2 ISO or CHD. In v0.0.2-preview, your disc sets the language (Japanese, Chinese patch or English v1.2 DQ). You'll need Vulkan and 5 GB free.
 
 - **Windows** · Extract the ZIP, open `dq5.exe` and select your disc.
 - **Linux** · Extract the tar.zst, run `./dq5 --prepare --game="disc.iso"`, then `./dq5`.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Games**, then choose **Set Up** and **Play**.
+
+**Source builds only** · Add each language once and switch on the next launch with F1.
 
 ## Features
 

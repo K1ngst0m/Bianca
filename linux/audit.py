@@ -42,6 +42,7 @@ def verify_upgrade(previous, base, tree, stamp):
     env.pop("APPIMAGE", None)
     game = data / "game"
     ready = game / stamp
+    library = game / stamp.replace("ready-", "library-")
 
     def digest(path):
         with path.open("rb") as stream:
@@ -53,7 +54,7 @@ def verify_upgrade(previous, base, tree, stamp):
     def prepare(*args, status=0):
         result = subprocess.run([tree/"AppRun", "--prepare", *args], cwd=tree,
                                 env=env, stdout=subprocess.PIPE, text=True)
-        if result.returncode != status or ready.exists() != (status == 0):
+        if result.returncode != status or (ready.exists() and library.exists()) != (status == 0):
             raise ValueError(f"setup status or readiness mismatch: {result.stdout}")
         return result.stdout
 
@@ -70,8 +71,29 @@ def verify_upgrade(previous, base, tree, stamp):
         raise ValueError("completion marker does not match retained and generated files")
     if any(p != ready and p.name[6:].isdigit() for p in game.glob("ready-*")):
         raise ValueError("previous build still advertises readiness")
-    modified = player.stat().st_mtime_ns
-    if "Already built" not in prepare() or player.stat().st_mtime_ns != modified:
+    primary = (game/"primary").read_text().strip()
+    if primary not in ("ja", "zh", "en") or library.read_text().strip() != primary:
+        raise ValueError("inconsistent language library")
+    listing = subprocess.check_output([tree/"AppRun", "--list-languages"], env=env, text=True)
+    slots = {primary: game}
+    for code in ("ja", "zh", "en"):
+        if code != primary and (game/code/"disc.iso").is_file():
+            slots[code] = game / code
+        row, = [line for line in listing.splitlines() if line.startswith(code + " ")]
+        if ("not installed" in row) != (code not in slots):
+            raise ValueError("incorrect language inventory")
+        if code not in slots:
+            bad = subprocess.run([tree/"AppRun", "--language", code, "--list-backups"],
+                                 env=env, capture_output=True)
+            if bad.returncode != 5:
+                raise ValueError("missing language should not select another card")
+
+    def installed():
+        return {code: ((slot/"play").stat().st_mtime_ns, (slot/stamp).read_bytes())
+                for code, slot in slots.items()}
+
+    modified = installed()
+    if "Already built" not in prepare() or installed() != modified:
         raise ValueError("repeated preparation rebuilt the player")
     if saves() != before or digest(game/"disc.iso") != retained:
         raise ValueError("upgrade modified disc, cards or settings")
@@ -104,8 +126,13 @@ def verify_launcher(manifest):
                 or not any(a.get("open") == folder for a in manifest["actions"])):
             raise ValueError("Missing launcher folder action for " + folder)
     settings = {s["id"]: s for s in manifest["settings"] if s["in"] == "args"}
-    if not {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods"} <= settings.keys():
+    required = {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods", "language", "kana"}
+    if not required <= settings.keys():
         raise ValueError("Missing launcher settings")
+    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"]]
+    if ([c["args"] for c in settings["language"]["choices"]] != languages or
+            [c["args"] for c in settings["kana"]["choices"]] != [[], ["--kana"]]):
+        raise ValueError("Unexpected language settings")
     if [c["args"] for c in settings["mods"]["choices"]] != [[], ["--mods"]]:
         raise ValueError("Local replacements must be opt-in")
 
@@ -200,7 +227,7 @@ def verify(folder, previous=None):
         verify_crt(tree, manifest)
         verify_launcher(manifest)
         stamp = "ready-" + (tree/"version").read_text().strip()
-        done = {"{data}/game/"+item for item in (stamp, "disc.iso", "play")}
+        done = {"{data}/game/"+item for item in (stamp, stamp.replace("ready-", "library-"), "disc.iso", "play")}
         if done != set(manifest["prepare"]["done"]) or not manifest["prepare"]["keeps_copy"]:
             raise ValueError("completion marker does not match this build")
         for section in ("prepare", "start"):

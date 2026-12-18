@@ -53,14 +53,14 @@ string hashFile(const Path &file) {
 #endif
 
 struct Edition {
-    string lang, hash;
+    string lang, name, hash;
     unsigned sector;
     uintmax_t bytes;
 };
 const Edition editions[] = {
-    {"ja", "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1", 524941, 2549121024},
-    {"zh", "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c", 293, 2558394368},
-    {"en", "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02", 524941, 2654199808},
+    {"ja", "Japanese", "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1", 524941, 2549121024},
+    {"zh", "Chinese", "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c", 293, 2558394368},
+    {"en", "English", "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02", 524941, 2654199808},
 };
 const Edition &identify(const string &hash) {
     for (const auto &ed : editions)
@@ -107,6 +107,7 @@ int run(const vector<string> &args) {
 #endif
 #include "build.hpp"
 #include "mods.hpp"
+#include "languages.hpp"
 #include <cmath>
 
 #ifdef _WIN32
@@ -121,7 +122,8 @@ int main(int argc, char **argv) try {
     Path root = fs::canonical("/proc/self/exe").parent_path(), input, data;
 #endif
     string expRate = "1", goldRate = "1", speed = "1";
-    bool setup = false, boosted = false;
+    bool setup = false, boosted = false, listLanguages = false;
+    string language;
     vector<string> options;
     for (int i = 1; i < argc; ++i) {
         string arg(argv[i]);
@@ -132,18 +134,28 @@ int main(int argc, char **argv) try {
             boosted = true;
             continue;
         }
-        if (arg == "--prepare")
+        if (arg == "--list-languages")
+            listLanguages = true;
+        else if (arg == "--language" || arg.starts_with("--language=")) {
+            if (!language.empty() || (arg == "--language" && i + 1 == argc))
+                throw runtime_error("Specify --language ja, zh or en once.");
+            language = arg == "--language" ? string(argv[++i]) : arg.substr(11);
+            if (!packId(language)) byLanguage(language);
+        } else if (arg == "--prepare")
             setup = true;
-        else if (arg.starts_with("--game="))
-            input = fromText(arg.substr(7));
-        else if (arg.starts_with("--data="))
+        else if (arg == "--game" || arg.starts_with("--game=")) {
+            if (!input.empty() || (arg == "--game" && i + 1 == argc))
+                throw invalid_argument("Specify one disc per setup.");
+            input = fromText(arg == "--game" ? string(argv[++i]) : arg.substr(7));
+        } else if (arg.starts_with("--data="))
             data = fromText(arg.substr(7));
-        else if (arg == "--game" && i + 1 < argc)
-            input = fromText(argv[++i]);
         else if (arg == "--data" && i + 1 < argc)
             data = fromText(argv[++i]);
         else if (arg == "--help") {
-            cout << "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
+            cout << "dq5 --list-languages [--data=DIR]\n"
+                    "dq5 --language ja|zh|en|x-ID [--kana] (remember language for next launch)\n"
+                    "dq5 --language TARGET --import-card-from SOURCE (experimental, empty target only)\n"
+                    "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide] "
                     "[--fullscreen] [--r3-speed]\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
@@ -156,7 +168,9 @@ int main(int argc, char **argv) try {
     }
     if (!setup && !input.empty())
         throw invalid_argument("Use --prepare --game=DISC to change edition.");
-    if (setup && (boosted || !options.empty()))
+    if (listLanguages && (!language.empty() || boosted || setup || !options.empty()))
+        throw runtime_error("Use --list-languages on its own or with --data.");
+    if (setup && (boosted || !options.empty() || !language.empty()))
         throw runtime_error("Only --game and --data are supported during setup.");
     if (!env("RECOMPLAUNCHER_DATA").empty())
         data = fromText(env("RECOMPLAUNCHER_DATA"));
@@ -183,6 +197,7 @@ int main(int argc, char **argv) try {
         cerr << "Data folder busy or locked\n";
         return 4;
     }
+    for (auto dir : {"cache", "saves", "mods"}) noLink(data / dir);
     auto game = data / "game", cache = data / "cache", logs = data / "logs";
     put("XDG_CACHE_HOME", cache);
     put("TMPDIR", cache);
@@ -198,113 +213,88 @@ int main(int argc, char **argv) try {
     const string build = to_string(DQ5_BUILD) + "\n";
     if (readText(root / "version") != build)
         throw runtime_error("Mismatched player and toolchain.");
-    Path disc = game / "disc.iso", ready = game / ("ready-" + to_string(DQ5_BUILD)), player = game / playName;
+    Library library{game, root, cache, to_string(DQ5_BUILD), {}};
+    library.open();
+    auto remembered = library.readChoice();
+    string requestedImport;
+    if (remembered.starts_with("add-")) {
+        requestedImport = byLanguage(remembered.substr(4)).lang;
+        remembered = library.primary;
+        noLink(game / "last-played");
+        ifstream(game / "last-played") >> remembered;
+    }
+    const auto packs = discoverPacks(data / "languages");
+    if (packId(remembered) && !packs.contains(remembered)) remembered = library.primary;
+    const auto complete = game / ("library-" + library.build);
+    noLink(complete);
 #ifdef _WIN32
-    if (interactive && (!fs::is_regular_file(ready) || !fs::is_regular_file(player) || !fs::is_regular_file(disc))) {
-        if (!fs::is_regular_file(disc)) {
-            input = pickDisc();
-            if (input.empty()) return 0;
-        }
+    if (interactive && (library.primary.empty() || !requestedImport.empty())) {
+        if (!requestedImport.empty()) commitText(library.choice(), remembered);
+        input = pickDisc();
+        if (input.empty()) return 0;
         setup = true;
     }
+    if (interactive && !fs::is_regular_file(complete)) setup = true;
 #endif
-    if (fs::is_symlink(disc) || fs::is_symlink(player) || fs::is_symlink(ready))
-        throw runtime_error("Refusing linked build files");
     if (setup) {
-        // Invalidate before any fallible work, including disc verification. Only the
-        // final rename publishes readiness to the launcher, even across cancellation.
-        const auto pending = game / "ready.tmp";
-        if (fs::is_regular_file(ready)) {
-            fs::remove(pending);
-            fs::rename(ready, pending);
-        }
-        if (fs::is_symlink(pending))
-            throw runtime_error("Refusing linked setup marker");
-        fs::remove(game / "ready");
-        // Only one edition and one native executable are active in game/.
-        // A leftover completion marker can mislead a launcher after rollback.
-        for (const auto &entry : fs::directory_iterator(game)) {
-            const auto name = entry.path().filename().string();
-            if (name.starts_with("ready-") && name.size() > 6 &&
-                name.find_first_not_of("0123456789", 6) == string::npos &&
-                !entry.is_symlink() && entry.is_regular_file() && entry.file_size() < 256) {
-                const auto contents = readText(entry.path());
-                if (contents.starts_with(name.substr(6) + "\n"))
-                    fs::remove(entry.path());
-            }
-        }
-        cout << "progress 0.01 Checking disc" << endl;
-        if (input.empty())
-            input = disc;
-        if (!fs::is_regular_file(input))
+        if (library.primary.empty() && input.empty())
             throw invalid_argument("Select a PS2 ISO or CHD first.");
-        Path staged = game / "incoming.iso";
-        if (fs::weakly_canonical(input) == fs::weakly_canonical(staged))
-            throw invalid_argument("Choose the original disc.");
-        fs::remove(staged);
-        char magic[8]{};
-        ifstream(input, ios::binary).read(magic, 8);
-        if (string(magic, 8) == "MComprHD") {
-            cout << "progress 0.04 Reading CHD" << endl;
-            if (run({root / unpackName, fs::absolute(input), staged}))
-                throw invalid_argument("Cannot unpack CHD. Check the file and free space.");
-            input = staged;
+        fs::remove(complete);
+        string added;
+        if (!input.empty()) added = library.install(input, requestedImport);
+        for (const auto &ed : editions) {
+            if (added == ed.lang) continue;
+            const auto copy = library.slot(ed) / "disc.iso";
+            if (!fs::is_regular_file(copy) && library.primary != ed.lang) continue;
+            if (!library.ready(ed, true) || (input.empty() && ed.lang == library.primary))
+                library.install(copy, ed.lang);
         }
-        const auto &ed = identify(hashFile(input));
-        cout << "progress 0.15 Verified " << ed.lang << " " << ed.hash << endl;
-        string marker = build + ed.hash + "\n";
-        if (fs::is_regular_file(pending) && fs::is_regular_file(disc) && fs::is_regular_file(player) &&
-            (fs::equivalent(input, disc) || hashFile(disc) == ed.hash) &&
-#ifndef _WIN32
-            access(player.c_str(), X_OK) == 0 &&
-#endif
-            readText(pending) == marker + hashFile(player) + "\n") {
-            fs::remove(staged);
-            fs::rename(pending, ready);
-            cout << "progress 1 Already built" << endl;
-            return 0;
-        }
-        if (input != staged && (!fs::exists(disc) || !fs::equivalent(input, disc))) {
-            fs::copy_file(input, staged);
-#ifdef _WIN32
-            // CopyFile also copies a read-only source attribute. Keep the private copy replaceable.
-            fs::permissions(staged, fs::perms::owner_write, fs::perm_options::add);
-#endif
-            if (hashFile(staged) != ed.hash)
-                throw invalid_argument("Input changed during copy.");
-            input = staged;
-        }
-        fs::remove(pending);
-        const auto temp = cache / "building";
-        fs::remove_all(temp);
-        fs::create_directories(temp);
-        compileGame(ed, input, root, temp);
-        if (input == staged)
-            fs::rename(staged, disc);
-        fs::rename(temp / playName, player);
-        fs::remove_all(temp);
-        writeText(game / "ready.tmp", marker + hashFile(player) + "\n");
-        fs::rename(game / "ready.tmp", ready);
-        cout << "progress 1 Ready to play" << endl;
+        if (!added.empty()) remembered = added;
+        if (remembered.empty()) remembered = library.primary;
+        if (!packs.contains(remembered) && !library.ready(byLanguage(remembered))) remembered = library.primary;
+        commitText(library.choice(), remembered);
+        commitText(complete, library.primary);
 #ifdef _WIN32
         if (!interactive)
 #endif
             return 0;
     }
-    if (!fs::exists(ready))
-        throw runtime_error("Run dq5 --prepare --game=DISC first.");
-    string version, hash, binary;
-    ifstream(ready) >> version >> hash >> binary;
-    if (!fs::is_regular_file(disc) || !fs::is_regular_file(player) || version + "\n" != build ||
-        hashFile(player) != binary)
-        throw runtime_error("Run dq5 --prepare again to finish setup.");
-    const auto &ed = identify(hash);
-    if (fs::file_size(disc) != ed.bytes)
-        throw invalid_argument("Incomplete disc copy. Repeat setup with the original ISO or CHD.");
+    string menu;
+    for (const auto &entry : editions) {
+        const bool present = library.ready(entry);
+        if (listLanguages)
+            cout << entry.lang << " " << entry.name << (present ? " installed" : " not installed")
+                 << (remembered == entry.lang ? " (selected)" : "") << endl;
+        menu += entry.lang + " " + entry.name + (present ? " 1 " : " 0 ");
+        const auto dir = data / "mods" / entry.lang;
+        noLink(dir);
+        fs::create_directories(dir);
+    }
+    for (const auto &[id, base] : packs) {
+        bool present = library.ready(*base);
+        menu += id + " " + id + (present ? " 1 " : " 0 ");
+        if (listLanguages)
+            cout << id << " based on " << base->name << (present ? " installed" : " needs base")
+                 << (remembered == id ? " (selected)" : "") << endl;
+    }
+    if (listLanguages) return 0;
+    const bool pinned = !language.empty();
+    if (language.empty()) language = remembered;
+    if (language.empty()) throw runtime_error("Run dq5 --prepare --game=DISC first.");
+    const bool pack = packId(language);
+    if (pack && !packs.contains(language)) throw runtime_error("Missing language pack or invalid base.sha256.");
+    const auto &ed = pack ? *packs.at(language) : byLanguage(language);
+    if (!library.ready(ed, true)) {
+        cerr << ed.name << " is not ready. Use Game Settings > Change > Set Up with its disc, "
+             << "or run dq5 --prepare --game=DISC." << endl;
+        return 5;
+    }
+    auto disc = library.slot(ed) / "disc.iso", player = library.slot(ed) / playName;
     string mode = "native", crtPreset;
     const vector<string> filters{"hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced"};
     bool wide = false, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
-    string restore, scan = "0.72", mask = "0.5";
+    bool kana = false;
+    string importFrom, restore, scan = "0.72", mask = "0.5";
     Path keys, custom, mod;
     auto strength = [](const string &arg) {
         size_t n = 0;
@@ -338,6 +328,10 @@ int main(int argc, char **argv) try {
             scan = strength(options[++i]);
         else if (arg == "--mask" && i + 1 < options.size())
             mask = strength(options[++i]);
+        else if (arg == "--kana")
+            kana = true;
+        else if (arg == "--import-card-from" && i + 1 < options.size())
+            importFrom = byLanguage(options[++i]).lang;
         else if (arg == "--list-backups")
             listing = true;
         else if (arg == "--restore-card" && i + 1 < options.size())
@@ -346,8 +340,12 @@ int main(int argc, char **argv) try {
             resume = true;
         else if (arg == "--keep-current-card")
             keep = true;
-        else if (arg == "--mods")
-            mod = data / "mods";
+        else if (arg == "--mods") {
+            mod = data / "mods" / ed.lang;
+            // A v002 installation's unqualified DATA belongs only to the original disc.
+            if (ed.lang == library.primary && !fs::exists(mod / "DATA") && fs::exists(data / "mods/DATA"))
+                mod = data / "mods";
+        }
         else if (arg == "--mod" && i + 1 < options.size())
             mod = fromText(options[++i]);
         else
@@ -367,11 +365,25 @@ int main(int argc, char **argv) try {
         throw runtime_error("--keep-current-card requires --resume");
     if (resume && (listing || !restore.empty()))
         throw runtime_error("Card management runs separately from the game.");
-    Path save = data / "saves" / ed.lang, profile = cache / ed.lang / version;
+    Path save = data / "saves" / ed.lang, profile = cache / ed.lang / library.build;
+    if (!importFrom.empty() && (!pinned || pack || options.size() != 2 || boosted || importFrom == language ||
+                                !library.ready(byLanguage(importFrom))))
+        throw runtime_error("Use --language TARGET --import-card-from SOURCE with two installed editions only.");
+    if (pack && !mod.empty()) throw runtime_error("Turn off Mods before using a language pack.");
+    if (pack) {
+        mod = data / "languages" / language;
+        save = save / "packs" / language;
+        profile = profile / "packs" / language;
+    }
+    if (kana && ed.lang == "en") {
+        if (!mod.empty()) throw runtime_error("Turn off Mods and language packs or disable --kana.");
+        withKana(disc, library);
+        profile /= "kana";
+    }
     if (!mod.empty()) {
-        string id = modImage(disc, ed, mod, cache / "mods");
-        save = save / "mods" / id;
-        profile = profile / "mods" / id;
+        string id = modImage(disc, ed, mod, cache / "mods", pack);
+        save = pack ? save / id : save / "mods" / id;
+        profile = pack ? profile / id : profile / "mods" / id;
     }
     auto card = save / "card.ps2", backups = save / "backups";
     if (fs::weakly_canonical(save) != fs::weakly_canonical(data) / save.lexically_relative(data) ||
@@ -388,6 +400,10 @@ int main(int argc, char **argv) try {
     if (cardLock < 0 || flock(cardLock, LOCK_EX | LOCK_NB))
 #endif
         return 4;
+    if (!importFrom.empty()) {
+        importCard(data / "saves" / importFrom / "card.ps2", card);
+        return 0;
+    }
     if (listing) {
         cout << "Profile " << save << endl;
         vector<pair<time_t, string>> copies;
@@ -504,7 +520,7 @@ int main(int argc, char **argv) try {
     put("PS2_EE_LIVE", profile / "ee");
     put("PS2_VU_LIVE", profile / "vu");
     put("PS2_SPU2_KON_LATE", "1");
-    put("PS2_WINDOW_TITLE", "Dragon Quest V [" + ed.lang + "]");
+    put("PS2_WINDOW_TITLE", "Dragon Quest V [" + language + "]");
     put("DQ5_ASPECT_LOCK", "1");
     put("DQ5_EXP_MULTIPLIER", expRate);
     put("DQ5_GOLD_MULTIPLIER", goldRate);
@@ -546,6 +562,23 @@ int main(int argc, char **argv) try {
     put("DQ5_CRT_PRESET", to_string(preset));
     if (custom.empty()) put("DQ5_CRT_DIR", root / "crt");
     else unsetenv("DQ5_CRT_DIR");
+    const bool launcher = !env("RECOMPLAUNCHER_DATA").empty();
+    put("DQ5_LANGUAGE", language);
+    put("DQ5_LANGUAGES", menu);
+    put("DQ5_LANGUAGE_FILE", library.choice());
+    unsetenv("DQ5_LANGUAGE_PINNED");
+    unsetenv("DQ5_PICK_DISC");
+    if (launcher && pinned) put("DQ5_LANGUAGE_PINNED", "1");
+    put("DQ5_IMPORT_HINT", launcher ? "Game Settings > Change > Set Up with this disc" :
+                                    "Add with ./dq5 --prepare --game=DISC");
+#ifdef _WIN32
+    if (!launcher) {
+        put("DQ5_PICK_DISC", "1");
+        put("DQ5_IMPORT_HINT", "Enter/A: pick disc next start   Esc: cancel");
+    }
+#endif
+    commitText(game / "last-played", language);
+    if (library.readChoice() != language) commitText(library.choice(), language);
     put("PS2_NO_LOG_COPY", "1");
     for (int n = 3; n > 0; --n) {
         auto prev = logs / ("run" + to_string(n - 1) + ".log");
@@ -562,7 +595,7 @@ int main(int argc, char **argv) try {
     close(log);
 #endif
     fs::current_path(profile);
-    cerr << "Play " << ed.lang << " mode=" << mode << " wide=" << wide << " crt=" << crt
+    cerr << "Play " << language << " mode=" << mode << " wide=" << wide << " crt=" << crt
          << " fullscreen=" << full << " r3_speed=" << r3 << endl;
 #ifdef _WIN32
     vector<Path> args = {

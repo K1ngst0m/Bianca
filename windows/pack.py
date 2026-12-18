@@ -15,7 +15,7 @@ tree = Path('Bianca')
 manifest = json.loads((tree / 'recomplauncher.json').read_bytes())
 version = (tree / 'version').read_text().strip()
 expected = json.loads((root / 'recomplauncher.json').read_bytes())
-expected['prepare']['done'] = ['{data}/game/' + f for f in ('ready-' + version, 'disc.iso', 'play.exe')]
+expected['prepare']['done'] = ['{data}/game/' + f for f in ('ready-' + version, 'library-' + version, 'disc.iso', 'play.exe')]
 if expected != manifest or not version.isdigit():
     raise ValueError('Incompatible prepare contract')
 for action in ('prepare', 'start'):
