@@ -16,17 +16,17 @@ tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.p
 config/keys.ini shaders/display.wgsl
 """.split()
 
-# The only binary assets in the source kit are the nine README originals.
+# Only these exact window captures can exceed the source file size limit.
 SHOWCASE = {
-    "docs/showcase/B010.png": "0518a499d39e9daf2d878cfbf23d54818bb3a880a3eae4d164afcacf170de333",
-    "docs/showcase/B016.png": "5ba99b439a2c8c185ec5f68de8313bd59e396b72c9540b85725b79f32ed765cf",
-    "docs/showcase/B038.png": "4e5832008a226fb567007d63526c7b84831533ddd91cb03898e4d03e70449093",
-    "docs/showcase/B064.png": "1519356a636f8c200330a2096378d06ff9dbca008968bcc36a6546d1f1298250",
-    "docs/showcase/B070.png": "9cca134553e21edab2b88eae0bbacb24291e90b5d1644df957b3c1e777f61cc9",
-    "docs/showcase/B072.png": "e1b403be092362b847547cbdee6f5f76c39800477c4ddcef359728d2fa30af48",
-    "docs/showcase/B077.png": "408ee503e1684076b49c5e6fc1b9bd77f5764dc62f3db1a0a2293d909f6d3f95",
-    "docs/showcase/B078.png": "1dc1d024d0ceb81c8b2cbb5456a0741fd236ac69d54721c6cb992c64d60f6f70",
-    "docs/showcase/B080.png": "719860419ef6af47838001e900c77cfe835f24f49c862b8993b1e42f7f82e903",
+    "docs/showcase/B010.png": (3052936, "4777604d2d2f630d83cdd13ae5a54c041a6daac7e01ead0d264d28d28de67ff9"),
+    "docs/showcase/B016.png": (2975850, "96c823a2fc508c14374373db66122eae0a1cd9c52fe41e0a1101362cf2ae5a42"),
+    "docs/showcase/B038.png": (2659270, "832b80cf91223cb4a40f89aa3b55ca0c8855e5b315fd3bfaad7fa9e8336e63a6"),
+    "docs/showcase/B064.png": (3370858, "ca92f91d7c5ff08456a808eae9c43331b881dc802aafba3dbdc23765bb4889e9"),
+    "docs/showcase/B070.png": (2041061, "2473443aedc40af728fe97d5dc4b325faa870ad284410913cbc7beb734ecef0f"),
+    "docs/showcase/B072.png": (2268985, "e77ba889fadfd8c3fdbd90386292b1803dcddf05e1b66550068de2b213e313e8"),
+    "docs/showcase/B077.png": (1088666, "1b919cf97a7a312d631455848fec45807c75ac6ff0271e96e96f880618577510"),
+    "docs/showcase/B078.png": (2913466, "4c466e9c482f1c05cdb0ca949779dc627b052b76c212ae1daeaef50d4e9fa948"),
+    "docs/showcase/B080.png": (2583844, "d927fa6c32c9630f9522a318ebf7a5855f490b2c6ef20d03dcfb38e061501626"),
 }
 
 
@@ -37,12 +37,13 @@ def pack():
             tarfile.open(fileobj=stream, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name in sorted([*FILES, *SHOWCASE]):
             source = ROOT / name
-            if source.resolve() != source or not source.is_file() or source.stat().st_size > 512 * 1024:
+            limit = SHOWCASE[name][0] if name in SHOWCASE else 512 * 1024
+            if source.resolve() != source or not source.is_file() or source.stat().st_size > limit:
                 raise ValueError(f"unexpected source file {name}")
             data = source.read_bytes()
             if name in SHOWCASE:
-                if hashlib.sha256(data).hexdigest() != SHOWCASE[name]:
-                    raise ValueError(f"showcase original changed: {name}")
+                if (len(data), hashlib.sha256(data).hexdigest()) != SHOWCASE[name]:
+                    raise ValueError(f"showcase capture changed: {name}")
             elif name.endswith(".md"):
                 for link in re.findall(r"\]\(([^)]+)\)", data.decode("utf-8")):
                     if not link.startswith("https://") and link not in FILES:
