@@ -1,0 +1,61 @@
+Bianca   /   Windows x64   /   v0.0.2-preview
+
+Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
+or DVD CHD and keep the console open during setup. The game starts when ready.
+Open dq5.exe again to play. Allow at least 5 GB free. A Vulkan driver is required.
+Tested with Wine on Linux. Native Windows hardware has not been tested.
+Keep backups. This preview has not been verified through the end of the game.
+
+For RecompLauncher, import the extracted folder under Bring Your Games. Select
+the Japanese, Chinese or English v1.2 DQ disc and choose Set Up, then Play.
+Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Changing the
+disc selects its language and separate saves. Setup works offline. No extra
+compiler, WSL, account or BIOS is needed.
+
+Standalone data lives in %LOCALAPPDATA%\Bianca. RecompLauncher uses its own
+data folder. To choose a different standalone folder use --data=DIR every time.
+RECOMPLAUNCHER_DATA takes precedence. From PowerShell in the extracted folder
+  .\dq5.exe --prepare --game="D:\Games\Dragon Quest V.iso"
+  .\dq5.exe --mode hd --wide
+  .\dq5.exe --mode 240p --crt-preset crt-beans-rgb
+  .\dq5.exe --mode 240i --crt --r3-speed
+Use --prepare without a disc to rebuild from the retained copy. Keep the whole
+package together. If setup fails, check available space and the console output.
+Open F1 and use Left or Right on the Boosts rows. EXP and Gold apply to battle
+rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
+never stacks. Set each from 1x (default) to 8x, or launch with --exp 2 --gold 3
+--game-speed 2. The launcher remembers its choices. F1 changes last until exit.
+Turning boosts off keeps any rewards already earned.
+
+Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
+or Circle/B. Cancel with Esc, Backspace, right mouse or Cross/A. Tab is Start.
+R examines. F1 opens the runtime menu. In this menu use Enter or Cross/A to select
+and Esc or Circle/B to go back. F11 toggles full screen. F3 toggles CRT.
+Select CRT in F1 and press Left or Right to switch for this session. To remember
+the filter, choose it in RecompLauncher. --crt starts with CRT-Hyllian. For
+--crt-preset use zfast-crt, crt-beans-fast-rgb, crt-beans-rgb or crt-guest-advanced.
+Hold F4 for faster battles with higher audio pitch. With --r3-speed R3 is reserved
+for this too. A Vulkan presentation surface is required for Retro or CRT. Look
+for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
+fields on your current display. Some camera views intentionally remain 4:3.
+
+Keep normal progress in the game's own save menu. Back up saves/ before moving or
+deleting data. Each launch backs up the previous memory card. Once the game exits
+  .\dq5.exe --list-backups
+  .\dq5.exe --restore-card FULL_SHA256
+Restoring replaces the entire active card and backs up the current one first.
+F5/F8 snapshots are temporary, per build, in cache/. If a card differs or cannot
+be verified, a second F8 within six seconds loads the snapshot keeping today's card.
+Use --resume to load the latest snapshot. Add --keep-current-card to acknowledge
+a mismatch. Quick saves are not a substitute for an adventure log.
+
+Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
+Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
+placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
+Open Mods Folder on the game page, put exact-size replacements at their original
+paths under DATA/, then enable local replacements. On the command line use --mods
+for that directory or --mod DIR for a different parent of DATA/. Mod sets use
+separate cards. Use the same mod options for card operations. Switch mods off or
+omit the flag to recover the original game and card. The original ISO is never
+patched. Mod images can each require a full extra copy in cache/mods.
+See NOTICE and licenses/ for component credits and source information.

@@ -125,34 +125,38 @@ index 8330c5d..b905678 100644
      if (use_self_bundle && !window && ps2::g_options.max_frames == 0) window = true;  // a double-click plays
  #endif
 diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
-index dd2fdf1..328c6c8 100644
+index dd2fdf1..1854352 100644
 --- a/host/quickmenu.cpp
 +++ b/host/quickmenu.cpp
-@@ -107,12 +107,12 @@ constexpr const char *kFont[95] = {
+@@ -107,12 +107,13 @@ constexpr const char *kFont[95] = {
      "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
  };
 
 -constexpr int kEntries = 12;
 -constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look,       Command::scale,
-+constexpr int kEntries = 13;
-+constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look, Command::crt, Command::scale,
++constexpr int kEntries = 16;
++constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look, Command::crt,
++                                         Command::exp, Command::gold, Command::speed, Command::scale,
                                           Command::sharp_2d, Command::overscan, Command::widescreen, Command::fullscreen, Command::keys,
                                           Command::change_keys, Command::quit};
  // the program's key for the same thing, shown dim at the right end of the entry
 -constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "F11", "", "", ""};
-+constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "F3", "", "", "", "", "F11", "", "", ""};
++constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "F3", "", "", "", "", "", "", "", "F11", "", "", ""};
  constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
  constexpr int kKeysPageChars = 58;
 
-@@ -147,6 +147,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
+@@ -147,6 +148,10 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
      case Command::save: return "Quick save";
      case Command::load: return "Quick load";
      case Command::look: return "Picture look:  < " + v.look + " >";
++    case Command::exp: return "Boosts - EXP:  < " + std::to_string(v.boosts[0]) + "x >";
++    case Command::gold: return "Boosts - Gold:  < " + std::to_string(v.boosts[1]) + "x >";
++    case Command::speed: return "Boosts - Game speed:  < " + std::to_string(v.boosts[2]) + "x >";
 +    case Command::crt: return v.crt.empty() ? "CRT: unavailable" : "CRT:  < " + v.crt + " >";
      case Command::scale: {
          const char *label = v.scale_next == 1 ? "1x (480p)" : v.scale_next == 2 ? "2x (720p)" : v.scale_next == 3 ? "3x (1080p)" : "4x (4K)";
          return std::string("Resolution:  < ") + label + " >";
-@@ -162,7 +163,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
+@@ -162,7 +167,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
          return std::string("Overscan crop:  < ") + kCrop[v.overscan >= 0 && v.overscan <= 4 ? v.overscan : 0] + " >";
      }
      case Command::widescreen:
@@ -161,16 +165,17 @@ index dd2fdf1..328c6c8 100644
          return std::string("Widescreen:  < ") + (v.widescreen ? "16:9" : "4:3") + " >";
      case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
      case Command::keys: return "Show keys";
-@@ -248,7 +249,7 @@ Command Menu::choose() {
+@@ -248,7 +253,8 @@ Command Menu::choose() {
  Command Menu::side() const {
      if (page_ == Page::keys) return Command::none;
      const Command c = kCommands[selected_];
 -    return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::overscan || c == Command::widescreen ||
-+    return c == Command::look || c == Command::crt || c == Command::scale || c == Command::sharp_2d || c == Command::overscan || c == Command::widescreen ||
++    return c == Command::exp || c == Command::gold || c == Command::speed ||
++                   c == Command::look || c == Command::crt || c == Command::scale || c == Command::sharp_2d || c == Command::overscan || c == Command::widescreen ||
                     c == Command::fullscreen
                 ? c
                 : Command::none;
-@@ -274,7 +275,7 @@ bool Menu::select_at(int x, int y) {
+@@ -274,7 +280,7 @@ bool Menu::select_at(int x, int y) {
 
  void Menu::draw_keys(int window_width, int window_height, const Values &values, Picture &out) {
      static const std::string kTitleText = "Change keys - the game waits", kHint = "Enter / click: change a key     Esc / Circle: back",
@@ -179,7 +184,7 @@ index dd2fdf1..328c6c8 100644
      key_rows_ = static_cast<int>(values.key_rows.size());
      fit();
      const int n = key_rows_, shown = std::min(n, kVisibleRows);
-@@ -342,7 +343,7 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
+@@ -342,7 +348,7 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
          draw_keys(window_width, window_height, values, out);
          return;
      }
@@ -189,7 +194,7 @@ index dd2fdf1..328c6c8 100644
      std::size_t chars = std::max(kTitleText.size(), kHint.size());
      for (int i = 0; i < kEntries; ++i) {
 diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
-index 4bae2ad..4a4e38a 100644
+index 4bae2ad..64cca2b 100644
 --- a/host/quickmenu.hpp
 +++ b/host/quickmenu.hpp
 @@ -13,7 +13,7 @@
@@ -197,32 +202,34 @@ index 4bae2ad..4a4e38a 100644
 
  enum class Command {
 -    none, resume, save, load, look, scale, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
-+    none, resume, save, load, look, crt, scale, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
++    none, resume, save, load, look, crt, exp, gold, speed, scale, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
      change_keys,   // the main menu's entry that opens the keys page (the menu switches page by itself)
      key_edit,      // keys page: the highlighted line waits for a key (capturing() is true from now on)
      key_defaults   // keys page: put back the default keys (asked once, like Quit)
-@@ -27,6 +27,7 @@ struct Values {
+@@ -27,6 +27,8 @@ struct Values {
      bool scale_locked = false;  // PS2_SCALE is set: keys.ini does not count
      int sharp_now = 1, sharp_next = 1;  // the 2D art filter (0 soft, 1 sharp, 2 sharpest): this run's, and keys.ini's for the next start
      bool sharp_locked = false;  // PS2_SHARP_2D is set
 +    std::string crt;
++    unsigned boosts[3]{1, 1, 1};
      int overscan = 0;           // overscan crop preset (0 off, 1 3%, 2 5%, 3 7%, 4 10%)
      bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
      bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..0144d3f 100644
+index 419c9cc..5215f11 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
-@@ -56,6 +56,8 @@
+@@ -56,6 +56,9 @@
  #include "../runtime/src/gs/gpu/overlay.hpp"  // the quick menu's panel in the WebGPU present pass
  #endif
 
 +extern "C" bool dq5_in_battle();
++extern "C" unsigned dq5_boost(unsigned index, int step);
 +
  namespace {
 
  enum Button : std::uint16_t {
-@@ -126,18 +128,27 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
+@@ -126,18 +129,27 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
  // change). The choice sits in keys.ini ('look = ...'); PS2_LOOK=0..5 or a look word overrides it for a run and is not written.
  int g_look = keymap::kDefaultLook;
  bool g_look_forced = false;
@@ -233,7 +240,7 @@ index 419c9cc..0144d3f 100644
 +constexpr const char *kCrt[] = {"CRT-Hyllian", "zfast-CRT", "CRT-Beans-Fast-RGB", "CRT-Beans-RGB", "CRT-Guest-Advanced"};
 +std::atomic<bool> g_battle_key{false};
 +std::atomic<bool> g_battle_r3{false};
-+std::atomic<bool> g_battle_fast{false};
++std::atomic<unsigned> g_speed{1};
  constexpr int kOverscanCount = 5;  // 0=off, 1=3%, 2=5%, 3=7%, 4=10%
  int g_overscan = 0;
 
@@ -252,15 +259,16 @@ index 419c9cc..0144d3f 100644
  Uint32 g_notice_until = 0;
  // A short tone mixed into the game's sound says that a key worked, which the title cannot do in full screen. 0 none, else the kind of
  // the message (1 saved, 2 loaded, 3 report written, 4 trouble). PS2_NO_BEEP=1 turns it off.
-@@ -175,6 +186,7 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
+@@ -175,6 +187,8 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
  void refresh_title() {
      std::string title = g_speed_title;
      if (!g_notice_text.empty()) title = g_notice_text + "   |   " + title;
-+    if (g_battle_fast.load()) title = "Battle 2x   |   " + title;
++    if (const unsigned speed = g_speed.load(); speed > 1)
++        title = (dq5_boost(2, 0) == 1 ? "Battle 2x" : "Game " + std::to_string(speed) + "x") + "   |   " + title;
      if (!g_game_title.empty()) title = g_game_title + "   |   " + title;
      SDL_SetWindowTitle(g_window, title.c_str());
  }
-@@ -530,6 +542,15 @@ void load_keys() {
+@@ -530,6 +544,15 @@ void load_keys() {
      keymap::Config config = keymap::defaults();
      std::vector<std::string> problems;
      if (have) keymap::parse(text, config, problems);
@@ -276,7 +284,7 @@ index 419c9cc..0144d3f 100644
      for (const std::string &p : problems) std::fprintf(stderr, "[keys] %s, %s\n", g_keys_path.c_str(), p.c_str());
      g_keys = config;
      if (!g_look_forced && config.look >= 0) g_look = config.look;
-@@ -819,15 +840,20 @@ void poll_port(int port) {
+@@ -819,15 +842,20 @@ void poll_port(int port) {
          stick(pad, SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, lx, ly);
          stick(pad, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, rx, ry);
      }
@@ -299,7 +307,15 @@ index 419c9cc..0144d3f 100644
      static std::uint64_t last[4] = {~0ull, ~0ull, ~0ull, ~0ull};
      const std::uint64_t state = pressed | (static_cast<std::uint64_t>(rx) << 16) | (static_cast<std::uint64_t>(ry) << 24) | (static_cast<std::uint64_t>(lx) << 32) |
                                  (static_cast<std::uint64_t>(ly) << 40) | (static_cast<std::uint64_t>(l2) << 48) | (static_cast<std::uint64_t>(r2) << 56);
-@@ -923,6 +949,8 @@ void menu_paint(bool show_again = true) {
+@@ -916,6 +944,7 @@ void menu_paint(bool show_again = true) {
+     if (g_menu.is_open()) {
+         g_scale_now = g_scale_next = static_cast<int>(ps2::video_scale());
+         quickmenu::Values v;
++        for (unsigned i = 0; i < 3; ++i) v.boosts[i] = dq5_boost(i, 0);
+         v.look = keymap::look_name(g_look);
+         v.scale_now = g_scale_now;
+         v.scale_next = g_scale_next;
+@@ -923,6 +952,8 @@ void menu_paint(bool show_again = true) {
          v.sharp_now = g_sharp_now;
          v.sharp_next = g_sharp_next;
          v.sharp_locked = g_sharp_locked;
@@ -308,10 +324,15 @@ index 419c9cc..0144d3f 100644
          v.overscan = g_overscan;
          v.widescreen = ps2::widescreen_wanted();
          v.widescreen_built = ps2::g_options.widescreen_built;
-@@ -1121,6 +1149,17 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1121,6 +1152,22 @@ void menu_command(quickmenu::Command c, int step) {
          set_notice(std::string("Text and menus: ") + keymap::sharp_2d_word(g_sharp_next) + (g_sharp_next == g_sharp_now ? "" : ", used when the game starts the next time"));
          std::fprintf(stderr, "[menu] 2D art %s for the next start (this run: %s)\n", keymap::sharp_2d_word(g_sharp_next), keymap::sharp_2d_word(g_sharp_now));
          break;
++    case Command::exp:
++    case Command::gold:
++    case Command::speed:
++        dq5_boost(c == Command::exp ? 0 : c == Command::gold ? 1 : 2, step);
++        break;
 +    case Command::crt: {
 +        if (!g_gpu_present || !crt_available()) break;
 +        const int count = ps2::os::env("DQ5_CRT_DIR").empty() ? 2 : int(std::size(kCrt)) + 1;
@@ -326,7 +347,7 @@ index 419c9cc..0144d3f 100644
      case Command::overscan: {
          static const char *const kCrop[] = {"off", "3%", "5%", "7%", "10%"};
          g_overscan = (g_overscan + step + kOverscanCount) % kOverscanCount;
-@@ -1132,8 +1171,8 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1132,8 +1179,8 @@ void menu_command(quickmenu::Command c, int step) {
      case Command::widescreen: {
          // takes effect at the game's next frame (the 16:9 stretch and the game's widescreen words together; ps2::set_widescreen)
          if (ps2::g_options.widescreen_built) {
@@ -337,7 +358,7 @@ index 419c9cc..0144d3f 100644
              break;
          }
          const bool on = !ps2::widescreen_wanted();
-@@ -1239,6 +1278,7 @@ bool menu_event(const SDL_Event &e) {
+@@ -1239,6 +1286,7 @@ bool menu_event(const SDL_Event &e) {
              break;
          // the program's keys keep working; those that need the game running close the menu first
          case SDL_SCANCODE_F2: if (!e.key.repeat) menu_command(Command::look, 1); break;
@@ -345,7 +366,7 @@ index 419c9cc..0144d3f 100644
          case SDL_SCANCODE_F5: if (!e.key.repeat) menu_command(Command::save, 1); break;
          case SDL_SCANCODE_F8: if (!e.key.repeat) menu_command(Command::load, 1); break;
          case SDL_SCANCODE_F9:
-@@ -1359,6 +1399,15 @@ void poll() {
+@@ -1359,6 +1407,15 @@ void poll() {
              ps2::halt("window closed");
              close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
          }
@@ -361,7 +382,7 @@ index 419c9cc..0144d3f 100644
          if (menu_event(e)) continue;
          if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
          // F1 the quick menu (menu_event), F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
-@@ -1366,7 +1415,17 @@ void poll() {
+@@ -1366,7 +1423,17 @@ void poll() {
          if (e.type == SDL_KEYDOWN && !e.key.repeat) {
              if (is_help_key(e.key.keysym.scancode))
                  show_key_card((std::string("key ") + SDL_GetScancodeName(e.key.keysym.scancode) + " went down").c_str());
@@ -379,12 +400,12 @@ index 419c9cc..0144d3f 100644
              if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
-@@ -1403,6 +1462,12 @@ void poll() {
+@@ -1403,6 +1470,12 @@ void poll() {
      const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
      for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
      show_notice();
-+    static bool shown_fast = false;
-+    const bool fast = g_battle_fast.load();
++    static unsigned shown_fast = 1;
++    const unsigned fast = g_speed.load();
 +    if (shown_fast != fast) {
 +        shown_fast = fast;
 +        refresh_title();
@@ -392,7 +413,7 @@ index 419c9cc..0144d3f 100644
      if (g_menu_redraw) menu_show_again();
      if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
          std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
-@@ -1410,12 +1475,12 @@ void poll() {
+@@ -1410,12 +1483,12 @@ void poll() {
 
  void show_pixels(const std::uint32_t *rgba, std::uint32_t w, std::uint32_t h) {
      static bool tex_wide = false;
@@ -407,18 +428,20 @@ index 419c9cc..0144d3f 100644
          SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
          g_tex_w = w;
          g_tex_h = h;
-@@ -1484,13 +1549,21 @@ void wait_until(std::uint64_t target) {
+@@ -1484,13 +1557,23 @@ void wait_until(std::uint64_t target) {
 
  void pace() {
      if (no_limit()) return;
 +    // Change host pacing only, never the game's clock, input or turn logic.
-+    const bool fast = (g_battle_key.load() || g_battle_r3.load()) && dq5_in_battle();
-+    if (fast != g_battle_fast) {
-+        g_battle_fast = fast;
-+        std::fprintf(stderr, "[pace] battle %dx at frame %llu\n", fast ? 2 : 1,
++    const unsigned requested = dq5_boost(2, 0);
++    const bool battle = requested == 1 && (g_battle_key.load() || g_battle_r3.load()) && dq5_in_battle();
++    const unsigned divisor = battle ? 2 : requested;
++    if (divisor != g_speed.load()) {
++        g_speed.store(divisor);
++        g_last = 0;
++        std::fprintf(stderr, "[pace] %s %ux at frame %llu\n", battle ? "battle" : "game", divisor,
 +                     static_cast<unsigned long long>(ps2::frames_run()));
 +    }
-+    const auto divisor = fast ? 2u : 1u;
      static bool stuck = false;  // the device took no sound for a second; the clock paces the game until it takes some again
      if (g_audio && !audio_paced() && !stuck) {
          g_pipe->frame(audio_seconds());
@@ -430,35 +453,60 @@ index 419c9cc..0144d3f 100644
          const std::uint64_t now = SDL_GetPerformanceCounter();
          // more than two frames behind (a load, a hold): start counting again from now rather than rushing to catch up
          if (g_last && now < g_last + 2 * period) {
-@@ -1525,7 +1598,7 @@ void pace() {
+@@ -1525,8 +1608,14 @@ void pace() {
          return;
      }
      const std::uint64_t frequency = SDL_GetPerformanceFrequency();
 -    const std::uint64_t period = ps2::g_options.pal ? frequency / 50 : frequency * 1001 / 60000;  // NTSC fields are 59.94 a second (system.cpp, frame_cycles)
 +    const std::uint64_t period = (ps2::g_options.pal ? frequency / 50 : frequency * 1001 / 60000) / divisor;  // NTSC fields are 59.94 a second (system.cpp, frame_cycles)
      const std::uint64_t now = SDL_GetPerformanceCounter();
++    if (requested > 1) {
++        // A sub-millisecond delay rounded to zero must not run the game uncapped.
++        g_last = g_last && now < g_last + 2 * period ? g_last + period : now;
++        wait_until(g_last);
++        return;
++    }
      if (g_last && now - g_last < period) {
          SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
-@@ -1805,7 +1878,17 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+         g_last += period;
+@@ -1805,7 +1894,35 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
  void queue_audio(const std::int16_t *samples, std::size_t frames) {
      const double now = audio_seconds();
      pushlog().add(0, static_cast<int>(frames), now);
 -    g_pipe->push(samples, frames, now);
-+    if (g_battle_fast && frames == 32) {
-+        // Half as much wall time per batch. Average adjacent stereo samples
-+        // on the way to SDL, after SPU2 mixing and interrupt processing.
-+        std::int16_t out[32];
-+        for (int i = 0; i < 16; ++i)
-+            for (int ch = 0; ch < 2; ++ch)
-+                out[2*i + ch] = (int(samples[4*i + ch]) + samples[4*i + ch + 2]) / 2;
-+        g_pipe->push(out, 16, now);
-+    } else {
-+        g_pipe->push(samples, frames, now);
++    // Keep partial stereo groups across 32-frame batches for 3x, 5x, 6x and 7x.
++    // Work after SPU2 mixing, leaving the game's audio interrupts untouched.
++    const unsigned speed = g_speed.load();
++    static unsigned last = 1, count = 0;
++    static int left = 0, right = 0;
++    if (last != speed) {
++        last = speed;
++        left = right = count = 0;
 +    }
++    if (speed == 1) {
++        g_pipe->push(samples, frames, now);
++        return;
++    }
++    std::int16_t out[64];
++    size_t n = 0;
++    for (size_t i = 0; i < frames; ++i) {
++        left += samples[2*i];
++        right += samples[2*i + 1];
++        if (++count == speed) {
++            out[n++] = static_cast<std::int16_t>(left / int(speed));
++            out[n++] = static_cast<std::int16_t>(right / int(speed));
++            left = right = count = 0;
++            if (n == 64) {
++                g_pipe->push(out, 32, now);
++                n = 0;
++            }
++        }
++    }
++    if (n) g_pipe->push(out, n / 2, now);
  }
 
  // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
-@@ -1912,6 +1995,11 @@ bool open_window(bool fullscreen) {
+@@ -1912,6 +2029,11 @@ bool open_window(bool fullscreen) {
          if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
      }
      if (!script.empty()) load_pad_script(script);
@@ -470,7 +518,7 @@ index 419c9cc..0144d3f 100644
      g_keys_path = ps2::os::env("PS2_KEYS");
      if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");  // next to the memory card, like the quick saves
      if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
-@@ -1922,7 +2010,7 @@ bool open_window(bool fullscreen) {
+@@ -1922,7 +2044,7 @@ bool open_window(bool fullscreen) {
      load_keys();
      // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
      if (g_keys.widescreen >= 0 && ps2::g_options.widescreen_built) {
@@ -479,7 +527,7 @@ index 419c9cc..0144d3f 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -2135,6 +2223,10 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,6 +2257,10 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
@@ -924,7 +972,7 @@ index 1c0a74c..7d0b3c6 100644
      state::Writer before;
      std::string why;
 diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
-index d6274f7..ba81f20 100644
+index d6274f7..9e9b088 100644
 --- a/runtime/src/system.cpp
 +++ b/runtime/src/system.cpp
 @@ -304,6 +304,30 @@ std::uint64_t read_patch_word(std::uint32_t address, std::uint8_t bytes) {
@@ -975,7 +1023,7 @@ index d6274f7..ba81f20 100644
      if (boot && g_wide_original.size() != g_options.wide_patches.size()) {
          g_wide_original.clear();
          for (const Patch &p : g_options.wide_patches) g_wide_original.push_back(read_patch_word(p.address, p.bytes));
-@@ -1817,3 +1851,15 @@ void test_here(const char *where) {
+@@ -1817,3 +1851,41 @@ void test_here(const char *where) {
 
 
  }
@@ -991,3 +1039,29 @@ index d6274f7..ba81f20 100644
 +extern "C" bool dq5_in_battle() {
 +    return ps2::dq5_camera(true) == 0x81a9a0;
 +}
++
++// Session options are independent of memory cards and save states. Only the
++// window thread changes these values. The simulation reads them while running.
++extern "C" unsigned dq5_boost(unsigned index, int step) {
++    static constexpr const char *names[] = {"DQ5_EXP_MULTIPLIER", "DQ5_GOLD_MULTIPLIER", "DQ5_GAME_SPEED"};
++    static const auto initial = [](unsigned i) -> unsigned {
++        const auto s = ps2::os::env(names[i]);
++        if (s.empty()) return 1;
++        if (s.size() != 1 || s[0] < '1' || s[0] > '8') {
++            std::fprintf(stderr, "[boosts] %s must be 1..8\n", names[i]);
++            std::exit(2);
++        }
++        return s[0] - '0';
++    };
++    static std::atomic<unsigned> values[] = {initial(0), initial(1), initial(2)};
++    if (index >= 3) return 1;
++    auto n = values[index].load(std::memory_order_relaxed);
++    if (step) {
++        n = (n + (step < 0 ? 6 : 8)) % 8 + 1;
++        values[index].store(n, std::memory_order_relaxed);
++        std::fprintf(stderr, "[boosts] %s=%u\n", names[index], n);
++    }
++    return n;
++}
++extern "C" unsigned dq5_exp_multiplier() { return dq5_boost(0, 0); }
++extern "C" unsigned dq5_gold_multiplier() { return dq5_boost(1, 0); }

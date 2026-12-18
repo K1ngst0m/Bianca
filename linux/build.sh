@@ -36,6 +36,8 @@ git -C native apply "$root/tools/runtime.patch"
 cp "$root/shaders/chain.hpp" native/runtime/src/gs/gpu/
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang AppDir/crt --notices AppDir/licenses/crt
+mkdir -p AppDir/libexec
+cp "$root/tools/rewards.hpp" AppDir/libexec/
 bash native/scripts/fetch_wgpu.sh
 fetch https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz SDL.tgz \
     5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165

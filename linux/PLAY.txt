@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.0.1-preview
+Bianca   /   Linux x64   /   v0.0.2-preview
 
 This early build has not been verified through the end of the game.
 Back up your saves before updating.
@@ -20,6 +20,12 @@ AppImage, ./AppRun also works. Set RECOMPLAUNCHER_DATA or pass --data=DIR on
 every call to use a portable folder. The environment takes precedence. Otherwise
 the default is $XDG_DATA_HOME/dq5-pc or ~/.local/share/dq5-pc.
 Updates can rebuild from the retained copy with ./dq5 --prepare.
+
+Open F1 and use Left or Right on the Boosts rows. EXP and Gold apply to battle
+rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
+never stacks. Set each from 1x (default) to 8x, or launch with --exp 2 --gold 3
+--game-speed 2. The launcher remembers its choices. F1 changes last until exit.
+Turning boosts off keeps any rewards already earned.
 
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
 or Circle/B. Cancel with Esc, Backspace, right mouse or Cross/A. Tab is Start.

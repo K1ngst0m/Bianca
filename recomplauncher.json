@@ -15,13 +15,13 @@
     ]
   }],
   "prepare": {
-    "program": ["DQ5-v0.0.1-preview-Linux-x64.AppImage", "dq5"],
+    "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-6", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-7", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.0.1-preview-Linux-x64.AppImage", "dq5"],
+    "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--data={data}"]
   },
   "settings": [
@@ -64,6 +64,48 @@
       "id": "mods", "label": "Local resource replacements", "in": "args",
       "help": "Exact-size files under mods/DATA. Each mod set uses a separate card. Switch off to return to the original.",
       "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--mods"]}]
+    },
+    {
+      "id": "exp", "label": "Boosts - EXP", "in": "args",
+      "help": "Experience from won battles.",
+      "choices": [
+        {"label": "1x", "args": []},
+        {"label": "2x", "args": ["--exp", "2"]},
+        {"label": "3x", "args": ["--exp", "3"]},
+        {"label": "4x", "args": ["--exp", "4"]},
+        {"label": "5x", "args": ["--exp", "5"]},
+        {"label": "6x", "args": ["--exp", "6"]},
+        {"label": "7x", "args": ["--exp", "7"]},
+        {"label": "8x", "args": ["--exp", "8"]}
+      ]
+    },
+    {
+      "id": "gold", "label": "Boosts - Gold", "in": "args",
+      "help": "Gold from won battles.",
+      "choices": [
+        {"label": "1x", "args": []},
+        {"label": "2x", "args": ["--gold", "2"]},
+        {"label": "3x", "args": ["--gold", "3"]},
+        {"label": "4x", "args": ["--gold", "4"]},
+        {"label": "5x", "args": ["--gold", "5"]},
+        {"label": "6x", "args": ["--gold", "6"]},
+        {"label": "7x", "args": ["--gold", "7"]},
+        {"label": "8x", "args": ["--gold", "8"]}
+      ]
+    },
+    {
+      "id": "game_speed", "label": "Boosts - Game speed", "in": "args",
+      "help": "Target for all gameplay. F4 or R3 never stacks with this setting.",
+      "choices": [
+        {"label": "1x", "args": []},
+        {"label": "2x", "args": ["--game-speed", "2"]},
+        {"label": "3x", "args": ["--game-speed", "3"]},
+        {"label": "4x", "args": ["--game-speed", "4"]},
+        {"label": "5x", "args": ["--game-speed", "5"]},
+        {"label": "6x", "args": ["--game-speed", "6"]},
+        {"label": "7x", "args": ["--game-speed", "7"]},
+        {"label": "8x", "args": ["--game-speed", "8"]}
+      ]
     }
   ],
   "saves": ["{data}/saves"],

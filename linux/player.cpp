@@ -1,14 +1,17 @@
-// Linux portable entry. No shell dispatch or network access.
+// Portable player entry. No shell dispatch or network access.
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <openssl/evp.h>
 #include <sys/file.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 #include <filesystem>
 #include <cctype>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,6 +19,12 @@ namespace fs = std::filesystem;
 using namespace std;
 using Path = fs::path;
 
+#ifdef _WIN32
+#include "../windows/platform.hpp"
+constexpr auto playName = "play.exe";
+#else
+Path fromText(const string &s) { return s; }
+constexpr auto playName = "play";
 string hashFile(const Path &file) {
     ifstream in(file, ios::binary);
     in.exceptions(ios::badbit);
@@ -41,6 +50,8 @@ string hashFile(const Path &file) {
     return value;
 }
 
+#endif
+
 struct Edition {
     string lang, hash;
     unsigned sector;
@@ -58,6 +69,7 @@ const Edition &identify(const string &hash) {
     throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch or English v1.2 DQ.");
 }
 
+#ifndef _WIN32
 string env(const char *key) {
     const char *s = getenv(key);
     return s ? s : "";
@@ -92,31 +104,49 @@ int run(const vector<string> &args) {
             throw runtime_error("Worker failed");
     return WIFEXITED(status) ? WEXITSTATUS(status) : 128;
 }
+#endif
 #include "build.hpp"
 #include "mods.hpp"
 #include <cmath>
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argsW) try {
+    vector<string> argv;
+    for (int i = 0; i < argc; ++i) argv.push_back(utf8(argsW[i]));
+    Path root = programRoot(), input, data;
+    bool interactive = argc == 1 && env("RECOMPLAUNCHER_DATA").empty();
+#else
 int main(int argc, char **argv) try {
     umask(0077);
     Path root = fs::canonical("/proc/self/exe").parent_path(), input, data;
-    bool setup = false;
+#endif
+    string expRate = "1", goldRate = "1", speed = "1";
+    bool setup = false, boosted = false;
     vector<string> options;
     for (int i = 1; i < argc; ++i) {
         string arg(argv[i]);
+        if (arg == "--exp" || arg == "--gold" || arg == "--game-speed") {
+            if (++i >= argc || string(argv[i]).size() != 1 || argv[i][0] < '1' || argv[i][0] > '8')
+                throw runtime_error(arg + " needs a whole number from 1 to 8");
+            (arg == "--exp" ? expRate : arg == "--gold" ? goldRate : speed) = argv[i];
+            boosted = true;
+            continue;
+        }
         if (arg == "--prepare")
             setup = true;
         else if (arg.starts_with("--game="))
-            input = arg.substr(7);
+            input = fromText(arg.substr(7));
         else if (arg.starts_with("--data="))
-            data = arg.substr(7);
+            data = fromText(arg.substr(7));
         else if (arg == "--game" && i + 1 < argc)
-            input = argv[++i];
+            input = fromText(argv[++i]);
         else if (arg == "--data" && i + 1 < argc)
-            data = argv[++i];
+            data = fromText(argv[++i]);
         else if (arg == "--help") {
             cout << "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide] "
                     "[--fullscreen] [--r3-speed]\n"
+                 << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
                  << "    [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
                  << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n";
@@ -126,33 +156,58 @@ int main(int argc, char **argv) try {
     }
     if (!setup && !input.empty())
         throw invalid_argument("Use --prepare --game=DISC to change edition.");
-    if (setup && !options.empty())
+    if (setup && (boosted || !options.empty()))
         throw runtime_error("Only --game and --data are supported during setup.");
     if (!env("RECOMPLAUNCHER_DATA").empty())
-        data = env("RECOMPLAUNCHER_DATA");
+        data = fromText(env("RECOMPLAUNCHER_DATA"));
     if (data.empty()) {
+#ifdef _WIN32
+        if (env("LOCALAPPDATA").empty()) throw runtime_error("Set --data to a writable directory.");
+        data = fromText(env("LOCALAPPDATA")) / "Bianca";
+#else
         Path home = env("XDG_DATA_HOME");
         if (home.empty())
             home = Path(env("HOME")) / ".local/share";
         data = home / "dq5-pc";
+#endif
     }
     data = fs::absolute(data);
     for (auto name : {"game", "cache", "logs", "saves", "mods"})
         fs::create_directories(data / name);
+#ifdef _WIN32
+    if (ownFile(data / "session.lock") == INVALID_HANDLE_VALUE) {
+#else
     int lock = open((data / "session.lock").c_str(), O_CREAT | O_NOFOLLOW | O_WRONLY, 0600);
     if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) {
+#endif
         cerr << "Data folder busy or locked\n";
         return 4;
     }
     auto game = data / "game", cache = data / "cache", logs = data / "logs";
     put("XDG_CACHE_HOME", cache);
     put("TMPDIR", cache);
+#ifdef _WIN32
+    put("TMP", cache);
+    put("TEMP", cache);
+    // The bundled shaders are tested with Vulkan. DX12 can initialize and then fail at pipeline creation.
+    put("PS2_GPU_BACKEND", "vulkan");
+#else
     const string oldPath = env("LD_LIBRARY_PATH");
     put("LD_LIBRARY_PATH", (root / "usr/lib").string() + (oldPath.empty() ? "" : ":" + oldPath));
+#endif
     const string build = to_string(DQ5_BUILD) + "\n";
     if (readText(root / "version") != build)
         throw runtime_error("Mismatched player and toolchain.");
-    Path disc = game / "disc.iso", ready = game / ("ready-" + to_string(DQ5_BUILD)), player = game / "play";
+    Path disc = game / "disc.iso", ready = game / ("ready-" + to_string(DQ5_BUILD)), player = game / playName;
+#ifdef _WIN32
+    if (interactive && (!fs::is_regular_file(ready) || !fs::is_regular_file(player) || !fs::is_regular_file(disc))) {
+        if (!fs::is_regular_file(disc)) {
+            input = pickDisc();
+            if (input.empty()) return 0;
+        }
+        setup = true;
+    }
+#endif
     if (fs::is_symlink(disc) || fs::is_symlink(player) || fs::is_symlink(ready))
         throw runtime_error("Refusing linked build files");
     if (setup) {
@@ -191,7 +246,7 @@ int main(int argc, char **argv) try {
         ifstream(input, ios::binary).read(magic, 8);
         if (string(magic, 8) == "MComprHD") {
             cout << "progress 0.04 Reading CHD" << endl;
-            if (run({root / "libexec/chdunpack", fs::absolute(input), staged}))
+            if (run({root / unpackName, fs::absolute(input), staged}))
                 throw invalid_argument("Cannot unpack CHD. Check the file and free space.");
             input = staged;
         }
@@ -199,7 +254,10 @@ int main(int argc, char **argv) try {
         cout << "progress 0.15 Verified " << ed.lang << " " << ed.hash << endl;
         string marker = build + ed.hash + "\n";
         if (fs::is_regular_file(pending) && fs::is_regular_file(disc) && fs::is_regular_file(player) &&
-            (fs::equivalent(input, disc) || hashFile(disc) == ed.hash) && access(player.c_str(), X_OK) == 0 &&
+            (fs::equivalent(input, disc) || hashFile(disc) == ed.hash) &&
+#ifndef _WIN32
+            access(player.c_str(), X_OK) == 0 &&
+#endif
             readText(pending) == marker + hashFile(player) + "\n") {
             fs::remove(staged);
             fs::rename(pending, ready);
@@ -208,6 +266,10 @@ int main(int argc, char **argv) try {
         }
         if (input != staged && (!fs::exists(disc) || !fs::equivalent(input, disc))) {
             fs::copy_file(input, staged);
+#ifdef _WIN32
+            // CopyFile also copies a read-only source attribute. Keep the private copy replaceable.
+            fs::permissions(staged, fs::perms::owner_write, fs::perm_options::add);
+#endif
             if (hashFile(staged) != ed.hash)
                 throw invalid_argument("Input changed during copy.");
             input = staged;
@@ -219,12 +281,15 @@ int main(int argc, char **argv) try {
         compileGame(ed, input, root, temp);
         if (input == staged)
             fs::rename(staged, disc);
-        fs::rename(temp / "play", player);
+        fs::rename(temp / playName, player);
         fs::remove_all(temp);
         writeText(game / "ready.tmp", marker + hashFile(player) + "\n");
         fs::rename(game / "ready.tmp", ready);
         cout << "progress 1 Ready to play" << endl;
-        return 0;
+#ifdef _WIN32
+        if (!interactive)
+#endif
+            return 0;
     }
     if (!fs::exists(ready))
         throw runtime_error("Run dq5 --prepare --game=DISC first.");
@@ -266,9 +331,9 @@ int main(int argc, char **argv) try {
         else if (arg == "--r3-speed")
             r3 = true;
         else if (arg == "--keys" && i + 1 < options.size())
-            keys = options[++i];
+            keys = fromText(options[++i]);
         else if (arg == "--crt-template" && i + 1 < options.size())
-            custom = options[++i];
+            custom = fromText(options[++i]);
         else if (arg == "--scan" && i + 1 < options.size())
             scan = strength(options[++i]);
         else if (arg == "--mask" && i + 1 < options.size())
@@ -284,7 +349,7 @@ int main(int argc, char **argv) try {
         else if (arg == "--mods")
             mod = data / "mods";
         else if (arg == "--mod" && i + 1 < options.size())
-            mod = options[++i];
+            mod = fromText(options[++i]);
         else
             throw runtime_error("Unknown argument " + arg);
     }
@@ -315,8 +380,13 @@ int main(int argc, char **argv) try {
     if (fs::is_symlink(save) || fs::is_symlink(card))
         return 4;
     fs::create_directories(save);
+#ifdef _WIN32
+    HANDLE cardLock = ownFile(save / "card.ps2.lock");
+    if (cardLock == INVALID_HANDLE_VALUE)
+#else
     int cardLock = open((save / "card.ps2.lock").c_str(), O_CREAT | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
     if (cardLock < 0 || flock(cardLock, LOCK_EX | LOCK_NB))
+#endif
         return 4;
     if (listing) {
         cout << "Profile " << save << endl;
@@ -325,8 +395,13 @@ int main(int argc, char **argv) try {
             for (auto &file : fs::directory_iterator(backups))
                 if (!file.is_symlink() && file.is_regular_file() && file.path().extension() == ".ps2" &&
                     file.file_size() == 0x840000 && hashFile(file.path()) == file.path().stem().string()) {
+#ifdef _WIN32
+                    struct _stat64 info {};
+                    if (_wstat64(file.path().c_str(), &info) == 0)
+#else
                     struct stat info {};
                     if (stat(file.path().c_str(), &info) == 0)
+#endif
                         copies.emplace_back(info.st_mtime, file.path().stem().string());
                 }
         sort(copies.rbegin(), copies.rend());
@@ -411,7 +486,8 @@ int main(int argc, char **argv) try {
         }
         if (newest.empty())
             throw runtime_error("No quick save for this edition and build.");
-        Path copy = newest.string() + ".ps2";
+        Path copy = newest;
+        copy += ".ps2";
         if (!keep && (fs::is_symlink(copy) || !fs::is_regular_file(card) || !fs::is_regular_file(copy) ||
                       hashFile(card) != hashFile(copy))) {
             cerr << "Card differs or cannot be verified. Resume cancelled. Use --resume --keep-current-card to "
@@ -420,12 +496,19 @@ int main(int argc, char **argv) try {
             return 4;
         }
     }
+#ifdef _WIN32
+    put("PS2_VU_CXX", root / "libexec/bin/clang++.exe");
+#else
     put("PS2_VU_CXX", root / "libexec/cxx");
+#endif
     put("PS2_EE_LIVE", profile / "ee");
     put("PS2_VU_LIVE", profile / "vu");
     put("PS2_SPU2_KON_LATE", "1");
     put("PS2_WINDOW_TITLE", "Dragon Quest V [" + ed.lang + "]");
     put("DQ5_ASPECT_LOCK", "1");
+    put("DQ5_EXP_MULTIPLIER", expRate);
+    put("DQ5_GOLD_MULTIPLIER", goldRate);
+    put("DQ5_GAME_SPEED", speed);
     put("DQ5_BATTLE_SPEED", "1");
     put("DQ5_R3_SPEED", r3 ? "1" : "0");
     if (wide)
@@ -469,24 +552,44 @@ int main(int argc, char **argv) try {
         if (fs::exists(prev))
             fs::rename(prev, logs / ("run" + to_string(n) + ".log"));
     }
+#ifdef _WIN32
+    setLog(logs / "run0.log");
+#else
     int log = open((logs / "run0.log").c_str(), O_CREAT | O_TRUNC | O_NOFOLLOW | O_WRONLY, 0600);
     if (log < 0)
         throw runtime_error("Cannot write game log");
     dup2(log, STDERR_FILENO);
     close(log);
+#endif
     fs::current_path(profile);
     cerr << "Play " << ed.lang << " mode=" << mode << " wide=" << wide << " crt=" << crt
          << " fullscreen=" << full << " r3_speed=" << r3 << endl;
+#ifdef _WIN32
+    vector<Path> args = {
+#else
     vector<string> args = {
+#endif
         player,        "--disc", disc,        "--game-dir", profile,
         "--quick-dir", profile,  "--memcard", card,         full ? "--fullscreen" : "--window"};
     if (resume)
-        args.insert(args.end(), {"--load-state", newest.string()});
+        args.insert(args.end(), {"--load-state", newest});
+#ifdef _WIN32
+    // The runtime takes its own card lock. The session lock remains held throughout play.
+    CloseHandle(cardLock);
+    return run(args);
+#else
     execute(args);
+#endif
 } catch (const invalid_argument &e) {
     cout << "wrong-input game " << e.what() << endl;
+#ifdef _WIN32
+    if (argc == 1) MessageBoxA(nullptr, e.what(), "Bianca - Check disc", MB_ICONWARNING);
+#endif
     return 2;
 } catch (const exception &e) {
     cerr << e.what() << endl;
+#ifdef _WIN32
+    if (argc == 1) MessageBoxA(nullptr, e.what(), "Bianca - Setup or launch failed", MB_ICONERROR);
+#endif
     return 3;
 }

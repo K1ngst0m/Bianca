@@ -2,7 +2,9 @@
 
 [Home](README.md) · [Player guide](PLAY.md)
 
-These commands run from the repository root or extracted source kit. The source launcher uses `./dq5 prepare`. The [prebuilt Linux player](PLAY.md) uses `./dq5 --prepare` and has its own data directory.
+These commands run from the repository root or extracted source kit. The source launcher uses `./dq5 prepare`. The [prebuilt player](PLAY.md) uses `./dq5 --prepare` and has its own data directory.
+
+To build player packages from a full checkout, follow the [Windows cross-build guide](https://github.com/K1ngst0m/Bianca/tree/v0.0.2-preview/windows) or [Linux packaging guide](https://github.com/K1ngst0m/Bianca/tree/v0.0.2-preview/linux). The commands below build a Linux copy for personal use.
 
 ## Dependencies
 

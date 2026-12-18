@@ -119,7 +119,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.0.1-preview-Linux-x64"
+    stem = "DQ5-v0.0.2-preview-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()
@@ -180,7 +180,7 @@ def verify(folder, previous=None):
         if manifest["saves"] != ["{data}/saves"]:
             raise ValueError("backup must include cards, excluding prepared game and caches")
         for section in ("prepare", "start"):
-            if manifest[section]["program"] != [image.name, "dq5"]:
+            if manifest[section]["program"] != [image.name, "dq5", "dq5.exe"]:
                 raise ValueError("program list mismatch")
         env = dict(os.environ, RECOMPLAUNCHER_DATA=str(base/"data"))
         env.pop("APPIMAGE", None)

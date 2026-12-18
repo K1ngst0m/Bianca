@@ -1,0 +1,30 @@
+Bianca for Windows x64, v0.0.2-preview
+
+This kit contains the portable host, offline build tools and their dependencies.
+No game, recompiled game units, game art, BIOS, keys or save data are included.
+
+Component                             Source and notices
+PS2 native runtime, EE / VU tools,    https://github.com/exoteric33/ps2-native-recomp
+CHD reader including FLAC and Zstd    commit 041bc897304148e6a39578b00655781008d6cdef
+                                     licenses/ps2-native-recomp.txt
+SDL 2.32.10                          https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10
+                                     licenses/SDL2.txt
+CRT-Hyllian Fast                     libretro/slang-shaders 3f4b8a35, notice in display.wgsl
+zfast-CRT, CRT-Beans Fast RGB,         libretro/slang-shaders 3f4b8a35, licenses/crt/
+CRT-Beans RGB, CRT-Guest-Advanced    Includes source.tar.gz, build script and licenses.
+wgpu-native 29.0.1.1                 https://github.com/gfx-rs/wgpu-native
+                                     licenses/wgpu-native-LICENSE.*, wgpu-Cargo.lock and crates/
+                                     The lockfile inventory includes optional and other-platform crates.
+                                     Where an archive omits license text, see common-licenses/Apache-2.0
+                                     or CC0-1.0 as indicated by its SPDX entry. For objc2, objc2-encode
+                                     and block2 see objc2.txt (upstream madsmtm/objc2 at 8852b424).
+LLVM-MinGW UCRT 20260908             https://github.com/mstorsjo/llvm-mingw/releases/tag/20260908
+  Clang, LLD, libc++, compiler-rt,    https://github.com/llvm/llvm-project/tree/llvmorg-23.1.1
+  libunwind and LLVM                 libexec/LICENSE.TXT
+  MinGW-w64, headers, winpthreads     https://github.com/mingw-w64/mingw-w64/tree/9f55f4a2d3b9783dab76d9808be3d6279b99ec2a
+  wrappers and libffi 3.4.7           https://github.com/libffi/libffi/tree/v3.4.7
+                                     licenses/toolchain/
+
+Sources and build instructions
+https://github.com/K1ngst0m/Bianca/tree/v0.0.2-preview/windows
+The toolchain builds native code on your PC. Game data is never downloaded or sent.

@@ -19,11 +19,11 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 6 requires `{data}/game/ready-6`, `disc.iso` and `play`. The build checks all three paths. Setup writes the marker last. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 7 requires `{data}/game/ready-7`, `disc.iso` and `play`. The build checks all three paths. Setup writes the marker last. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
 
 ## Check CRT filters
 
-The game page retains the original Off and Hyllian choices at indices 0 and 1. The next four choices select [compiled presets](../shaders/upstream/README.md). The local build includes shader sources, conversion instructions and notices under `licenses/crt/`. These changes are newer than the downloadable preview.
+The game page retains the original Off and Hyllian choices at indices 0 and 1. The next four choices select [compiled presets](../shaders/upstream/README.md). The player includes shader sources, conversion instructions and notices under `licenses/crt/`.
 
 Run `./dq5 --mode 240p --crt-preset crt-guest-advanced` in a prepared installation. Check for WebGPU and a 12-pass chain in the game log. Open F1, select CRT and move left to compare Beans RGB (11 passes), Beans Fast RGB (3), zfast (1) and Hyllian. F3 should toggle the same choice inside and outside the menu. Test a window resize and return to play. The interface should remain sharp. If a compiled preset is unavailable, check the log for the Hyllian fallback.
 

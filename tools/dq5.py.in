@@ -192,6 +192,9 @@ def main():
     source = p.add_mutually_exclusive_group()
     source.add_argument("--disc", type=Path)
     source.add_argument("--language", choices=DIGESTS)
+    for flag in ("exp", "gold", "game-speed"):
+        p.add_argument("--" + flag, choices=list("12345678"), default="1", metavar="1..8",
+                       help="offline " + flag.replace("-", " ") + " multiplier (default 1)")
     p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
     p.add_argument("--keys", type=Path, help="import a separate editable key layout from an INI file")
     p.add_argument("--crt-template", type=Path, help="alternate display.wgsl template with F3 switching")
@@ -344,6 +347,9 @@ def main():
                 keys.write_bytes(data)
         env["PS2_KEYS"] = str(keys)
         event("keys", file=str(keys))
+    env["DQ5_EXP_MULTIPLIER"] = a.exp
+    env["DQ5_GOLD_MULTIPLIER"] = a.gold
+    env["DQ5_GAME_SPEED"] = a.game_speed
     env["DQ5_ASPECT_LOCK"] = "1"
     if not a.headless:
         env["DQ5_CARD_GUARD"] = "1"

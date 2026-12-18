@@ -4,17 +4,26 @@
 
 ## What you need
 
-Use Linux x86-64 with a working Vulkan driver and at least 5 GB free. The player build targets Ubuntu 22.04 or newer. It includes an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
+Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
 Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
 ## Download the player
 
-Get [v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview). For the tar.zst, extract into an empty directory. For the AppImage, make it executable first.
+Get [v0.0.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.2-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+
+**Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
+
+```powershell
+.\dq5.exe --prepare --game="D:\Games\Dragon Quest V.iso"
+.\dq5.exe --mode hd --wide --exp 2 --gold 2 --game-speed 2
+```
+
+**Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.0.1-preview-Linux-x64.AppImage
-./DQ5-v0.0.1-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.0.2-preview-Linux-x64.AppImage
+./DQ5-v0.0.2-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -22,9 +31,9 @@ The extracted AppImage works without FUSE. Use the resulting `squashfs-root` dir
 ## Play through RecompLauncher
 
 1. Keep the extracted player folder somewhere writable. The launcher stores your game and saves there.
-2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2. The client may need to load its public catalog on first use.
+2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2 on Linux. The client may need to load its public catalog on first use.
 3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
-4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button and mod setting. To switch languages, use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
+4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button, boosts and mod setting. To switch languages, use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
 
 Before upgrading, quit and back up the entire `recompdata` folder. Keep it in place while replacing the player files. If you see **Build It Again**, use the retained ISO. Select the original disc again if the copy is missing or damaged. You can retry interrupted setup.
 
@@ -58,18 +67,24 @@ Press Tab to skip skippable intros and F11 to toggle full screen. In the **F1 me
 
 Use F1 to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
 
-F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Audio speeds up and rises in pitch. Releasing the button, leaving battle or losing window focus restores normal speed. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Audio speeds up and rises in pitch. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+
+## Boosts
+
+In **F1**, use Left and Right on the three **Boosts** rows. Each defaults to 1×. Choose any whole number through 8×. The game page in RecompLauncher remembers your settings. F1 changes apply until you quit.
+
+- **EXP** (`--exp 2`) and **Gold** (`--gold 3`) multiply rewards from won battles before the game awards them. Change these before the final hit. Turning boosts off keeps rewards you already earned.
+- **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Sound also speeds up. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
 
 ## Protect your progress
 
-Use the in-game adventure log at a church for lasting progress. Format a new card in the game when prompted. Before moving your data, exit the game and copy the entire `saves/` folder.
+Use the in-game adventure log at a church for lasting progress. Older snapshots are build-specific. Start this update from a normal save. Format a new card in the game when prompted. Before moving your data, exit the game and copy the entire `saves/` folder.
 
 The player checks these locations in order. The first one set wins.
 
 1. `RECOMPLAUNCHER_DATA`
 2. `--data=DIR`
-3. `$XDG_DATA_HOME/dq5-pc`
-4. `~/.local/share/dq5-pc`
+3. Windows uses `%LOCALAPPDATA%\Bianca`. Linux uses `$XDG_DATA_HOME/dq5-pc` or `~/.local/share/dq5-pc`.
 
 To manage a RecompLauncher installation from a terminal, point every command at the same data folder. From the installation folder you can run `export RECOMPLAUNCHER_DATA="$PWD/recompdata"` first.
 
@@ -85,12 +100,10 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
-- **CRT** defaults to off. The v0.0.1 preview includes [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
+- **CRT** defaults to off. The default filter is [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
 - **Widescreen** is experimental. `--wide` expands the horizontal view and keeps menus and dialogue centered. The opening credits and unrecognized cameras stay at 4:3. Some effects may still have aspect issues.
 
-### CRT presets in source builds
-
-Current source and locally built Linux packages add four filters. The published v0.0.1 preview still has Hyllian only.
+### CRT presets
 
 Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In-game changes last until you quit.
 

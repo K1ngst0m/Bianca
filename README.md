@@ -4,28 +4,29 @@ Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/19cf64f0-4840-4b20-9b0e-beb2d77d6eba
 
-**[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** (Linux x86-64) · [Player guide](PLAY.md) · [Build from source](BUILD.md)
+**[Download v0.0.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.2-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.0.2-preview/DQ5-v0.0.2-preview-Linux-x64.AppImage)
 
 ## Play
 
-You'll need Vulkan, 5 GB of free space and your own PS2 ISO or CHD. Bianca supports the Japanese original, the Chinese fan translation and English v1.2 DQ.
+Bring your own PS2 ISO or CHD. The disc sets the language (Japanese, Chinese patch or English v1.2 DQ). You'll need Vulkan and 5 GB free.
 
-1. Extract the **tar.zst** into an empty folder.
-2. Import that folder into [RecompLauncher](https://recomplauncher.com) under **Bring Your Games**.
-3. Select your disc, choose **Set Up**, then **Play**.
-
-Prefer the AppImage? [Play without a launcher](PLAY.md).
+- **Windows** · Extract the ZIP, open `dq5.exe` and select your disc.
+- **Linux** · Extract the tar.zst, run `./dq5 --prepare --game="disc.iso"`, then `./dq5`.
+- **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Games**, then choose **Set Up** and **Play**.
 
 ## Features
 
-- Switch between 2× HD and Retro 240p or 240i.
-- Toggle the CRT filter with **F3**.
-- Play in 16:9 in supported scenes.
-- Remap keyboard, mouse and controller inputs with **F1**.
-- Hold **F4** to speed up battles.
-- Keep separate saves for each edition and mod setup.
+- Choose 2× HD, Retro 240p or 240i.
+- Compare five CRT filters with **F1**. Toggle with **F3**.
+- Expand supported scenes to 16:9.
+- Remap keyboard, mouse and controller inputs.
+- Set EXP, gold and game speed separately from 1× to 8× in **F1**.
+- Hold **F4** for faster battles.
+- Keep separate saves for each disc edition and mod setup.
 
-*This preview hasn't been tested from start to finish.*
+*Windows tested under Wine only. A full playthrough remains unverified.*
+
+[Player guide](PLAY.md) · [Build from source](BUILD.md)
 
 ## Showcase
 

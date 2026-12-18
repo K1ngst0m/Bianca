@@ -1,7 +1,9 @@
 // Verified discs only. Resolve EB2 entries by name; never modify the retained ISO.
 #include <map>
+#ifndef _WIN32
 #include <sys/ioctl.h>
 #include <linux/fs.h>
+#endif
 
 string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cache) {
     const uint64_t offset = (ed.lang == "zh" ? 105704ULL : 629992ULL) * 2048;
@@ -28,7 +30,7 @@ string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cac
             throw runtime_error("Mod entries cannot be links.");
         if (p.is_directory())
             continue;
-        auto name = p.path().lexically_relative(base).string();
+        auto name = p.path().lexically_relative(base).generic_string();
         if (!p.is_regular_file() || !files.contains(name) || files.at(name).second != p.file_size())
             throw runtime_error("Unknown resource or wrong size: " + name);
         items[name] = hashFile(p.path());
@@ -48,13 +50,16 @@ string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cac
         if (hashFile(disc) != ed.hash)
             throw runtime_error("Original game changed, repeat setup.");
         fs::remove(tmp);
+#ifndef _WIN32
         int fd = open(tmp.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600), source = open(disc.c_str(), O_RDONLY);
         bool cloned = fd >= 0 && source >= 0 && ioctl(fd, FICLONE, source) == 0;
         if (fd >= 0)
             close(fd);
         if (source >= 0)
             close(source);
-        if (!cloned) {
+        if (!cloned)
+#endif
+        {
             fs::remove(tmp);
             fs::copy_file(disc, tmp);
             fs::permissions(tmp, fs::perms::owner_all, fs::perm_options::replace);

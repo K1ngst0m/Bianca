@@ -42,6 +42,14 @@ void extract(const Edition &ed, const Path &iso, const Path &out) {
     writeText(out / "entries.txt", entries.str());
 }
 
+#ifdef _WIN32
+#include "../windows/game.hpp"
+constexpr auto unpackName = "libexec/chdunpack.exe";
+constexpr auto eeName = "eerecomp.exe", vuName = "vurecomp.exe";
+#else
+constexpr auto unpackName = "libexec/chdunpack";
+constexpr auto eeName = "eerecomp", vuName = "vurecomp";
+#endif
 void compileGame(const Edition &ed, const Path &iso, const Path &root, const Path &out) {
     const auto tools = root / "libexec", gen = out / "gen";
     fs::create_directories(gen);
@@ -49,25 +57,44 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
     fs::create_directories(out / "vu1");
     extract(ed, iso, out);
     cout << "progress 0.20 Translating game code" << endl;
-    if (run({tools / "eerecomp", out / "boot.elf", "--out", gen, "--entries", out / "entries.txt"}))
+    if (run({tools / eeName, out / "boot.elf", "--out", gen, "--entries", out / "entries.txt"}))
         throw runtime_error("EE translation failed");
+    // All three verified discs have the same post-victory join point.
+    const Path rewards = gen / "unit_0027.cpp";
+    string battle = readText(rewards);
+    battle.erase(remove(battle.begin(), battle.end(), '\r'), battle.end());
+    const string label = "L_0051F7D8:\n", header = "#include \"units.hpp\"\n";
+    const auto pos = battle.find(label);
+    if (!battle.starts_with(header) || pos == string::npos || battle.find(label, pos + 1) != string::npos)
+        throw runtime_error("Victory reward binding mismatch");
+    battle.insert(pos + label.size(), "    dq5_victory_rewards(c.r[18].w[0]);\n");
+    battle.insert(header.size(), "#include \"rewards.hpp\"\n");
+    writeText(rewards, battle);
+    fs::copy_file(tools / "rewards.hpp", gen / "rewards.hpp");
     const Path unit = gen / "unit_0085.cpp";
     auto code = readText(unit);
+#ifdef _WIN32
+    code.erase(remove(code.begin(), code.end(), '\r'), code.end());
+#endif
     const string match = "L_00694398:\n    c.f[0] = ld32((c.r[16].w[0] + 352u));";
     auto at = code.find(match);
     if (at == string::npos)
         throw runtime_error("Projection binding mismatch");
     code.insert(at + match.size(), "\n    c.f[0] = dq5_projection(c.r[16].w[0], c.f[0]);");
     writeText(unit, "extern \"C\" unsigned dq5_projection(unsigned, unsigned);\n" + code);
-    if (run({tools / "vurecomp", out / "vu1", gen, "--vu0-dir", out / "vu0", "--elf", out / "boot.elf"}))
+    if (run({tools / vuName, out / "vu1", gen, "--vu0-dir", out / "vu0", "--elf", out / "boot.elf"}))
         throw runtime_error("VU translation failed");
 
-    vector<string> link = {tools / "cxx", "-o", out / "play", tools / "host.o"};
     vector<Path> src;
     for (auto &p : fs::directory_iterator(gen))
         if (p.path().extension() == ".cpp")
             src.push_back(p.path());
     sort(src.begin(), src.end());
+    if (src.empty()) throw runtime_error("No translated units");
+#ifdef _WIN32
+    windowsGame(tools, out, gen, src);
+#else
+    vector<string> link = {tools / "cxx", "-o", out / "play", tools / "host.o"};
     size_t batch = clamp(thread::hardware_concurrency(), 1u, 8u);
     for (size_t i = 0; i < src.size(); i += batch) {
         cout << "progress " << .25 + .68 * i / src.size() << " Compiling " << i << "/" << src.size() << endl;
@@ -107,4 +134,5 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
                              tools / "libwgpu_native.a", "-ldl", "-pthread", "-lm", "-s"});
     if (run(link))
         throw runtime_error("Native linking failed");
+#endif
 }

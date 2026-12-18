@@ -8,11 +8,11 @@ import re
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.0.1-preview-source"
+NAME = "Bianca-v0.0.2-preview-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5
 src/disc.cpp src/disc.hpp src/main.cpp
-tools/build.py tools/dq5.py.in tools/mods.py tools/projection.py
+tools/build.py tools/dq5.py.in tools/mods.py tools/projection.py tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py
 config/keys.ini shaders/display.wgsl shaders/chain.hpp tools/crt.py
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
