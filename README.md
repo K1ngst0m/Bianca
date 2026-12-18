@@ -1,8 +1,8 @@
 # Bianca
 
-Play the PS2 edition of **Dragon Quest V** natively on Linux x86-64.
+Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
-**[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** · [Player guide](PLAY.md) · [Build from source](BUILD.md)
+**[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** (Linux x86-64) · [Player guide](PLAY.md) · [Build from source](BUILD.md)
 
 ## Play
 
