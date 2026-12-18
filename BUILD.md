@@ -35,7 +35,9 @@ Run `./dq5 help` to see the full option list. The default aspect ratio is 4:3. P
 
 Startup reports the disc hash, executable hash and profile path. The default is `.local/run/player/<disc SHA-256>/`. Use `--profile .local/run/player2` for separate progress. The launcher locks the profile and keeps verified, deduplicated backups of an existing `card.ps2`.
 
-Save at a church before changing builds. F5 snapshots depend on the build. To restore a memory card, exit the game and list its backups.
+Save at a church before changing builds. F5 snapshots depend on the build. Use `--resume` to open the latest one. If the card has changed since the snapshot or the saved card copy is missing, Bianca stops. Use `--resume --keep-current-card` only if you want to load that snapshot with your current card.
+
+To restore a memory card, exit the game and list its backups.
 
 ```sh
 ./dq5 --language ja --list-backups

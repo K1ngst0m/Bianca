@@ -284,6 +284,10 @@ int main(int argc, char **argv) try {
         throw runtime_error("Invalid mode");
     if (listing && !restore.empty())
         throw runtime_error("List and restore are separate operations.");
+    if (keep && !resume)
+        throw runtime_error("--keep-current-card requires --resume");
+    if (resume && (listing || !restore.empty()))
+        throw runtime_error("Card management runs separately from the game.");
     Path save = data / "saves" / ed.lang, profile = cache / ed.lang / version;
     if (!mod.empty()) {
         string id = modImage(disc, ed, mod, cache / "mods");
@@ -371,18 +375,31 @@ int main(int argc, char **argv) try {
     unsetenv("PS2_TEST_CARD_DIRTY");
     put("PS2_KEYS", keys);
     put("DQ5_CARD_GUARD", "1");
-    if (resume && !keep) {
-        Path newest;
-        if (fs::is_directory(profile / "states"))
-            for (auto &p : fs::directory_iterator(profile / "states"))
-                if (p.is_regular_file() && p.path().filename().string().starts_with("quick_") &&
-                    p.path().extension() == ".state" &&
-                    (newest.empty() || p.last_write_time() > fs::last_write_time(newest)))
+    Path newest;
+    if (resume) {
+        const auto states = profile / "states";
+        if (fs::is_symlink(states))
+            throw runtime_error("Refusing a linked snapshot directory.");
+        // Match F8's filename tie-break and pass the exact file checked below.
+        if (fs::is_directory(states)) {
+            fs::file_time_type latest{};
+            for (const auto &p : fs::directory_iterator(states)) {
+                const auto name = p.path().filename().string();
+                if (name.size() <= 12 || !name.starts_with("quick_") || !name.ends_with(".state") ||
+                    p.is_symlink() || !p.is_regular_file())
+                    continue;
+                const auto time = p.last_write_time();
+                if (newest.empty() || time > latest || (time == latest && p.path() > newest)) {
+                    latest = time;
                     newest = p.path();
+                }
+            }
+        }
         if (newest.empty())
             throw runtime_error("No quick save for this edition and build.");
         Path copy = newest.string() + ".ps2";
-        if (!fs::is_regular_file(card) || !fs::is_regular_file(copy) || hashFile(card) != hashFile(copy)) {
+        if (!keep && (fs::is_symlink(copy) || !fs::is_regular_file(card) || !fs::is_regular_file(copy) ||
+                      hashFile(card) != hashFile(copy))) {
             cerr << "Card differs or cannot be verified. Resume cancelled. Use --resume --keep-current-card to "
                     "continue."
                  << endl;
@@ -445,7 +462,7 @@ int main(int argc, char **argv) try {
         player,        "--disc", disc,        "--game-dir", profile,
         "--quick-dir", profile,  "--memcard", card,         full ? "--fullscreen" : "--window"};
     if (resume)
-        args.insert(args.end(), {"--load-state", "newest"});
+        args.insert(args.end(), {"--load-state", newest.string()});
     execute(args);
 } catch (const invalid_argument &e) {
     cout << "wrong-input game " << e.what() << endl;

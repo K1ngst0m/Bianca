@@ -126,6 +126,23 @@ def cards(profile, listing, restore):
         event("card_restored", sha256=restore, previous=current, profile=str(profile))
 
 
+def resume_file(profile, keep):
+    # Match the runtime's F8 order, including timestamps tied after a copy.
+    states = profile / "states"
+    if states.is_symlink():
+        raise ValueError("refusing a linked snapshot directory")
+    newest = max((f for f in states.glob("quick_?*.state") if not f.is_symlink() and f.is_file()),
+                 key=lambda f: (f.stat().st_mtime_ns, os.fsencode(f.name)), default=None)
+    if newest is None:
+        raise ValueError("no quick save in this profile")
+    card = profile / "card.ps2"
+    copy = Path(str(newest) + ".ps2")
+    if not keep and (copy.is_symlink() or not copy.is_file() or not card.is_file() or sha(copy) != sha(card)):
+        raise ValueError("Card differs or cannot be verified. Resume cancelled. "
+                         "Use --resume --keep-current-card to continue.")
+    return newest
+
+
 def video(a, profile, env):
     if a.mode != "native":
         env["PS2_SCALE"] = "2" if a.mode == "hd" else "1"
@@ -168,6 +185,8 @@ def main():
     p.add_argument("--crt-template", type=Path, help="alternate display.wgsl template with F3 switching")
     p.add_argument("--mod", type=Path, help="private folder with DATA/ replacements")
     p.add_argument("--resume", action="store_true", help="load the newest F5 snapshot")
+    p.add_argument("--keep-current-card", action="store_true",
+                   help="allow --resume when the saved card differs or cannot be verified")
     p.add_argument("--mode", choices=["native", "hd", "240p", "240i"], default="native")
     p.add_argument("--experimental-wide", "--wide", action="store_true",
                    help="widen verified cameras (field, overworld and battle in ja, zh and en)")
@@ -189,6 +208,8 @@ def main():
     p.add_argument("--profile", type=Path, help="private saves and cache directory under .local")
     p.add_argument("--trace", action="store_true")
     a = p.parse_args()
+    if a.keep_current_card and not a.resume:
+        p.error("--keep-current-card requires --resume")
     if a.shader and (a.crt_template or a.scan is not None or a.mask is not None):
         p.error("raw --shader replaces the CRT pass, use --crt-template to keep F3 and CRT controls")
     if a.headless and (a.r3_speed or a.keys or a.crt_template or a.scan is not None or a.mask is not None):
@@ -269,6 +290,8 @@ def main():
     # Coordinate with standalone runners while reading or replacing the card.
     with exclusive(profile / "card.ps2.lock"):
         cards(profile, a.list_backups, a.restore_card)
+        if a.resume:
+            snapshot = resume_file(profile, a.keep_current_card)
     if manage:
         return
     os.set_inheritable(lock.fileno(), True)
@@ -284,7 +307,7 @@ def main():
     else:
         cmd += ["--fullscreen" if a.fullscreen else "--window"]
         if a.resume:
-            cmd += ["--load-state", "newest"]
+            cmd += ["--load-state", snapshot]
         keys = profile / "keys.ini"
         if not keys.exists():
             shutil.copyfile(LOCAL.parent / "config/keys.ini", keys)
@@ -293,6 +316,7 @@ def main():
     # Fetching the first block inside the register write loses that IRQ
     # and prevents the original streaming thread from handling even STOP.
     env = dict(os.environ, PS2_EE_LIVE="1", PS2_SPU2_KON_LATE="1")
+    env.pop("PS2_TEST_CARD_DIRTY", None)
     if not a.headless:
         if a.keys:
             layouts = profile / "layouts"
