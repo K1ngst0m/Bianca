@@ -1,49 +1,92 @@
-DQ5 PC   /   Linux x64   /   v0.1.0-preview local candidate
+# Bianca player guide
 
-Use a PC with a Vulkan driver. The offline build kit targets Ubuntu 22.04 or newer.
-In RecompLauncher choose your Japanese, Chinese or English v1.2 DQ PS2 disc.
-A matching ISO or DVD CHD is required. One prepared edition is active at a time.
-Setup keeps a private ISO and builds native code. Allow 5 GB plus space for mods.
-Play opens the game. Use the game page for rendering, aspect, CRT, full screen,
-R3 speed and mods. Select another disc in setup to switch languages. Saves are
-separate for each edition. No internet, shell scripts or compiler install needed.
+[Home](README.md) · [Build from source](BUILD.md)
 
-Outside RecompLauncher, run these in the extracted directory
-  ./dq5 --prepare --game="/path with spaces/disc.iso"
-  ./dq5 --mode hd --wide
-  ./dq5 --mode 240i --crt --r3-speed
-Use the AppImage instead of ./dq5 for the single file build. For the unpacked
-AppImage, ./AppRun also works. Set RECOMPLAUNCHER_DATA or pass --data=DIR on
-every call to use a portable folder. The environment takes precedence. Otherwise
-the default is $XDG_DATA_HOME/dq5-pc or ~/.local/share/dq5-pc.
-Updates can rebuild from the retained copy with ./dq5 --prepare.
+## What you need
 
-Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
-or Circle/B. Cancel with Esc, Backspace, right mouse or Cross/A. Tab is Start.
-R examines. F1 opens the runtime menu. In this menu use Enter or Cross/A to select
-and Esc or Circle/B to go back. F11 toggles full screen. F3 toggles CRT-Hyllian.
-Hold F4 for faster battles with higher audio pitch. With --r3-speed R3 is reserved
-for this too. A Vulkan presentation surface is required for Retro or CRT. Look
-for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
-fields on your current display. Some camera views intentionally remain 4:3.
+Use Linux x86-64 with a working Vulkan driver and at least 5 GB free. The player build targets Ubuntu 22.04 or newer. It includes an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
-Keep normal progress in the game's own save menu. Back up saves/ before moving or
-deleting data. Each launch backs up the previous memory card. Once the game exits
-  ./dq5 --list-backups
-  ./dq5 --restore-card FULL_SHA256
-Restoring replaces the entire active card and backs up the current one first.
-F5/F8 snapshots are temporary, per build, in cache/. If a card differs or cannot
-be verified, a second F8 within six seconds loads the snapshot keeping today's card.
-Use --resume to load the latest snapshot. Add --keep-current-card to acknowledge
-a mismatch. Quick saves are not a substitute for an adventure log.
+Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
-Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
-Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
-placeholders. --scan 0.72 and --mask 0.5 control CRT strengths from 0 to 1.
-Open Mods Folder on the game page, put exact-size replacements at their original
-paths under DATA/, then enable local replacements. On the command line use --mods
-for that directory or --mod DIR for a different parent of DATA/. Mod sets use
-separate cards. Use the same mod options for card operations. Switch mods off or
-omit the flag to recover the original game and card. The original ISO is never
-patched. Mod images can each require a full extra copy in cache/mods.
-See NOTICE and licenses/ for component credits and source information.
+## Play through RecompLauncher
+
+1. Extract the player archive into a writable folder. For an AppImage, run it with `--appimage-extract` and use the resulting `squashfs-root` folder.
+2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2. The client may need to load its public catalog on first use.
+3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
+4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button and mod setting. To switch languages, use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
+
+Before upgrading, quit and back up the entire `recompdata` folder. Keep it in place while replacing the player files. If you see **Build It Again**, use the retained ISO. Select the original disc again if the copy is missing or damaged. You can retry interrupted setup.
+
+## Play without a launcher
+
+In the extracted player folder, replace the example path with your disc. You can also replace `./dq5` with the executable AppImage path in both commands.
+
+```sh
+./dq5 --prepare --game="path/to/Dragon Quest V.iso"
+./dq5 --mode hd --wide
+```
+
+Run `./dq5` to play again, or `./dq5 --mode 240i --crt` for interlaced Retro mode. After an update, `./dq5 --prepare` rebuilds from the retained copy if necessary. See `./dq5 --help` for all options.
+
+## Controls
+
+Press Tab to skip skippable intros and F11 to toggle full screen. In the **F1 menu**, Enter or A/Cross selects an item and Esc or B/Circle goes back. The game itself uses Circle to confirm.
+
+| In game | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Move or navigate | WASD or arrows | Left stick or D-pad |
+| Confirm | Enter, E, Space or left click | B / Circle |
+| Cancel | Esc, Backspace or right click | A / Cross |
+| Square and Triangle | Q and R or side buttons | X and Y |
+| Start | Tab or middle click | Start |
+| Select | M | Back |
+| L1 and R1 | Z and C | Left and right bumpers |
+| Toggle CRT-Hyllian | F3 | — |
+| Speed up battles | Hold F4 | Hold R3 with `--r3-speed` |
+| Open runtime menu | F1 | Hold Select and press Start |
+
+Use F1 to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
+
+F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Audio speeds up and rises in pitch. Releasing the button, leaving battle or losing window focus restores normal speed. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+
+## Protect your progress
+
+Use the in-game adventure log at a church for lasting progress. Format a new card in the game when prompted. Before moving your data, exit the game and copy the entire `saves/` folder.
+
+The player checks these locations in order. The first one set wins.
+
+1. `RECOMPLAUNCHER_DATA`
+2. `--data=DIR`
+3. `$XDG_DATA_HOME/dq5-pc`
+4. `~/.local/share/dq5-pc`
+
+To manage a RecompLauncher installation from a terminal, point every command at the same data folder. From the installation folder you can run `export RECOMPLAUNCHER_DATA="$PWD/recompdata"` first.
+
+- `saves/ja`, `saves/zh` and `saves/en` hold cards, backups and bindings. Bianca verifies and backs up the existing card before play.
+- `game/` holds the retained ISO and native executable. The last four logs are under `logs/`, newest first from `run0.log`.
+- `cache/` holds temporary snapshots, shaders and modified disc copies. Card backups exclude it.
+
+F5 takes a snapshot. F8 loads the newest one for this build. If the card differs or cannot be verified, loading stops. Press F8 again within six seconds to load while keeping your current card. The command-line equivalents are `--resume` and `--resume --keep-current-card`.
+
+To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full hash beside the desired verified entry, then run `./dq5 --restore-card SHA256` with that hash. Use the same edition and mod settings for both commands. This backs up the current card and replaces **every adventure log on the card**. Load from the game menu after restoring.
+
+## Display
+
+- **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
+- **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
+- **CRT** uses a WGSL port of [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
+- **Widescreen** is experimental. `--wide` expands the horizontal view and keeps menus and dialogue centered. The opening credits and unrecognized cameras stay at 4:3. Some effects may still have aspect issues.
+
+For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallback and headless captures bypass this step. To customize the filter, copy [display.wgsl](shaders/display.wgsl), keep all five placeholders and use `--crt-template my.wgsl --crt`. The source build also accepts `--shader FILE` for a complete shader with constants filled in. That option disables F3.
+
+## Resource mods
+
+Choose **Open Mods Folder** and place replacements under `DATA/`. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** or use `--mods` from the player directory. Use `--mod DIR` for a different folder containing `DATA/`.
+
+The source build can look up a resource's offset and length.
+
+```sh
+.local/run/build/disc-probe --disc "path/to/Dragon Quest V.iso" --locate DATA/2D/dq5logo.tx
+```
+
+Bianca verifies writes to a separate disc copy and rebuilds a damaged cache. Allow up to one extra ISO per mod set. Each set gets a separate card. Use the same mod options for card management. Disable mods to return to the original game and card. Archive repacking and executable replacements are unsupported.

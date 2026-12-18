@@ -1,3 +1,37 @@
-# Linux x86-64 player builds
+# Build the Linux x86-64 player
 
-Run `linux/build.sh` from the project root with Docker, Python 3.11+, jsonschema, Git, Bash, curl, tar and unzip. Use `python3 -B linux/audit.py PATH_TO_RELEASE` to check both formats. See [PLAY.txt](PLAY.txt) and [NOTICE](NOTICE).
+Run these commands from the repository root. You need Linux x86-64, Docker, Git, Bash, curl, unzip, GNU tar, coreutils, diff, zstd and Python 3.11+ with jsonschema. No disc or BIOS is needed. The build downloads dependencies, notices and the manifest schema before compiling in a container with networking disabled.
+
+```sh
+linux/build.sh
+python3 -B linux/audit.py .local/run/rl/build-XXXXXXXX/release
+```
+
+Replace the example directory with the path printed at the end of the build. Set `DQ5_BUILD_ROOT` before building to use another drive.
+
+The tar.zst archive and AppImage come from the same AppDir. Keep both with their `SHA256SUMS` file. Independent builds may differ because of Ubuntu package updates and compiler build IDs.
+
+The audit extracts both formats and compares their contents. It checks private paths, component notices, native entry points, rejected inputs and backup scope. It also compiles, links and runs a small program using the bundled compiler and headers with system tools removed from the search path.
+
+## Check upgrades
+
+Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use a trusted, closed test profile and allow space for a disc copy and build cache. The audit copies only `game/` and `saves/` into a temporary folder. It rejects an invalid input, checks that setup is incomplete, prepares from the retained ISO and repeats setup. It checks card and settings hashes, the executable hash and modification time, and stale completion markers.
+
+Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
+
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 4 requires `{data}/game/ready-4`, `disc.iso` and `play`. The build checks all three paths. Setup writes the marker last. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+
+## Identify inputs
+
+The manifest lists measured file sizes and CRC32 values for the client's disc picker. The bundled reader expands CHDs locally. The player identifies the edition by [full logical disc SHA-256](../tools/sources.py). A filename or serial alone cannot distinguish the editions.
+
+| Edition | Format | Bytes | CRC32 |
+| --- | --- | ---: | --- |
+| Japanese | ISO | 2549121024 | f86ffca5 |
+| English v1.2 DQ | ISO | 2654199808 | d36dcc95 |
+| Chinese patch | ISO | 2558394368 | 78f86839 |
+| Chinese patch | CHD | 1216148756 | 7267dbea |
+
+Keep `.chd` in the input label. RecompLauncher 0.95.0-beta.2 checks that text before accepting a compressed disc. See the [SDK guide](https://recomplauncher.com/sdk-files/guide.md), [ADD-SUPPORT](https://github.com/elripalda/RecompLauncher/blob/main/docs/ADD-SUPPORT.md) and [format 1 schema](https://recomplauncher.com/schema/recomplauncher.json).
+
+[NOTICE](NOTICE) lists component sources and licenses. The player includes Ubuntu source package versions in `licenses/ubuntu/packages.txt`. For Retro and CRT checks, confirm that the game log reports WebGPU presentation. SDL fallback does not run the display filter.

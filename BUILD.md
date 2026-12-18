@@ -1,11 +1,92 @@
-# Build Bianca on Linux x86-64
+# Build and test Bianca
 
-Install Bash, Git, curl, unzip, CMake, Ninja, Clang with a C++20 standard library, Python 3.11+, pkg-config, Vulkan drivers and development packages for zlib, zstd, libavutil and SDL2. Run these commands from the project root. The first build downloads dependencies.
+[Home](README.md) · [Player guide](PLAY.md)
+
+These commands run from the repository root or extracted source kit. The source launcher uses `./dq5 prepare`. The [prebuilt Linux player](PLAY.md) uses `./dq5 --prepare` and has its own data directory.
+
+## Dependencies
+
+Use Linux x86-64 with a Vulkan driver. Install Bash, Git, curl, unzip, GNU coreutils, CMake, Ninja, a recent Clang with a C++20 standard library, Python 3.11+, pkg-config and development packages for zlib, zstd, libavutil and SDL2. Replay screenshots also require Pillow.
+
+## First run
+
+Extract the source kit into a writable folder you plan to keep. Replace the example path with your PS2 ISO or CHD.
 
 ```sh
 ./dq5 doctor
 ./dq5 prepare "path/to/Dragon Quest V.iso"
+./dq5 list
 ./dq5
 ```
 
-Keep the disc at its original location. Use `./dq5 help` for options. See [the player guide](PLAY.md) for controls.
+The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
+
+If you have only one registered edition, the launcher selects it automatically. Otherwise choose one at startup. Each edition uses its own executable, resources and saves.
+
+```sh
+./dq5 --language ja --mode hd
+./dq5 --language zh --mode 240p --crt
+./dq5 --language en --fullscreen
+```
+
+Run `./dq5 help` to see the full option list. The default aspect ratio is 4:3. Press Tab to skip supported intros, Enter to confirm and F11 to toggle full screen.
+
+## Source profiles
+
+Startup reports the disc hash, executable hash and profile path. The default is `.local/run/player/<disc SHA-256>/`. Use `--profile .local/run/player2` for separate progress. The launcher locks the profile and keeps verified, deduplicated backups of an existing `card.ps2`.
+
+Save at a church before changing builds. F5 snapshots depend on the build. To restore a memory card, exit the game and list its backups.
+
+```sh
+./dq5 --language ja --list-backups
+./dq5 --language ja --restore-card SHA256
+```
+
+Replace `SHA256` with the 64-character hash of a record marked `"verified": true`. Use the same language, profile and mods for both commands. Restoration backs up the current card and replaces **all slots**. Reopen the game and load normally. If the current card has an unexpected size, the launcher stops. Preserve the damaged file separately before attempting recovery.
+
+If a snapshot from an early build loses title music or stalls during the port dialogue, restart and load a church save. The launcher sets `PS2_SPU2_KON_LATE=1`. Set this variable when running `ps2run` directly as well.
+
+## Build in stages
+
+```sh
+cmake -S . -B .local/run/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build .local/run/build --target disc-probe
+python3 -B tools/build.py --disc "path/to/Dragon Quest V.iso" -j 8
+```
+
+If you already have the libchdr sources, add `-DFETCHCONTENT_SOURCE_DIR_LIBCHDR="$PWD/.local/run/libchdr"` to the first command. Inspect the boot ELF and file table with `./dq5 --disc "path/to/disc.iso" --probe`. Omit `--probe` to launch a prepared disc.
+
+[ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/041bc897304148e6a39578b00655781008d6cdef) translates Emotion Engine code to C++. The runtime handles the IOP and devices. It can translate missing code during play, which may cause brief pauses. See the [runtime patch](tools/runtime.patch), [upstream license](tools/runtime.LICENSE) and [libchdr](https://github.com/rtissera/libchdr/tree/72db197125ab29f1ef3bec4066884ec0e10851c8) used by the disc probe.
+
+Generated code and executables live under `.local/run/ports/<ELF SHA-256>/`. Keep discs, generated files, cards, captures and logs private.
+
+## Replay a short input sequence
+
+```sh
+out=$(mktemp -d .local/run/replay-XXXXXX)
+printf '0 start down\n8 start up\n250 start down\n258 start up\n410 down down\n416 down up\n426 confirm down\n432 confirm up\n' >"$out/input.txt"
+./dq5 --language ja --headless --offset 900 --frames 496 \
+  --replay "$out/input.txt" --capture "$out/name.bmp" \
+  >"$out/events.jsonl" 2>"$out/runtime.log"
+```
+
+This should reach name entry on the Japanese edition. The game starts with 900 neutral refreshes and runs another 496. Each input line contains a zero-based relative frame, action and `down` or `up`. The absolute sample number is the offset plus the relative frame plus one. Confirm maps to Circle and cancel maps to Cross.
+
+Headless mode defaults to a fresh profile and a fixed clock of 1000000000. Check that the JSONL `stopped` event reaches the requested endpoint with reason `frame limit reached`. The final `capture` record includes dimensions and a hash. Add `--trace` for system calls and IOP activity.
+
+## Check widescreen rendering
+
+Press F5 with a command window visible and exit. Use a trusted native v12 snapshot matching the selected edition and scene. Scene names are `field`, `world` and `battle`.
+
+```sh
+python3 -B tools/check_display.py ja battle "path/to/quick.state"
+```
+
+The tool compares two nine-frame runs. It checks camera projection, menu and glyph positions, textures and clipping. Add `--effects` to check a snapshot just before a hit or spell with visible sprites.
+
+To test a prepared Linux player, point the tool at the extracted program, its data directory and an existing private scratch directory. The tool reads the original disc copy and snapshot and writes the test runs separately.
+
+```sh
+python3 -B tools/check_display.py ja battle "path/to/quick.state" \
+  --player "path/to/player" --data "path/to/recompdata" --scratch "path/to/scratch"
+```
