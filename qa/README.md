@@ -2,12 +2,14 @@
 
 Run from the repository root with Python 3.11+, Pillow and zstd. Only text belongs in version control. Keep discs, logs, memory cards, snapshots and captures in `.local/test/{reference,pc}/<source-fingerprint>/`. Separate the sources by whole-disc SHA-256. A shared game serial does not establish a version match.
 
+Run local Linux game checks through `bash qa/silent.sh`. This requires Bubblewrap and prevents access to host sound devices and session audio sockets. The wrapper selects dummy SDL drivers and a null ALSA configuration. `chain.py replay` uses it automatically. If isolation fails, stop the check. Keep sound checks offline with PCM files or logs. These settings apply only to test processes.
+
 ## Quick PC check
 
 ```sh
 python3 -B qa/check.py lint qa/opening.txt 497
 OUT=$(mktemp -d "$PWD/.local/test/check.XXXXXXXX")
-.local/run/build/dq5 --language ja --headless --offset 900 --frames 497 \
+bash qa/silent.sh .local/run/build/dq5 --language ja --headless --offset 900 --frames 497 \
   --replay qa/opening.txt --profile "$OUT/profile" --capture "$OUT/name.bmp" \
   >"$OUT/events.jsonl" 2>"$OUT/log"
 python3 -B qa/check.py diff .local/test/pc/jp-d878416f/first/frame_01397.png "$OUT/name.bmp"
@@ -62,7 +64,7 @@ D="$PWD/.local/test/pc/jp-d878416f"
 O=$(mktemp -d "$D/reload.XXXXXXXX")
 cp "$D/saved/card.ps2" "$O/card.ps2" &&
 PS2_EE_LIVE=1 PS2_SPU2_KON_LATE=1 PS2_VU_LIVE="$D/work/vu1-live" PS2_TRACK=818bd0,28 \
-.local/run/jp/build/ps2run --disc .local/invest/jp/disc.iso --game-dir "$D/work" \
+bash qa/silent.sh .local/run/jp/build/ps2run --disc .local/invest/jp/disc.iso --game-dir "$D/work" \
   --memcard "$O/card.ps2" --rtc 1000000000 --frames 2691 --frames-dir "$O" \
   --frame-every 0 --frame-at 1900 --frame-at 2690 --press 901:start:8 --press 1151:start:8 \
   --press 1327:circle:6 --press 1510:circle:6 --press 1940:circle:6 --press 2130:circle:6 >"$O/log" 2>&1 &&
@@ -381,4 +383,46 @@ python3 -B qa/check.py lint qa/jp-water-ring.txt 45681 >/dev/null
 ```sh
 python3 -B qa/export.py ship230 --after ship158 | cmp - qa/jp-silk-veil.txt
 python3 -B qa/check.py lint qa/jp-silk-veil.txt 27870 >/dev/null
+```
+
+`jp-wedding.txt` runs 26784 steps from `ship230` at 1391662 to `ship273` at 1418446. Talk to the maid outside the villa at 1392891. Follow her up the stairs and give Bianca the veil at 1395155. Walk down together. The procession crosses the bridge at 1399051 and enters the church at 1399939. Check the vows at 1401101, ring exchange at 1401545 and departure at 1403245. Bianca joins at 1405083 with the Ring of Water. The hero carries the Ring of Fire. Replay ship247 from ship246 to check four frames and the card. Rudman greets the couple at 1409062. Collect the Zenithian Shield at 1410536 and 2000 gold at 1411029. Zoom to Port Selmi, enter the dock, speak to the sailor and meet the captain at 1416110. The ship leaves at 1417645. Steering east moves the ship away from the pier at 1418300.
+
+```sh
+python3 -B qa/export.py ship273 --after ship230 | cmp - qa/jp-wedding.txt
+python3 -B qa/check.py lint qa/jp-wedding.txt 26784 >/dev/null
+```
+
+`jp-chizot.txt` runs 44904 steps from `ship273` at 1418446 to `climb125` at 1463350. The voyage reaches Ned's Inn at 1431122. Cross the marsh at 1431939, follow the mountain trail past the side cave at 1438172 and enter the upper cave at 1443455. On the second floor, take the southern ramp at 1448695 and loop clockwise to the upper path. Cross both bridges at 1456417 and 1457878. Bianca collapses outside the inn at 1459374. Check her bedside at 1460696 and her recovery at 1462075. The party regains control inside the inn with full HP and MP.
+
+```sh
+python3 -B qa/export.py climb125 --after ship273 | cmp - qa/jp-chizot.txt
+python3 -B qa/check.py lint qa/jp-chizot.txt 44904 >/dev/null
+```
+
+`jp-chizot-save.txt` runs 8388 steps from `climb125` at 1463350 to `climb156` at 1471738. Select the empty tenth entry at 1466329. The priest confirms the save at 1466972. A separate cold boot from a copied card shows Chizot, level 15 and 6h37 in that entry, then returns to the priest without writes. Sell the spare shell hat, equip the Magic Shield at 1470082 and cross the suspension bridge overlooking Granvania at 1471174. End on floor 11 of the descent.
+
+```sh
+python3 -B qa/export.py climb156 --after climb125 | cmp - qa/jp-chizot-save.txt
+python3 -B qa/check.py lint qa/jp-chizot-save.txt 8388 >/dev/null
+```
+
+`jp-granvania-cave.txt` runs 26797 steps from `climb156` at 1471738 to `climb253` at 1498535. Lead with Pierre at 1472366 and descend to the ninth floor at 1473886. Follow the two exterior drops. Collect the Restless Armour at 1478678 and the Yggdrasil leaf at 1479841. The old man offers his reward at 1490728 and Pierre receives the flowing dress at 1491050. Take the far right staircase to climb back to floor six. Collect 1600 gold at 1495443, drop through the pit, pass the four pillars at 1496039 and descend to the grass at 1496683. The party exits between the statues at 1498150 and returns to the world map.
+
+```sh
+python3 -B qa/export.py climb253 --after climb156 | cmp - qa/jp-granvania-cave.txt
+python3 -B qa/check.py lint qa/jp-granvania-cave.txt 26797 >/dev/null
+```
+
+`jp-granvania.txt` runs 21578 steps from `climb253` at 1498535 to `climb318` at 1520113. Enter Granvania at 1499228 and visit Sancho in the east cottage. He recognizes the hero at 1500538. Check the royal audience at 1504077 and the pregnancy announcement at 1506088. Collect the lace bustier at 1508400. The king points to the Cave of Trials at 1510927. Zoom to Granvania, sell spare gear and buy dragon mail for the hero and a tempest shield for Pierre. Check their defense values at 1516345 and 1516673. Pierre keeps the leaf and carries five attack boosters in slots 6 to 10 on departure.
+
+```sh
+python3 -B qa/export.py climb318 --after climb253 | cmp - qa/jp-granvania.txt
+python3 -B qa/check.py lint qa/jp-granvania.txt 21578 >/dev/null
+```
+
+`jp-trials.txt` runs 17416 steps from `climb318` at 1520113 to `climb409` at 1537529. Restore the four active members at 1520494 and cross the bridge at 1520940. Check both pairs of birds at 1524200 and 1525519. Collect the mini medal at 1527400 and brace against the flood with the rock at 1528670. Open the chest for spiked armour at 1529129 and check the defense preview for Pierre at 1529861. Move the statue at 1533101 and slip between the first torch and the pillar on the right. Find the royal insignia at 1535043. Pierre takes it at 1535121. Return to the bridge and check the first command menu against Kandata and the shield hippo at 1537529.
+
+```sh
+python3 -B qa/export.py climb409 --after climb318 | cmp - qa/jp-trials.txt
+python3 -B qa/check.py lint qa/jp-trials.txt 17416 >/dev/null
 ```

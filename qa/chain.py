@@ -160,7 +160,7 @@ def replay(name, target, omit=None):
     with origin as state, (out/"log").open("xb") as log:
         if state:
             cmd.extend(["--load-state", state])
-        subprocess.run(cmd, cwd=out, env=env,
+        subprocess.run(["bash", BASE/"qa/silent.sh", *cmd], cwd=out, env=env,
                        stdout=log, stderr=subprocess.STDOUT, timeout=240, check=True)
     result = record(target, previous)
     for frame in sorted(meta["frames"], key=int):
