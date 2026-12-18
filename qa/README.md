@@ -340,3 +340,45 @@ python3 -B qa/check.py lint qa/jp-luraphen.txt 21181 >/dev/null
 python3 -B qa/export.py wed22 --after lura50 | cmp - qa/jp-zoom.txt
 python3 -B qa/check.py lint qa/jp-zoom.txt 50750 >/dev/null
 ```
+
+`jp-salabona.txt` runs 27472 steps from `wed22` at 1198950 to `wed92` at 1226422. The southern tunnel opens onto the world at 1212072. Flora and the dog meet the party at 1213567. The maid asks about marriage at 1218604. After accepting, talk to Andy again. The meeting starts at 1220190 and Rudman names both rings at 1220877. Sell Pierre's steel sword and buy the Haja sword. His attack preview rises from 55 to 100 at 1225711. Check the equipment message at 1225914 and the south exit at 1226422.
+
+```sh
+python3 -B qa/export.py wed92 --after wed22 | cmp - qa/jp-salabona.txt
+python3 -B qa/check.py lint qa/jp-salabona.txt 27472 >/dev/null
+```
+
+`jp-volcano.txt` runs 34524 steps from `wed92` at 1226422 to `vol85` at 1260946. Cross the western bridges, defeat two groups of three Metal Hunters (last blows at 1232188 and 1241906), and approach the volcano at 1244116. Take the west path on B1 at 1245827, loop south and east to the stairs at 1257126. On B2 take the raised path around the south side at 1259460. Turn north and descend at 1260732. Replay vol85 from vol81 to check the transition into B3.
+
+```sh
+python3 -B qa/export.py vol85 --after wed92 | cmp - qa/jp-volcano.txt
+python3 -B qa/check.py lint qa/jp-volcano.txt 34524 >/dev/null
+```
+
+`jp-fire-ring.txt` runs 34145 steps from `vol85` at 1260946 to `vol156` at 1295091. Take the lower stairs to the recovery circle at 1272664. Cross back to the upper stairs. Give Papas's sword to the hero at 1275050. The three lava monsters have 420 HP each at 1278501. The selected route includes input timing retries. At 1283494 the hero has 3 HP. Use Midheal on the hero and Pierre. The second defeat is visible at 1285638. Heal Apul and Borongo at 1287160 before the final attack. Check victory at 1289930 with all four alive, the Ring of Fire in Apul's third slot at 1290742, and the transfer to the hero at 1291049. Use Evac and Zoom, hand the ring to Rudman and check his ship offer at 1294616.
+
+```sh
+python3 -B qa/export.py vol156 --after vol85 | cmp - qa/jp-fire-ring.txt
+python3 -B qa/check.py lint qa/jp-fire-ring.txt 34145 >/dev/null
+```
+
+`jp-mountain-village.txt` runs 23020 steps from `vol156` at 1295091 to `ship43` at 1318111. At Salabona church go right from page one, then down to empty slot eight at 1298181. The save completes at 1298850. A separate cold start with its copied card shows Salabona, level 15, 5:52 at local frame 2110 and the priest at 2854. Use the inn, board the ship at 1302282 and fight three Sea Dogs. Dock east of the gate at 1307081. Visit Duncan at 1310227. Bianca recognizes Borongo at 1311391 and joins at 1316117 after breakfast. She occupies the fourth party slot at 1317751.
+
+```sh
+python3 -B qa/export.py ship43 --after vol156 | cmp - qa/jp-mountain-village.txt
+python3 -B qa/check.py lint qa/jp-mountain-village.txt 23020 >/dev/null
+```
+
+`jp-water-ring.txt` runs 45681 steps from `ship43` at 1318111 to `ship158` at 1363792. Board the ship again. Bianca offers to open the gate at 1319665. The bow passes through at 1321430 and the world view is visible at 1322789. Enter Waterfall Cave at 1325666. Bianca casts a spell against the red slimes at 1334069 and pauses on the ledge at 1341616. Cross the northern shallows, drop through two holes to reach B6 at 1346880 and take the northeast stairs. Defeat the two Mermen at 1351114. Follow the lower shallows around the west side of the pool and collect 1200 gold at 1357782. The door at 1358135 is below the upper path. At the pedestal, face north and use Triangle. The hero receives the Ring of Water at 1359091. Return to Salabona, let the maid move away from the door and approach Rudman at 1363498.
+
+```sh
+python3 -B qa/export.py ship158 --after ship43 | cmp - qa/jp-water-ring.txt
+python3 -B qa/check.py lint qa/jp-water-ring.txt 45681 >/dev/null
+```
+
+`jp-silk-veil.txt` runs 27870 steps from `ship158` at 1363792 to `ship230` at 1391662. Rudman repeats the instructions when the answer is No. Move up to Yes at 1366657. Speak to Bianca upstairs in the villa at 1369745 and to Rudman upstairs in his mansion at 1373143. Rest at the inn. Walk north before turning right at the chairs to reach Bianca at 1377654. She accepts at 1378015. Sail north, land south of the mountain village and enter the church east of the inn. Write slot nine at 1386677 and check completion at 1387116. An independent cold boot from a card copy shows both slots at local frame 2110, including the village save at level 15, 6:16. The priest greets the hero at 2854. Return to the southwest tunnel, collect the Silk Veil at 1390290 and cast Zoom to Salabona.
+
+```sh
+python3 -B qa/export.py ship230 --after ship158 | cmp - qa/jp-silk-veil.txt
+python3 -B qa/check.py lint qa/jp-silk-veil.txt 27870 >/dev/null
+```
