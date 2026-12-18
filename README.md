@@ -2,6 +2,8 @@
 
 Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
+https://github.com/user-attachments/assets/5e2e2906-2498-4924-a295-5cd4d7cddb48
+
 **[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** (Linux x86-64) · [Player guide](PLAY.md) · [Build from source](BUILD.md)
 
 ## Play
