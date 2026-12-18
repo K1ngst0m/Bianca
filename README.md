@@ -1,31 +1,29 @@
 # Bianca
 
-A native Linux x86-64 port of **Dragon Quest V for PS2**. Battles, church saves and loading after a restart work. A full playthrough is still unverified.
+Play the PS2 edition of **Dragon Quest V** natively on Linux x86-64.
 
-**[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** · Linux x64 tar.zst or AppImage
+**[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** · [Player guide](PLAY.md) · [Build from source](BUILD.md)
 
 ## Play
 
-You need Vulkan, 5 GB free and your own PS2 ISO or CHD. Supported editions are Japanese, Chinese fan translation and English v1.2 DQ.
+You'll need Vulkan, 5 GB of free space and your own PS2 ISO or CHD. Bianca supports the Japanese original, the Chinese fan translation and English v1.2 DQ.
 
-Extract the tar.zst into an empty folder. Import it into [RecompLauncher](https://recomplauncher.com), select your disc and choose **Set Up**, then **Play**. Setup compiles the game offline once.
+1. Extract the **tar.zst** into an empty folder.
+2. Import that folder into [RecompLauncher](https://recomplauncher.com) under **Bring Your Games**.
+3. Select your disc, choose **Set Up**, then **Play**.
 
-Or run these commands in the extracted folder.
-
-```sh
-./dq5 --prepare --game="path/to/Dragon Quest V.iso"
-./dq5
-```
+Prefer the AppImage? [Play without a launcher](PLAY.md).
 
 ## Features
 
-- Remap keyboard, mouse and controller inputs with F1.
-- Choose 2× HD or Retro 240p/240i. Toggle CRT with F3.
-- Experimental widescreen expands supported scenes. Others stay at 4:3.
-- Hold F4 for faster battles.
-- Each edition has its own saves. Disable mods to return to your original card.
+- Switch between 2× HD and Retro 240p or 240i.
+- Toggle the CRT filter with **F3**.
+- Play in 16:9 in supported scenes.
+- Remap keyboard, mouse and controller inputs with **F1**.
+- Hold **F4** to speed up battles.
+- Keep separate saves for each edition and mod setup.
 
-[Player guide](PLAY.md) · [Build and replay](BUILD.md) · [RecompLauncher SDK](https://recomplauncher.com/sdk)
+*This preview hasn't been tested from start to finish.*
 
 ## Showcase
 
