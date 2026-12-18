@@ -8,7 +8,7 @@ import re
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.0.2-preview-source"
+NAME = "Bianca-v0.1.0-preview-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5
 src/disc.cpp src/disc.hpp src/main.cpp

@@ -18,13 +18,13 @@
   }],
   "prepare": {
     "label": "Verify the disc and build Bianca offline",
-    "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
     "done": ["{data}/game/ready-9", "{data}/game/library-9", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--data={data}"]
   },
   "settings": [

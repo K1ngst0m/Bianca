@@ -1,9 +1,10 @@
-Bianca   /   Linux x64   /   v0.0.2-preview
+Bianca   /   Linux x64   /   v0.1.0-preview
 
-This early build has not been verified through the end of the game.
-Back up your saves before updating.
+A Japanese PC playthrough reached the ending with boosts. This candidate
+has not been played end to end. Back up your saves before updating.
 Use a PC with a Vulkan driver. The offline build kit targets Ubuntu 22.04 or newer.
-In RecompLauncher choose your Japanese, Chinese or English v1.2 DQ PS2 disc.
+In RecompLauncher, import the extracted folder under Bring Your Games.
+Choose your Japanese, Chinese or English v1.2 DQ PS2 disc.
 Setup verifies your ISO or DVD CHD and builds native code offline.
 Allow 5 GB per language plus room for mods. Use Play to start the game.
 

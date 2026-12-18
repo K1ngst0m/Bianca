@@ -1,4 +1,4 @@
-Bianca for Linux x64, v0.0.2-preview
+Bianca for Linux x64, v0.1.0-preview
 
 This kit contains the portable host, offline build tools and their dependencies.
 No game, recompiled game units, game art, BIOS, keys or save data are included.
@@ -29,8 +29,8 @@ Linux API headers, supporting libs    https://archive.ubuntu.com/ubuntu/
 The sysroot is for the local compiler only. System Vulkan and desktop drivers are supplied by the OS.
 The game is not downloaded or transmitted. The offline build creates private native code from your disc.
 
-Source and rebuild instructions for v0.0.2-preview
-https://github.com/K1ngst0m/Bianca/tree/v0.0.2-preview/linux
+Runtime source and build instructions (build 9)
+https://github.com/K1ngst0m/Bianca/tree/32e36ed8faf822d06f4d535c11b77d2b87054c9a/linux
 See build.sh for pinned downloads, ../tools/runtime.patch for local runtime
 changes and assemble.sh and toolchain.sh for the compiler and sysroot layout.
 The unmodified AppImage runtime and its build scripts and libfuse patch are at

@@ -1,10 +1,11 @@
-Bianca   /   Windows x64   /   v0.0.2-preview
+Bianca   /   Windows x64   /   v0.1.0-preview
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
-Open dq5.exe again to play. Allow at least 5 GB free. A Vulkan driver is required.
+Open dq5.exe again to play. Allow at least 5 GB per disc. A Vulkan driver is required.
 Tested with Wine on Linux. Native Windows hardware has not been tested.
-Keep backups. This preview has not been verified through the end of the game.
+A Japanese PC playthrough reached the ending with boosts. This candidate
+has not been played end to end. Back up your saves before updating.
 
 For RecompLauncher, import the extracted folder under Bring Your Games. Select
 the Japanese, Chinese or English v1.2 DQ disc and choose Set Up, then Play.
