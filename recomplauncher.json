@@ -2,10 +2,12 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Dragon Quest V",
+  "repo": "K1ngst0m/Bianca",
   "inputs": [{
     "id": "game",
     "role": "game",
     "label": "Dragon Quest V for PS2, Japan, English v1.2 DQ or Chinese patch (.iso or .chd)",
+    "help": "Choose your PS2 disc image. Setup verifies the full disc and keeps an ISO for offline rebuilds. Allow at least 5 GB free.",
     "formats": [{"type": "file", "extensions": ["iso", "chd"]}],
     "dumps": [
       {"name": "Japan ISO", "size": 2549121024, "crc32": "f86ffca5"},
@@ -15,6 +17,7 @@
     ]
   }],
   "prepare": {
+    "label": "Verify the disc and build Bianca offline",
     "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
     "done": ["{data}/game/ready-7", "{data}/game/disc.iso", "{data}/game/play"],
@@ -108,13 +111,24 @@
       ]
     }
   ],
-  "saves": ["{data}/saves"],
+  "saves": [
+    "{data}/saves",
+    "{data}/saves/ja/mods",
+    "{data}/saves/zh/mods",
+    "{data}/saves/en/mods"
+  ],
   "folders": {
     "game": [{"path": "{data}/game"}],
+    "saves": [{"path": "{data}/saves"}],
     "mods": [{"path": "{data}/mods"}],
     "logs": [{"path": "{data}/logs"}]
   },
-  "actions": [{"id": "mods", "label": "Open Mods Folder", "open": "mods"}],
+  "actions": [
+    {"id": "mods", "label": "Open Mods Folder", "open": "mods",
+     "help": "Put matching files in DATA, then turn on Local resource replacements."},
+    {"id": "cards", "label": "Open Saves Folder", "open": "saves",
+     "help": "Quit the game before copying cards. Each disc language and mod set has its own card."}
+  ],
   "exit_codes": {
     "2": "Select a verified Dragon Quest V PS2 ISO or CHD and run setup.",
     "3": "Setup is incomplete. Run setup again and check the log.",

@@ -9,7 +9,7 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'linux'))
-from audit import verify_crt
+from audit import verify_crt, verify_launcher
 
 tree = Path('Bianca')
 manifest = json.loads((tree / 'recomplauncher.json').read_bytes())
@@ -21,6 +21,7 @@ if expected != manifest or not version.isdigit():
 for action in ('prepare', 'start'):
     if 'dq5.exe' not in manifest[action]['program']:
         raise ValueError('Missing Windows entry')
+verify_launcher(manifest)
 verify_crt(tree, manifest)
 for name in ('licenses/toolchain/libffi.txt', 'licenses/toolchain/llvm-mingw.txt',
              'licenses/toolchain/mingw-w64-libraries/winpthreads/COPYING', 'licenses/SDL2.txt',

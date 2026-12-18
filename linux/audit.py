@@ -79,6 +79,37 @@ def verify_upgrade(previous, base, tree, stamp):
           f"{len(before)} save files unchanged, retained game reused, no duplicate build")
 
 
+def verify_launcher(manifest):
+    """Check the portable player features shared by the Linux and Windows builds."""
+    if manifest.get("repo") != "K1ngst0m/Bianca":
+        raise ValueError("Missing or incorrect RecompLauncher project")
+    game, = manifest["inputs"]
+    if (game["id"] != "game" or game.get("role") != "game" or game.get("optional")
+            or ".chd" not in game["label"].lower()
+            or not any({"iso", "chd"} <= set(f.get("extensions", [])) for f in game["formats"])):
+        raise ValueError("The required game picker must accept ISO and CHD")
+    if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 4:
+        raise ValueError("Expected three ISO fingerprints and the verified CHD")
+    prepare = manifest["prepare"]
+    if (not prepare["keeps_copy"] or prepare["args"] != ["--prepare", "--game={input:game}", "--data={data}"]
+            or manifest["start"]["args"] != ["--data={data}"]):
+        raise ValueError("Setup and Play must share one portable profile")
+    # RecompLauncher skips child directories named 'mods' during backup.
+    # Keep the existing first slot and name each mod-card root separately.
+    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en")]
+    if manifest["saves"] != roots:
+        raise ValueError("Backup must cover regular and mod cards in stable order")
+    for folder in ("saves", "mods"):
+        if (manifest["folders"][folder] != [{"path": "{data}/" + folder}]
+                or not any(a.get("open") == folder for a in manifest["actions"])):
+            raise ValueError("Missing launcher folder action for " + folder)
+    settings = {s["id"]: s for s in manifest["settings"] if s["in"] == "args"}
+    if not {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods"} <= settings.keys():
+        raise ValueError("Missing launcher settings")
+    if [c["args"] for c in settings["mods"]["choices"]] != [[], ["--mods"]]:
+        raise ValueError("Local replacements must be opt-in")
+
+
 def verify_crt(tree, manifest):
     choices = next(x for x in manifest["settings"] if x["id"] == "crt")["choices"]
     notices = tree / "licenses/crt"
@@ -167,18 +198,11 @@ def verify(folder, previous=None):
                 raise ValueError(f"release version mismatch in {doc}")
         manifest = json.loads((tree/"recomplauncher.json").read_text())
         verify_crt(tree, manifest)
-        # RecompLauncher 0.95.0-beta.2 uses the label for its plain-copy prompt.
-        game = next(i for i in manifest["inputs"] if i["id"] == "game")
-        if ".chd" not in game["label"].lower() or not any(
-            "chd" in fmt.get("extensions", []) for fmt in game["formats"]
-        ):
-            raise ValueError("CHD must be named in both the picker label and extensions")
+        verify_launcher(manifest)
         stamp = "ready-" + (tree/"version").read_text().strip()
         done = {"{data}/game/"+item for item in (stamp, "disc.iso", "play")}
         if done != set(manifest["prepare"]["done"]) or not manifest["prepare"]["keeps_copy"]:
             raise ValueError("completion marker does not match this build")
-        if manifest["saves"] != ["{data}/saves"]:
-            raise ValueError("backup must include cards, excluding prepared game and caches")
         for section in ("prepare", "start"):
             if manifest[section]["program"] != [image.name, "dq5", "dq5.exe"]:
                 raise ValueError("program list mismatch")

@@ -35,6 +35,8 @@ The extracted AppImage works without FUSE. Use the resulting `squashfs-root` dir
 3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
 4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button, boosts and mod setting. To switch languages, use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.
 
+Use the **Saves** tab to back up and restore cards. The launcher leaves out the disc, build cache and F5 snapshots. The original v0.0.2-preview downloads cover regular cards only. If you use mods with those downloads, also copy `recompdata/saves` manually after quitting. New builds list each language's mod cards separately and add **Open Saves Folder** under Game Settings.
+
 Before upgrading, quit and back up the entire `recompdata` folder. Keep it in place while replacing the player files. If you see **Build It Again**, use the retained ISO. Select the original disc again if the copy is missing or damaged. You can retry interrupted setup.
 
 ## Play without a launcher
@@ -121,7 +123,7 @@ For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallbac
 
 ## Resource mods
 
-Choose **Open Mods Folder** and place replacements under `DATA/`. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** or use `--mods` from the player directory. Use `--mod DIR` for a different folder containing `DATA/`.
+In **Game Settings**, choose **Open Mods Folder** and place replacements under `DATA/`. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
 
 The source build can look up a resource's offset and length.
 
