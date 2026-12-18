@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import struct
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -92,6 +93,12 @@ def build(args):
     if subprocess.check_output(["git", "-C", SRC, "rev-parse", "HEAD"], text=True).strip() != REV:
         raise ValueError("unexpected native runtime revision")
     runtime_patch()
+    shaders = ROOT / "shaders"
+    target = SRC / "runtime/src/gs/gpu/chain.hpp"
+    if not target.exists() or digest(target) != digest(shaders / "chain.hpp"):
+        shutil.copyfile(shaders / "chain.hpp", target)
+    run(sys.executable, "-B", shaders / "upstream/fetch.py", WORK / "slang")
+    run(sys.executable, "-B", ROOT / "tools/crt.py", WORK / "slang", WORK / "crt")
     if not (SRC / "third_party/wgpu-native/lib/libwgpu_native.a").is_file():
         run("bash", SRC / "scripts/fetch_wgpu.sh")
     config = ["cmake", "-S", SRC, "-G", "Ninja", "-DCMAKE_CXX_COMPILER=clang++",

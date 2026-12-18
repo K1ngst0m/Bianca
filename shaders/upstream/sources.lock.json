@@ -1,0 +1,150 @@
+{
+  "repository": "https://github.com/libretro/slang-shaders",
+  "revision": "3f4b8a3570d77de3f954effe053f62e855350885",
+  "presets": {
+    "zfast-crt": {
+      "path": "crt/zfast-crt.slangp",
+      "passes": [
+        "crt/shaders/zfast_crt/zfast_crt_finemask.slang"
+      ],
+      "files": [
+        "crt/shaders/zfast_crt/zfast_crt_finemask.slang",
+        "crt/shaders/zfast_crt/zfast_crt_impl.inc",
+        "crt/zfast-crt.slangp"
+      ]
+    },
+    "crt-beans-fast-rgb": {
+      "path": "crt/shaders/crt-beans/presets/crt-beans-fast-rgb.slangp",
+      "passes": [
+        "crt/shaders/crt-beans/analog/rgb.slang",
+        "crt/shaders/crt-beans/scanline_horizontal.slang",
+        "crt/shaders/crt-beans/scanline_vertical_output.slang"
+      ],
+      "files": [
+        "crt/shaders/crt-beans/LICENSE",
+        "crt/shaders/crt-beans/analog/filter.inc",
+        "crt/shaders/crt-beans/analog/rgb.slang",
+        "crt/shaders/crt-beans/colorspace/conversions.inc",
+        "crt/shaders/crt-beans/mask.inc",
+        "crt/shaders/crt-beans/parameters_fast.inc",
+        "crt/shaders/crt-beans/presets/crt-beans-fast-rgb.slangp",
+        "crt/shaders/crt-beans/scanline_horizontal.inc",
+        "crt/shaders/crt-beans/scanline_horizontal.slang",
+        "crt/shaders/crt-beans/scanline_vertical.inc",
+        "crt/shaders/crt-beans/scanline_vertical_output.slang"
+      ]
+    },
+    "crt-beans-rgb": {
+      "path": "crt/shaders/crt-beans/presets/crt-beans-rgb.slangp",
+      "passes": [
+        "crt/shaders/crt-beans/analog/rgb.slang",
+        "crt/shaders/crt-beans/scanline_horizontal.slang",
+        "crt/shaders/crt-beans/scanline_vertical.slang",
+        "crt/shaders/crt-beans/cubic_downsample.slang",
+        "crt/shaders/crt-beans/cubic_downsample.slang",
+        "crt/shaders/crt-beans/cubic_downsample.slang",
+        "crt/shaders/crt-beans/blur_horizontal.slang",
+        "crt/shaders/crt-beans/blur_vertical.slang",
+        "crt/shaders/crt-beans/bilinear_upsample.slang",
+        "crt/shaders/crt-beans/bilinear_upsample.slang",
+        "crt/shaders/crt-beans/composite_output.slang"
+      ],
+      "files": [
+        "crt/shaders/crt-beans/LICENSE",
+        "crt/shaders/crt-beans/analog/filter.inc",
+        "crt/shaders/crt-beans/analog/rgb.slang",
+        "crt/shaders/crt-beans/bilinear_upsample.slang",
+        "crt/shaders/crt-beans/blue_noise.png",
+        "crt/shaders/crt-beans/blur_horizontal.slang",
+        "crt/shaders/crt-beans/blur_vertical.slang",
+        "crt/shaders/crt-beans/colorspace/conversions.inc",
+        "crt/shaders/crt-beans/composite_output.slang",
+        "crt/shaders/crt-beans/cubic_downsample.slang",
+        "crt/shaders/crt-beans/mask.inc",
+        "crt/shaders/crt-beans/parameters_common.inc",
+        "crt/shaders/crt-beans/parameters_fast.inc",
+        "crt/shaders/crt-beans/presets/crt-beans-rgb.slangp",
+        "crt/shaders/crt-beans/scanline_horizontal.inc",
+        "crt/shaders/crt-beans/scanline_horizontal.slang",
+        "crt/shaders/crt-beans/scanline_vertical.inc",
+        "crt/shaders/crt-beans/scanline_vertical.slang"
+      ]
+    },
+    "crt-guest-advanced": {
+      "path": "crt/crt-guest-advanced.slangp",
+      "passes": [
+        "crt/shaders/guest/advanced/stock.slang",
+        "crt/shaders/guest/advanced/stock.slang",
+        "crt/shaders/guest/advanced/afterglow0.slang",
+        "crt/shaders/guest/advanced/pre-shaders-afterglow.slang",
+        "crt/shaders/guest/advanced/avg-lum.slang",
+        "crt/shaders/guest/advanced/linearize.slang",
+        "crt/shaders/guest/advanced/gaussian_horizontal.slang",
+        "crt/shaders/guest/advanced/gaussian_vertical.slang",
+        "crt/shaders/guest/advanced/bloom_horizontal.slang",
+        "crt/shaders/guest/advanced/bloom_vertical.slang",
+        "crt/shaders/guest/advanced/crt-guest-advanced.slang",
+        "crt/shaders/guest/advanced/deconvergence.slang"
+      ],
+      "files": [
+        "crt/crt-guest-advanced.slangp",
+        "crt/shaders/guest/advanced/afterglow0.slang",
+        "crt/shaders/guest/advanced/avg-lum.slang",
+        "crt/shaders/guest/advanced/bloom_horizontal.slang",
+        "crt/shaders/guest/advanced/bloom_vertical.slang",
+        "crt/shaders/guest/advanced/crt-guest-advanced.slang",
+        "crt/shaders/guest/advanced/deconvergence.slang",
+        "crt/shaders/guest/advanced/gaussian_horizontal.slang",
+        "crt/shaders/guest/advanced/gaussian_vertical.slang",
+        "crt/shaders/guest/advanced/linearize.slang",
+        "crt/shaders/guest/advanced/lut/inv-trinitron-lut.png",
+        "crt/shaders/guest/advanced/lut/nec-lut.png",
+        "crt/shaders/guest/advanced/lut/ntsc-lut.png",
+        "crt/shaders/guest/advanced/lut/trinitron-lut.png",
+        "crt/shaders/guest/advanced/pre-shaders-afterglow.slang",
+        "crt/shaders/guest/advanced/stock.slang"
+      ]
+    }
+  },
+  "sha256": {
+    "crt/crt-guest-advanced.slangp": "eb597473e15639e9dec4f11a18d4a789f5f901e9368816d4e5114b09b51c2d19",
+    "crt/shaders/crt-beans/LICENSE": "15a20a87972e28a460790466dadafbec8a28027ad63bacdd41af53c2d6ba4b93",
+    "crt/shaders/crt-beans/analog/filter.inc": "2899ee354b395469463a4be6562fdacf7006b07ab6ea7b384d82e4797300156a",
+    "crt/shaders/crt-beans/analog/rgb.slang": "2fe00e17e2d5795f09a9613a665bf2758bb28df7502af1e0ff639edc80ff2003",
+    "crt/shaders/crt-beans/bilinear_upsample.slang": "a36c085577246063cd0cd72828284f6f81c63d8325dd71c1daaa47d0a124fe9b",
+    "crt/shaders/crt-beans/blue_noise.png": "2de4ab4751688917a90910bdf94d465057ed32b0066381e699256330bcd12708",
+    "crt/shaders/crt-beans/blur_horizontal.slang": "02a2b530dd656667e107d9188c0bf014938b69535912fefbcd6f2db784767f1f",
+    "crt/shaders/crt-beans/blur_vertical.slang": "335c25af9cb9b7f8617151680eeccea81c942bad4a7dc20ba64a1bfa5d4f2a06",
+    "crt/shaders/crt-beans/colorspace/conversions.inc": "590beafa9bc276c8b7fe80032224a622f7b6bfd79b0f0b9bb74dbb0c9b60d5f3",
+    "crt/shaders/crt-beans/composite_output.slang": "b8614ce9219679f94b11c35cb9c1f2364da5979f70cdc26864a46e64d0ccaa72",
+    "crt/shaders/crt-beans/cubic_downsample.slang": "d9c5d9644aaa99ba2837938badd765c877622c7c208d59c02951917f3712cd44",
+    "crt/shaders/crt-beans/mask.inc": "727b0baea95e033777a55cae4fb2676c89a64a7dc712a6c0da4b3597c3e705ee",
+    "crt/shaders/crt-beans/parameters_common.inc": "0fd3351f933e0efd4b0644a60b457238d6f9941812d0e6546137537a32b24c10",
+    "crt/shaders/crt-beans/parameters_fast.inc": "150dd9f25a0dd516fdb5afefd961c9d58b29c8cf44960651005a25e0ad04a423",
+    "crt/shaders/crt-beans/presets/crt-beans-fast-rgb.slangp": "5643b72e24b3d688d9b8c69e78c9fdeadec17616cbf055896ef7d7494e075551",
+    "crt/shaders/crt-beans/presets/crt-beans-rgb.slangp": "dfb8d3b118c579bf86ada7c945486629518b455bbf04fb66768d07608ddd6ce6",
+    "crt/shaders/crt-beans/scanline_horizontal.inc": "c2cb0d5fb232e2f24c7d4c84ebca8f8f6911e19c62cf980b0d7474720e6c1e4e",
+    "crt/shaders/crt-beans/scanline_horizontal.slang": "6817f5186b0e3da3d64509295580e81658499e4948e8642cccb27b77fff56092",
+    "crt/shaders/crt-beans/scanline_vertical.inc": "35d5ebffc9fc57b8105c0c5520750a19a345e7f44b883e42f9c569d5453ea656",
+    "crt/shaders/crt-beans/scanline_vertical.slang": "ae313ac97a7df1a910ccb6d4c52dfd78f6cc8eb6803961aad5e57d511c2d7bda",
+    "crt/shaders/crt-beans/scanline_vertical_output.slang": "cc3c42835fecf9de37cf8718403e5c205a7354d3de884423ad67309563d7d19d",
+    "crt/shaders/guest/advanced/afterglow0.slang": "7a53266418477402d00ae20848142fc5db795befc25e5870edcb03b28d0dbafd",
+    "crt/shaders/guest/advanced/avg-lum.slang": "a486df346043dc4d5d21b38b6f364b7a5f0b430e4a8220869a6adeb6ae9e7328",
+    "crt/shaders/guest/advanced/bloom_horizontal.slang": "a5ab3547d19990144bf3e0e80abcc7dc8a541cb1ca80ec44a9464c3307cb7972",
+    "crt/shaders/guest/advanced/bloom_vertical.slang": "e7992b156937ce826572ae72e7e379d4e548b1de8315d82c4de625ba5f9e8b6b",
+    "crt/shaders/guest/advanced/crt-guest-advanced.slang": "713bf7cee57c41ebf54d6d4f9bd153715e5ef315cc313b9521e1220fc4f48320",
+    "crt/shaders/guest/advanced/deconvergence.slang": "0a94521bfe23ee6c2bd67986260d7671619258e0975689e98be565cbad0e11c5",
+    "crt/shaders/guest/advanced/gaussian_horizontal.slang": "31c3999ac5b0f6dd784039a22ab3da3c56cd2141eeaedf7b3821c831556e9e53",
+    "crt/shaders/guest/advanced/gaussian_vertical.slang": "869e6d0eb1b630ab8e5b3ff9868df3cf9a7a6ba33d768dcc9ecc0ea93b36b359",
+    "crt/shaders/guest/advanced/linearize.slang": "a17af1c157c730583e11a9306d737a60eb80a880ed1edc51c3b5aa29155d7e39",
+    "crt/shaders/guest/advanced/lut/inv-trinitron-lut.png": "2acb6633e4dede7f36e3e62b7aa9d0ed76ecfbc5cb7ed7f3f8813dddec0e9145",
+    "crt/shaders/guest/advanced/lut/nec-lut.png": "86ec3d2e21138845cb73500e915425582b991e173a4149fa192a62d798382b59",
+    "crt/shaders/guest/advanced/lut/ntsc-lut.png": "a23ae9d27d6d5f9073d4a84678187f54758b329387c47686294ea979dcde6d03",
+    "crt/shaders/guest/advanced/lut/trinitron-lut.png": "bcc8c237eb39ed2a632554959cb4c5e0dd52b59a4922745b46b7525fc6b6b61a",
+    "crt/shaders/guest/advanced/pre-shaders-afterglow.slang": "1c4e57ff95acc881d761d95196fce8e3000701750868187907c4cffad5c6d4b7",
+    "crt/shaders/guest/advanced/stock.slang": "fa7d346e3706a351aa77dc8e77bd049b8bfde635baf4376fedcf81f38d9a4008",
+    "crt/shaders/zfast_crt/zfast_crt_finemask.slang": "0214419beed4c08d991288e90f8a73700fd7da567a454ad2ffe725b3b6eea366",
+    "crt/shaders/zfast_crt/zfast_crt_impl.inc": "e1006274577b85f18ed793856b46f92d5cd6f6207a98af398004644006907bf1",
+    "crt/zfast-crt.slangp": "fa3a7f37344f351572e692bc317a21f89f30628c08c09adc1091e4900f1f8e11"
+  }
+}

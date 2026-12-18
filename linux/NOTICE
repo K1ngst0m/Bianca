@@ -10,6 +10,8 @@ CHD reader including FLAC and Zstd    commit 041bc897304148e6a39578b00655781008d
 SDL 2.32.10                          https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10
                                      licenses/SDL2.txt
 CRT-Hyllian Fast                     libretro/slang-shaders 3f4b8a35, notice in display.wgsl
+zfast-CRT, CRT-Beans Fast RGB,         libretro/slang-shaders 3f4b8a35, licenses/crt/
+CRT-Beans RGB, CRT-Guest-Advanced    Includes source.tar.gz, build script and licenses.
 fmt 12.2.1                           https://github.com/fmtlib/fmt, licenses/fmt.txt
 wgpu-native 29.0.1.1                 https://github.com/gfx-rs/wgpu-native
                                      licenses/wgpu-native-LICENSE.*, wgpu-Cargo.lock and crates/

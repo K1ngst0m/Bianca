@@ -52,7 +52,7 @@ Press Tab to skip skippable intros and F11 to toggle full screen. In the **F1 me
 | Start | Tab or middle click | Start |
 | Select | M | Back |
 | L1 and R1 | Z and C | Left and right bumpers |
-| Toggle CRT-Hyllian | F3 | — |
+| Toggle the selected CRT filter | F3 | — |
 | Speed up battles | Hold F4 | Hold R3 with `--r3-speed` |
 | Open runtime menu | F1 | Hold Select and press Start |
 
@@ -85,10 +85,26 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
-- **CRT** uses a WGSL port of [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
+- **CRT** defaults to off. The v0.0.1 preview includes [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
 - **Widescreen** is experimental. `--wide` expands the horizontal view and keeps menus and dialogue centered. The opening credits and unrecognized cameras stay at 4:3. Some effects may still have aspect issues.
 
-For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallback and headless captures bypass this step. To customize the filter, copy [display.wgsl](shaders/display.wgsl), keep all five placeholders and use `--crt-template my.wgsl --crt`. The source build also accepts `--shader FILE` for a complete shader with constants filled in. That option disables F3.
+### CRT presets in source builds
+
+Current source and locally built Linux packages add four filters. The published v0.0.1 preview still has Hyllian only.
+
+Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In-game changes last until you quit.
+
+| Filter | Start with |
+| --- | --- |
+| CRT-Hyllian | `--crt` |
+| zfast-CRT | `--crt-preset zfast-crt` |
+| CRT-Beans-Fast-RGB | `--crt-preset crt-beans-fast-rgb` |
+| CRT-Beans-RGB | `--crt-preset crt-beans-rgb` |
+| CRT-Guest-Advanced | `--crt-preset crt-guest-advanced` |
+
+Try `./dq5 --mode 240p --crt-preset crt-beans-rgb`. If performance drops, try zfast or Beans Fast. The four [upstream presets](shaders/upstream/README.md) use their default parameters. Scanline and mask controls apply to Hyllian and compatible custom templates.
+
+For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallback and headless captures bypass this step. To customize the filter, copy [display.wgsl](shaders/display.wgsl), keep all five placeholders and use `--crt-template my.wgsl --crt`. Custom templates replace the preset list. The source build also accepts `--shader FILE` for a complete shader with constants filled in. That option disables F3.
 
 ## Resource mods
 

@@ -4,7 +4,7 @@ name=DQ5-v0.0.1-preview-Linux-x64
 dest=${1:-release}
 mkdir -p "$dest"
 test ! -e AppDir/recompdata
-for item in dq5 AppRun version recomplauncher.json PLAY.txt NOTICE licenses/ubuntu/packages.txt libexec/cxx libexec/chdunpack libexec/host.o libexec/libps2runtime.a; do
+for item in crt/{zfast-crt,crt-beans-fast-rgb,crt-beans-rgb,crt-guest-advanced}/chain.txt licenses/crt/source.tar.gz dq5 AppRun version recomplauncher.json PLAY.txt NOTICE licenses/ubuntu/packages.txt libexec/cxx libexec/chdunpack libexec/host.o libexec/libps2runtime.a; do
     test -s "AppDir/$item"
 done
 if find AppDir \( -type l -o -name '*.iso' -o -name '*.chd' -o -name '*.elf' -o -name '*.state' -o -name '*.ps2' -o -name 'unit_*.cpp' -o -name '*.sh' -o -name '*.py' \) -print | grep .; then exit 1; fi

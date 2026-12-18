@@ -6,7 +6,7 @@ These commands run from the repository root or extracted source kit. The source 
 
 ## Dependencies
 
-Use Linux x86-64 with a Vulkan driver. Install Bash, Git, curl, unzip, GNU coreutils, CMake, Ninja, a recent Clang with a C++20 standard library, Python 3.11+, pkg-config and development packages for zlib, zstd, libavutil and SDL2. Replay screenshots also require Pillow.
+Use Linux x86-64 with a Vulkan driver. Install Bash, Git, curl, unzip, GNU coreutils, CMake, Ninja, a recent Clang with a C++20 standard library, Python 3.11+ with Pillow, glslangValidator with SPIR-V optimization, pkg-config and development packages for zlib, zstd, libavutil and SDL2.
 
 ## First run
 
@@ -19,17 +19,29 @@ Extract the source kit into a writable folder you plan to keep. Replace the exam
 ./dq5
 ```
 
-The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
+Run preparation again after updating from a Hyllian-only build. The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
 
 If you have only one registered edition, the launcher selects it automatically. Otherwise choose one at startup. Each edition uses its own executable, resources and saves.
 
 ```sh
 ./dq5 --language ja --mode hd
+./dq5 --language ja --mode 240p --crt-preset crt-guest-advanced
 ./dq5 --language zh --mode 240p --crt
 ./dq5 --language en --fullscreen
 ```
 
 Run `./dq5 help` to see the full option list. The default aspect ratio is 4:3. Press Tab to skip supported intros, Enter to confirm and F11 to toggle full screen.
+
+## CRT compilation
+
+Preparation verifies the [pinned shader sources](shaders/upstream/README.md), then compiles each vertex and fragment stage to SPIR-V. WebGPU runs these passes on the same device as the game. To check the conversion independently without a disc, run these commands.
+
+```sh
+python3 -B shaders/upstream/fetch.py .local/run/slang
+python3 -B tools/crt.py .local/run/slang .local/run/crt
+```
+
+The converter fixes the upstream parameters at their defaults. Guest uses two feedback buffers and two mipmap chains. Its optional color LUTs are disabled by default and omitted from the player. The shader compiler is only needed at build time.
 
 ## Source profiles
 

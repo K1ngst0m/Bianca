@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import tarfile
 
 
 def verify_compiler(tree, base):
@@ -78,6 +79,45 @@ def verify_upgrade(previous, base, tree, stamp):
           f"{len(before)} save files unchanged, retained game reused, no duplicate build")
 
 
+def verify_crt(tree, manifest):
+    choices = next(x for x in manifest["settings"] if x["id"] == "crt")["choices"]
+    notices = tree / "licenses/crt"
+    lock = json.loads((notices / "sources.lock.json").read_text())
+    presets = lock["presets"]
+    expected = [[], ["--crt"]] + [["--crt-preset", name] for name in presets]
+    if [c["args"] for c in choices] != expected:
+        raise ValueError("CRT choices have changed order or no longer match the player")
+    for name, spec in presets.items():
+        base = tree / "crt" / name
+        n, luts = map(int, (base / "chain.txt").read_text().splitlines()[0].split())
+        if n != len(spec["passes"]) or luts != int(name == "crt-beans-rgb"):
+            raise ValueError(f"incorrect pass or texture count for {name}")
+        required = {f"{i}.{stage}" for stage in ("vert", "frag") for i in range(n)}
+        for stage in required:
+            if (base / stage).read_bytes()[:4] != bytes.fromhex("03022307"):
+                raise ValueError(f"invalid SPIR-V in {name}/{stage}")
+        required.add("chain.txt")
+        if luts:
+            required.add("lut0.rgba")
+            if (base / "lut0.rgba").stat().st_size != 64 * 64 * 4:
+                raise ValueError("incorrect blue noise texture size")
+        if {p.name for p in base.iterdir()} != required:
+            raise ValueError(f"unexpected preset inventory for {name}")
+    for name in ("GPL-2.0.txt", "CRT-Beans-LICENSE.txt", "CC0-1.0.txt", "BUILD.txt"):
+        if not (notices / name).stat().st_size:
+            raise ValueError(f"missing CRT documentation {name}")
+    hashes = {"slang/" + k: v for k, v in lock["sha256"].items() if "/advanced/lut/" not in k}
+    for name in ("tools/crt.py", "shaders/chain.hpp"):
+        hashes[name] = hashlib.sha256((Path(__file__).resolve().parents[1] / name).read_bytes()).hexdigest()
+    with tarfile.open(notices / "source.tar.gz", "r:gz") as sources:
+        for item in sources:
+            if not item.isfile() or hashlib.sha256(sources.extractfile(item).read()).hexdigest() != hashes.pop(item.name, None):
+                raise ValueError(f"unexpected CRT source {item.name}")
+    if hashes:
+        raise ValueError(f"missing CRT sources {sorted(hashes)}")
+    print("CRT choices, SPIR-V stages, textures and corresponding sources verified")
+
+
 def verify(folder, previous=None):
     stem = "DQ5-v0.0.1-preview-Linux-x64"
     image = folder / (stem + ".AppImage")
@@ -126,6 +166,7 @@ def verify(folder, previous=None):
             if stem.removeprefix("DQ5-").removesuffix("-Linux-x64") not in (tree/doc).read_text().splitlines()[0]:
                 raise ValueError(f"release version mismatch in {doc}")
         manifest = json.loads((tree/"recomplauncher.json").read_text())
+        verify_crt(tree, manifest)
         # RecompLauncher 0.95.0-beta.2 uses the label for its plain-copy prompt.
         game = next(i for i in manifest["inputs"] if i["id"] == "game")
         if ".chd" not in game["label"].lower() or not any(

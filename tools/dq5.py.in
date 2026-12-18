@@ -143,11 +143,15 @@ def resume_file(profile, keep):
     return newest
 
 
+CRT_PRESETS = ("hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced")
+
+
 def video(a, profile, env):
     if a.mode != "native":
         env["PS2_SCALE"] = "2" if a.mode == "hd" else "1"
     env.pop("DQ5_CRT_SHADER", None)
-    env.pop("DQ5_CRT_ON", None)
+    for key in ("DQ5_CRT_ON", "DQ5_CRT_PRESET", "DQ5_CRT_DIR", "DQ5_CRT_CUSTOM", "DQ5_RETRO"):
+        env.pop(key, None)
     if a.headless:
         return
     env.pop("PS2_BLIT_SHADER", None)
@@ -172,7 +176,15 @@ def video(a, profile, env):
     crt = profile / "crt.wgsl"
     crt.write_text(template.replace("@" + "CRT" + "@", "true"))
     env["DQ5_CRT_SHADER"] = str(crt)
-    env["DQ5_CRT_ON"] = "1" if a.crt else "0"
+    env["DQ5_CRT_ON"] = "1" if a.crt or a.crt_preset else "0"
+    env["DQ5_RETRO"] = "1" if retro else "0"
+    if a.crt_template:
+        env["DQ5_CRT_CUSTOM"] = "1"
+    elif (WORK / "crt").is_dir():
+        env["DQ5_CRT_DIR"] = str(WORK / "crt")
+        env["DQ5_CRT_PRESET"] = str(CRT_PRESETS.index(a.crt_preset or "hyllian"))
+    elif a.crt_preset and a.crt_preset != "hyllian":
+        raise ValueError("Run ./dq5 prepare again to build the new CRT presets")
 
 
 def main():
@@ -192,7 +204,8 @@ def main():
                    help="widen verified cameras (field, overworld and battle in ja, zh and en)")
     p.add_argument("--fullscreen", action="store_true")
     filters = p.add_mutually_exclusive_group()
-    filters.add_argument("--crt", action="store_true")
+    filters.add_argument("--crt", action="store_true", help="enable CRT-Hyllian or the custom template")
+    p.add_argument("--crt-preset", type=str.lower, choices=CRT_PRESETS, help="enable a CRT filter (F1 to change, F3 to toggle)")
     filters.add_argument("--shader", type=Path, help="raw WGSL replacement, disables F3")
     p.add_argument("--scan", type=float, help="CRT scanlines 0..1 (default 0.72)")
     p.add_argument("--mask", type=float, help="CRT mask 0..1 (default 0.5)")
@@ -208,6 +221,10 @@ def main():
     p.add_argument("--profile", type=Path, help="private saves and cache directory under .local")
     p.add_argument("--trace", action="store_true")
     a = p.parse_args()
+    if a.crt_preset:
+        if a.crt_template or a.shader:
+            p.error("--crt-preset cannot be combined with a custom shader")
+        a.crt = True
     if a.keep_current_card and not a.resume:
         p.error("--keep-current-card requires --resume")
     if a.shader and (a.crt_template or a.scan is not None or a.mask is not None):

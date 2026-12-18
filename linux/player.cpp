@@ -5,6 +5,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <filesystem>
+#include <cctype>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -116,6 +117,7 @@ int main(int argc, char **argv) try {
             cout << "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide] "
                     "[--fullscreen] [--r3-speed]\n"
+                 << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
                  << "    [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
                  << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n";
             return 0;
@@ -234,7 +236,8 @@ int main(int argc, char **argv) try {
     const auto &ed = identify(hash);
     if (fs::file_size(disc) != ed.bytes)
         throw invalid_argument("Incomplete disc copy. Repeat setup with the original ISO or CHD.");
-    string mode = "native";
+    string mode = "native", crtPreset;
+    const vector<string> filters{"hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced"};
     bool wide = false, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
     string restore, scan = "0.72", mask = "0.5";
     Path keys, custom, mod;
@@ -253,7 +256,12 @@ int main(int argc, char **argv) try {
             wide = true;
         else if (arg == "--crt")
             crt = true;
-        else if (arg == "--fullscreen")
+        else if (arg == "--crt-preset" && i + 1 < options.size()) {
+            crtPreset = options[++i];
+            for (auto &ch : crtPreset) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            if (crtPreset.empty()) throw runtime_error("Missing CRT preset");
+            crt = true;
+        } else if (arg == "--fullscreen")
             full = true;
         else if (arg == "--r3-speed")
             r3 = true;
@@ -279,6 +287,12 @@ int main(int argc, char **argv) try {
             mod = options[++i];
         else
             throw runtime_error("Unknown argument " + arg);
+    }
+    size_t preset = 0;
+    if (!crtPreset.empty()) {
+        if (!custom.empty()) throw runtime_error("Use either --crt-preset or --crt-template");
+        while (preset < filters.size() && filters[preset] != crtPreset) ++preset;
+        if (preset == filters.size()) throw runtime_error("Unknown CRT preset. See --help.");
     }
     if (mode != "native" && mode != "hd" && mode != "240p" && mode != "240i")
         throw runtime_error("Invalid mode");
@@ -444,6 +458,11 @@ int main(int argc, char **argv) try {
         put("PS2_BLIT_SHADER", shader(false));
     put("DQ5_CRT_SHADER", shader(true));
     put("DQ5_CRT_ON", crt ? "1" : "0");
+    put("DQ5_CRT_CUSTOM", custom.empty() ? "0" : "1");
+    put("DQ5_RETRO", retro ? "1" : "0");
+    put("DQ5_CRT_PRESET", to_string(preset));
+    if (custom.empty()) put("DQ5_CRT_DIR", root / "crt");
+    else unsetenv("DQ5_CRT_DIR");
     put("PS2_NO_LOG_COPY", "1");
     for (int n = 3; n > 0; --n) {
         auto prev = logs / ("run" + to_string(n - 1) + ".log");

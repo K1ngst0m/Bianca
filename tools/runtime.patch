@@ -1,5 +1,5 @@
 diff --git a/host/keymap.cpp b/host/keymap.cpp
-index 564bfd1..0d04d43 100644
+index 564bfd1..f970ad9 100644
 --- a/host/keymap.cpp
 +++ b/host/keymap.cpp
 @@ -45,8 +45,8 @@ constexpr Info kInfo[ActionCount] = {
@@ -106,7 +106,7 @@ index 564bfd1..0d04d43 100644
 +    t += "\nF1 menu: Enter or A/Cross selects, Esc or B/Circle goes back";
      if (!c.inputs[Menu].empty()) t += "; also " + list(c, Menu);
      t += "\nOn a controller: hold Select, then press Start (or press the Guide button)\n";
-+    t += "F3 CRT-Hyllian   Hold F4 for 2x battle speed\n";
++    t += "F1 CRT preset   F3 on/off   Hold F4 for 2x battle speed\n";
      t += "F5 quick save   F8 quick load   F9 something is wrong   F11 full screen\n";
      t += "F2 picture look, now: " + std::string(look_name(c.look < 0 ? kDefaultLook : c.look)) + " (sharp + smooth edges, sharp, crisp, crisp + smooth edges, soft, soft + smooth edges)\n";
      t += "On some laptops the F keys need the Fn key held down: Fn + F1 opens the quick menu. The buttons below work without Fn.\n";
@@ -125,10 +125,34 @@ index 8330c5d..b905678 100644
      if (use_self_bundle && !window && ps2::g_options.max_frames == 0) window = true;  // a double-click plays
  #endif
 diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
-index dd2fdf1..227824b 100644
+index dd2fdf1..328c6c8 100644
 --- a/host/quickmenu.cpp
 +++ b/host/quickmenu.cpp
-@@ -162,7 +162,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
+@@ -107,12 +107,12 @@ constexpr const char *kFont[95] = {
+     "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
+ };
+
+-constexpr int kEntries = 12;
+-constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look,       Command::scale,
++constexpr int kEntries = 13;
++constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look, Command::crt, Command::scale,
+                                          Command::sharp_2d, Command::overscan, Command::widescreen, Command::fullscreen, Command::keys,
+                                          Command::change_keys, Command::quit};
+ // the program's key for the same thing, shown dim at the right end of the entry
+-constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "F11", "", "", ""};
++constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "F3", "", "", "", "", "F11", "", "", ""};
+ constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
+ constexpr int kKeysPageChars = 58;
+
+@@ -147,6 +147,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
+     case Command::save: return "Quick save";
+     case Command::load: return "Quick load";
+     case Command::look: return "Picture look:  < " + v.look + " >";
++    case Command::crt: return v.crt.empty() ? "CRT: unavailable" : "CRT:  < " + v.crt + " >";
+     case Command::scale: {
+         const char *label = v.scale_next == 1 ? "1x (480p)" : v.scale_next == 2 ? "2x (720p)" : v.scale_next == 3 ? "3x (1080p)" : "4x (4K)";
+         return std::string("Resolution:  < ") + label + " >";
+@@ -162,7 +163,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
          return std::string("Overscan crop:  < ") + kCrop[v.overscan >= 0 && v.overscan <= 4 ? v.overscan : 0] + " >";
      }
      case Command::widescreen:
@@ -137,7 +161,16 @@ index dd2fdf1..227824b 100644
          return std::string("Widescreen:  < ") + (v.widescreen ? "16:9" : "4:3") + " >";
      case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
      case Command::keys: return "Show keys";
-@@ -274,7 +274,7 @@ bool Menu::select_at(int x, int y) {
+@@ -248,7 +249,7 @@ Command Menu::choose() {
+ Command Menu::side() const {
+     if (page_ == Page::keys) return Command::none;
+     const Command c = kCommands[selected_];
+-    return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::overscan || c == Command::widescreen ||
++    return c == Command::look || c == Command::crt || c == Command::scale || c == Command::sharp_2d || c == Command::overscan || c == Command::widescreen ||
+                    c == Command::fullscreen
+                ? c
+                : Command::none;
+@@ -274,7 +275,7 @@ bool Menu::select_at(int x, int y) {
 
  void Menu::draw_keys(int window_width, int window_height, const Values &values, Picture &out) {
      static const std::string kTitleText = "Change keys - the game waits", kHint = "Enter / click: change a key     Esc / Circle: back",
@@ -146,7 +179,7 @@ index dd2fdf1..227824b 100644
      key_rows_ = static_cast<int>(values.key_rows.size());
      fit();
      const int n = key_rows_, shown = std::min(n, kVisibleRows);
-@@ -342,7 +342,7 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
+@@ -342,7 +343,7 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
          draw_keys(window_width, window_height, values, out);
          return;
      }
@@ -155,8 +188,29 @@ index dd2fdf1..227824b 100644
      std::string lines[kEntries];
      std::size_t chars = std::max(kTitleText.size(), kHint.size());
      for (int i = 0; i < kEntries; ++i) {
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index 4bae2ad..4a4e38a 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -13,7 +13,7 @@
+ namespace quickmenu {
+
+ enum class Command {
+-    none, resume, save, load, look, scale, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
++    none, resume, save, load, look, crt, scale, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
+     change_keys,   // the main menu's entry that opens the keys page (the menu switches page by itself)
+     key_edit,      // keys page: the highlighted line waits for a key (capturing() is true from now on)
+     key_defaults   // keys page: put back the default keys (asked once, like Quit)
+@@ -27,6 +27,7 @@ struct Values {
+     bool scale_locked = false;  // PS2_SCALE is set: keys.ini does not count
+     int sharp_now = 1, sharp_next = 1;  // the 2D art filter (0 soft, 1 sharp, 2 sharpest): this run's, and keys.ini's for the next start
+     bool sharp_locked = false;  // PS2_SHARP_2D is set
++    std::string crt;
+     int overscan = 0;           // overscan crop preset (0 off, 1 3%, 2 5%, 3 7%, 4 10%)
+     bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
+     bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..2d2e574 100644
+index 419c9cc..0144d3f 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -56,6 +56,8 @@
@@ -168,11 +222,15 @@ index 419c9cc..2d2e574 100644
  namespace {
 
  enum Button : std::uint16_t {
-@@ -126,18 +128,22 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
+@@ -126,18 +128,27 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
  // change). The choice sits in keys.ini ('look = ...'); PS2_LOOK=0..5 or a look word overrides it for a run and is not written.
  int g_look = keymap::kDefaultLook;
  bool g_look_forced = false;
 +bool g_dq5_crt = false;
++unsigned g_crt_preset = 0;
++bool g_retro = false, g_crt_custom = false;
++bool crt_available() { return !ps2::os::env("DQ5_CRT_SHADER").empty(); }
++constexpr const char *kCrt[] = {"CRT-Hyllian", "zfast-CRT", "CRT-Beans-Fast-RGB", "CRT-Beans-RGB", "CRT-Guest-Advanced"};
 +std::atomic<bool> g_battle_key{false};
 +std::atomic<bool> g_battle_r3{false};
 +std::atomic<bool> g_battle_fast{false};
@@ -181,7 +239,8 @@ index 419c9cc..2d2e574 100644
 
  void apply_video_options() {
 -    ps2::set_video_options(static_cast<std::uint32_t>(g_look) | (static_cast<std::uint32_t>(g_overscan) << 8));
-+    ps2::set_video_options(static_cast<std::uint32_t>(g_look) | (static_cast<std::uint32_t>(g_overscan) << 8) | (g_dq5_crt ? 0x40000000u : 0u));
++    ps2::set_video_options(static_cast<std::uint32_t>(g_look) | (static_cast<std::uint32_t>(g_overscan) << 8) | (g_dq5_crt ? 0x40000000u : 0u)
++                           | (g_crt_preset << 24) | (g_retro ? 0x08000000u : 0u));
  }
 
  // The title shows the speed; for a few seconds after F5, F8 or F9 a message is put in front of it.
@@ -193,7 +252,7 @@ index 419c9cc..2d2e574 100644
  Uint32 g_notice_until = 0;
  // A short tone mixed into the game's sound says that a key worked, which the title cannot do in full screen. 0 none, else the kind of
  // the message (1 saved, 2 loaded, 3 report written, 4 trouble). PS2_NO_BEEP=1 turns it off.
-@@ -175,6 +181,7 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
+@@ -175,6 +186,7 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
  void refresh_title() {
      std::string title = g_speed_title;
      if (!g_notice_text.empty()) title = g_notice_text + "   |   " + title;
@@ -201,7 +260,7 @@ index 419c9cc..2d2e574 100644
      if (!g_game_title.empty()) title = g_game_title + "   |   " + title;
      SDL_SetWindowTitle(g_window, title.c_str());
  }
-@@ -530,6 +537,15 @@ void load_keys() {
+@@ -530,6 +542,15 @@ void load_keys() {
      keymap::Config config = keymap::defaults();
      std::vector<std::string> problems;
      if (have) keymap::parse(text, config, problems);
@@ -217,7 +276,7 @@ index 419c9cc..2d2e574 100644
      for (const std::string &p : problems) std::fprintf(stderr, "[keys] %s, %s\n", g_keys_path.c_str(), p.c_str());
      g_keys = config;
      if (!g_look_forced && config.look >= 0) g_look = config.look;
-@@ -819,15 +835,20 @@ void poll_port(int port) {
+@@ -819,15 +840,20 @@ void poll_port(int port) {
          stick(pad, SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, lx, ly);
          stick(pad, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, rx, ry);
      }
@@ -240,7 +299,34 @@ index 419c9cc..2d2e574 100644
      static std::uint64_t last[4] = {~0ull, ~0ull, ~0ull, ~0ull};
      const std::uint64_t state = pressed | (static_cast<std::uint64_t>(rx) << 16) | (static_cast<std::uint64_t>(ry) << 24) | (static_cast<std::uint64_t>(lx) << 32) |
                                  (static_cast<std::uint64_t>(ly) << 40) | (static_cast<std::uint64_t>(l2) << 48) | (static_cast<std::uint64_t>(r2) << 56);
-@@ -1132,8 +1153,8 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -923,6 +949,8 @@ void menu_paint(bool show_again = true) {
+         v.sharp_now = g_sharp_now;
+         v.sharp_next = g_sharp_next;
+         v.sharp_locked = g_sharp_locked;
++        if (g_gpu_present && crt_available())
++            v.crt = !g_dq5_crt ? "Off" : g_crt_custom ? "Custom" : kCrt[g_crt_preset];
+         v.overscan = g_overscan;
+         v.widescreen = ps2::widescreen_wanted();
+         v.widescreen_built = ps2::g_options.widescreen_built;
+@@ -1121,6 +1149,17 @@ void menu_command(quickmenu::Command c, int step) {
+         set_notice(std::string("Text and menus: ") + keymap::sharp_2d_word(g_sharp_next) + (g_sharp_next == g_sharp_now ? "" : ", used when the game starts the next time"));
+         std::fprintf(stderr, "[menu] 2D art %s for the next start (this run: %s)\n", keymap::sharp_2d_word(g_sharp_next), keymap::sharp_2d_word(g_sharp_now));
+         break;
++    case Command::crt: {
++        if (!g_gpu_present || !crt_available()) break;
++        const int count = ps2::os::env("DQ5_CRT_DIR").empty() ? 2 : int(std::size(kCrt)) + 1;
++        const int selected = int(g_crt_preset) + 1;
++        const int choice = step ? ((g_dq5_crt ? selected : 0) + step + count) % count : (g_dq5_crt ? 0 : selected);
++        g_dq5_crt = choice != 0;
++        if (choice) g_crt_preset = choice - 1;
++        apply_video_options();
++        std::fprintf(stderr, "[menu] CRT %s\n", !choice ? "off" : g_crt_custom ? "custom" : kCrt[g_crt_preset]);
++        break;
++    }
+     case Command::overscan: {
+         static const char *const kCrop[] = {"off", "3%", "5%", "7%", "10%"};
+         g_overscan = (g_overscan + step + kOverscanCount) % kOverscanCount;
+@@ -1132,8 +1171,8 @@ void menu_command(quickmenu::Command c, int step) {
      case Command::widescreen: {
          // takes effect at the game's next frame (the 16:9 stretch and the game's widescreen words together; ps2::set_widescreen)
          if (ps2::g_options.widescreen_built) {
@@ -251,7 +337,15 @@ index 419c9cc..2d2e574 100644
              break;
          }
          const bool on = !ps2::widescreen_wanted();
-@@ -1359,6 +1380,15 @@ void poll() {
+@@ -1239,6 +1278,7 @@ bool menu_event(const SDL_Event &e) {
+             break;
+         // the program's keys keep working; those that need the game running close the menu first
+         case SDL_SCANCODE_F2: if (!e.key.repeat) menu_command(Command::look, 1); break;
++        case SDL_SCANCODE_F3: if (!e.key.repeat) menu_command(Command::crt, 0); break;
+         case SDL_SCANCODE_F5: if (!e.key.repeat) menu_command(Command::save, 1); break;
+         case SDL_SCANCODE_F8: if (!e.key.repeat) menu_command(Command::load, 1); break;
+         case SDL_SCANCODE_F9:
+@@ -1359,6 +1399,15 @@ void poll() {
              ps2::halt("window closed");
              close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
          }
@@ -267,7 +361,7 @@ index 419c9cc..2d2e574 100644
          if (menu_event(e)) continue;
          if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
          // F1 the quick menu (menu_event), F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
-@@ -1366,7 +1396,17 @@ void poll() {
+@@ -1366,7 +1415,17 @@ void poll() {
          if (e.type == SDL_KEYDOWN && !e.key.repeat) {
              if (is_help_key(e.key.keysym.scancode))
                  show_key_card((std::string("key ") + SDL_GetScancodeName(e.key.keysym.scancode) + " went down").c_str());
@@ -277,7 +371,7 @@ index 419c9cc..2d2e574 100644
 +            if (e.key.keysym.scancode == SDL_SCANCODE_F3 && g_gpu_present && !ps2::os::env("DQ5_CRT_SHADER").empty()) {
 +                g_dq5_crt = !g_dq5_crt;
 +                apply_video_options();
-+                g_notice_text = g_dq5_crt ? "CRT-Hyllian on" : "CRT-Hyllian off";
++                g_notice_text = std::string(g_crt_custom ? "Custom CRT" : kCrt[g_crt_preset]) + (g_dq5_crt ? " on" : " off");
 +                g_notice_until = SDL_GetTicks() + 2500;
 +                refresh_title();
 +                std::fprintf(stderr, "[video] %s\n", g_notice_text.c_str());
@@ -285,7 +379,7 @@ index 419c9cc..2d2e574 100644
              if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
-@@ -1403,6 +1443,12 @@ void poll() {
+@@ -1403,6 +1462,12 @@ void poll() {
      const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
      for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
      show_notice();
@@ -298,7 +392,7 @@ index 419c9cc..2d2e574 100644
      if (g_menu_redraw) menu_show_again();
      if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
          std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
-@@ -1410,12 +1456,12 @@ void poll() {
+@@ -1410,12 +1475,12 @@ void poll() {
 
  void show_pixels(const std::uint32_t *rgba, std::uint32_t w, std::uint32_t h) {
      static bool tex_wide = false;
@@ -313,7 +407,7 @@ index 419c9cc..2d2e574 100644
          SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
          g_tex_w = w;
          g_tex_h = h;
-@@ -1484,13 +1530,21 @@ void wait_until(std::uint64_t target) {
+@@ -1484,13 +1549,21 @@ void wait_until(std::uint64_t target) {
 
  void pace() {
      if (no_limit()) return;
@@ -336,7 +430,7 @@ index 419c9cc..2d2e574 100644
          const std::uint64_t now = SDL_GetPerformanceCounter();
          // more than two frames behind (a load, a hold): start counting again from now rather than rushing to catch up
          if (g_last && now < g_last + 2 * period) {
-@@ -1525,7 +1579,7 @@ void pace() {
+@@ -1525,7 +1598,7 @@ void pace() {
          return;
      }
      const std::uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -345,7 +439,7 @@ index 419c9cc..2d2e574 100644
      const std::uint64_t now = SDL_GetPerformanceCounter();
      if (g_last && now - g_last < period) {
          SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
-@@ -1805,7 +1859,17 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+@@ -1805,7 +1878,17 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
  void queue_audio(const std::int16_t *samples, std::size_t frames) {
      const double now = audio_seconds();
      pushlog().add(0, static_cast<int>(frames), now);
@@ -364,15 +458,19 @@ index 419c9cc..2d2e574 100644
  }
 
  // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
-@@ -1912,6 +1976,7 @@ bool open_window(bool fullscreen) {
+@@ -1912,6 +1995,11 @@ bool open_window(bool fullscreen) {
          if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
      }
      if (!script.empty()) load_pad_script(script);
 +    g_dq5_crt = ps2::os::env("DQ5_CRT_ON") == "1";
++    g_retro = ps2::os::env("DQ5_RETRO") == "1";
++    g_crt_custom = ps2::os::env("DQ5_CRT_CUSTOM") == "1";
++    for (unsigned i = 1; i < std::size(kCrt); ++i)
++        if (ps2::os::env("DQ5_CRT_PRESET") == std::to_string(i)) g_crt_preset = i;
      g_keys_path = ps2::os::env("PS2_KEYS");
      if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");  // next to the memory card, like the quick saves
      if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
-@@ -1922,7 +1987,7 @@ bool open_window(bool fullscreen) {
+@@ -1922,7 +2010,7 @@ bool open_window(bool fullscreen) {
      load_keys();
      // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
      if (g_keys.widescreen >= 0 && ps2::g_options.widescreen_built) {
@@ -381,7 +479,7 @@ index 419c9cc..2d2e574 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -2135,6 +2200,10 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,6 +2223,10 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
@@ -405,7 +503,7 @@ index e45bb27..2f8ac56 100644
  struct ThreadContext {
      Reg128 r[32];
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..95c53cf 100644
+index 432d5a2..acc5a67 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
 @@ -88,6 +88,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
@@ -419,20 +517,36 @@ index 432d5a2..95c53cf 100644
  // PS2_BLIT_CHECK=<file>: a second present pass from that WGSL file (the blit to compare with, e.g. blit.wgsl before a change), drawn
  // with g_blit into two textures of the window's size after every timed present of a PS2_GPU_PROFILE window run; the bytes are compared
  // and a line "[blit-check]" says how many window pixels differ (a measuring aid for changes to blit.wgsl: they must give the same pixels)
-@@ -3821,10 +3825,10 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+@@ -3807,6 +3811,8 @@ void ensure_capacity() {
+     if (changed || !g_group) rebuild_group();
+ }
+
++#include "chain.hpp"
++
+ // The picture onto the window's texture: the blit (blit.wgsl) and the overlay panel, one render pass. With `pipeline` (PS2_BLIT_CHECK)
+ // that present pass instead of g_blit, and no overlay.
+ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPassTimestampWrites *timestamps, WGPURenderPipeline pipeline = nullptr) {
+@@ -3819,13 +3825,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+     rd.colorAttachmentCount = 1;
+     rd.colorAttachments = &color;
      rd.timestampWrites = timestamps;
-     WGPURenderPassEncoder rp = wgpuCommandEncoderBeginRenderPass(enc, &rd);
+-    WGPURenderPassEncoder rp = wgpuCommandEncoderBeginRenderPass(enc, &rd);
      const float w = static_cast<float>(g_surface_width), h = static_cast<float>(g_surface_height);
 -    const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
 +    const float aspect = wide_display() ? 16.0f / 9.0f : 4.0f / 3.0f;
      const float vw = std::min(w, h * aspect), vh = vw / aspect;
++    const bool filtered = !pipeline || pipeline == g_dq5_crt;
++    auto *last = filtered ? crt::prepare(enc, ps2::video_options(), {std::uint32_t(vw), std::uint32_t(vh)}) : nullptr;
++    WGPURenderPassEncoder rp = wgpuCommandEncoderBeginRenderPass(enc, &rd);
      wgpuRenderPassEncoderSetViewport(rp, (w - vw) * 0.5f, (h - vh) * 0.5f, vw, vh, 0.0f, 1.0f);
 -    wgpuRenderPassEncoderSetPipeline(rp, pipeline ? pipeline : g_blit);
-+    wgpuRenderPassEncoderSetPipeline(rp, pipeline ? pipeline : display_pipeline());
-     wgpuRenderPassEncoderSetBindGroup(rp, 0, g_blit_group, 0, nullptr);
+-    wgpuRenderPassEncoderSetBindGroup(rp, 0, g_blit_group, 0, nullptr);
++    wgpuRenderPassEncoderSetPipeline(rp, last ? last->pipeline.ptr : pipeline ? pipeline : display_pipeline());
++    wgpuRenderPassEncoderSetBindGroup(rp, 0, last ? last->groups[crt::active->side].ptr : g_blit_group, 0, nullptr);
      wgpuRenderPassEncoderDraw(rp, 3, 1, 0, 0);
      if (!pipeline && g_overlay.on && g_overlay.group && g_surface_width && g_surface_height) {
-@@ -3855,7 +3859,7 @@ void blit_check() {
+         // the panel's own rectangle, cut to the window (a window made smaller than the panel shows its top left part)
+@@ -3855,7 +3863,7 @@ void blit_check() {
      WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
      for (int i = 0; i < 2; ++i) {
          WGPUTextureView v = wgpuTextureCreateView(tex[i], nullptr);
@@ -441,7 +555,7 @@ index 432d5a2..95c53cf 100644
          wgpuTextureViewRelease(v);
          WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
          src.texture = tex[i];
-@@ -3894,6 +3898,30 @@ void blit_check() {
+@@ -3894,6 +3902,30 @@ void blit_check() {
                  if (d && !differ++) fx = x, fy = y;
              }
          }
@@ -472,7 +586,7 @@ index 432d5a2..95c53cf 100644
          std::fprintf(stderr, "[blit-check] frame %llu: %llu of %u window pixels differ (largest %d, first at %u %u), picture hash %016llx, look %u\n",
                       static_cast<unsigned long long>(frame_count()), static_cast<unsigned long long>(differ), w * h, most, fx, fy,
                       static_cast<unsigned long long>(hash), post::g_blit[7]);
-@@ -6543,6 +6571,22 @@ bool attach_surface(const SurfaceTarget &target) {
+@@ -6543,6 +6575,22 @@ bool attach_surface(const SurfaceTarget &target) {
      rd.fragment = &fragment;
      g_blit = wgpuDeviceCreateRenderPipeline(g_device, &rd);
      wgpuShaderModuleRelease(module);
@@ -495,7 +609,7 @@ index 432d5a2..95c53cf 100644
      if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
          std::string ref_text;
          if (std::FILE *f = os::open(path.c_str(), "rb")) {
-@@ -6772,9 +6816,9 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6772,9 +6820,9 @@ void set_scale(std::uint32_t new_scale) {
          const std::uint32_t param = display_params(g_last_src, current);
          push_display(g_last_src, current, param);
          const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -507,7 +621,7 @@ index 432d5a2..95c53cf 100644
          wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
          ++g_field;
          g_have_previous = true;
-@@ -6817,7 +6861,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
+@@ -6817,7 +6865,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
      const DisplayOverlay &o = src.overlay;
      const std::uint32_t words[29] = {src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby,
                                       static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height, g_surface_width, g_surface_height,
@@ -516,7 +630,20 @@ index 432d5a2..95c53cf 100644
      std::memcpy(key, words, sizeof words);
  }
 
-@@ -6872,9 +6916,9 @@ bool present(const DisplaySource &src) {
+@@ -6833,7 +6881,11 @@ bool present(const DisplaySource &src) {
+     static const std::string skip_asked = os::env("PS2_PRESENT_SKIP");
+     static const bool check_same = skip_asked == "check";  // PS2_PRESENT_SKIP=check: present every picture, but prove each "unchanged" call by reading the picture back
+     static const bool skip_same = check_same || (skip_asked.empty() ? kSkipSamePictures : skip_asked != "0");
+-    if (skip_same && !g_live) {
++    // Temporal CRT filters need every field, including static scenes.
++    const auto video = ps2::video_options();
++    const bool temporal = (video & 0x40000000u) && ((video >> 24) & 7u) >= 2;
++    if (temporal) g_same.valid = false;
++    if (skip_same && !g_live && !temporal) {
+         std::uint32_t key[29];
+         picture_key(src, key);
+         const std::uint64_t work = picture_work();
+@@ -6872,9 +6924,9 @@ bool present(const DisplaySource &src) {
      const std::uint32_t param = display_params(src, current);
      push_display(src, current, param);
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -528,7 +655,7 @@ index 432d5a2..95c53cf 100644
      post::drain();  // the last picture is presented before this one's acquire
      std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
      post::g_blit_pending = true;
-@@ -7072,9 +7116,9 @@ bool present_again() {
+@@ -7072,9 +7124,9 @@ bool present_again() {
      // the same picture as the last present (its fields are still in the scratch buffer: the game draws nothing while it waits), with the
      // window's size and the picture look of now
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);

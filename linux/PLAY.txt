@@ -14,6 +14,7 @@ Outside RecompLauncher, run these in the extracted directory
   ./dq5 --prepare --game="/path with spaces/disc.iso"
   ./dq5 --mode hd --wide
   ./dq5 --mode 240i --crt --r3-speed
+  ./dq5 --mode 240p --crt-preset crt-beans-rgb
 Use the AppImage instead of ./dq5 for the single file build. For the unpacked
 AppImage, ./AppRun also works. Set RECOMPLAUNCHER_DATA or pass --data=DIR on
 every call to use a portable folder. The environment takes precedence. Otherwise
@@ -23,7 +24,10 @@ Updates can rebuild from the retained copy with ./dq5 --prepare.
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
 or Circle/B. Cancel with Esc, Backspace, right mouse or Cross/A. Tab is Start.
 R examines. F1 opens the runtime menu. In this menu use Enter or Cross/A to select
-and Esc or Circle/B to go back. F11 toggles full screen. F3 toggles CRT-Hyllian.
+and Esc or Circle/B to go back. F11 toggles full screen. F3 toggles CRT.
+Select CRT in F1 and press Left or Right to switch for this session. To remember
+the filter, choose it in RecompLauncher. --crt starts with CRT-Hyllian. For
+--crt-preset use zfast-crt, crt-beans-fast-rgb, crt-beans-rgb or crt-guest-advanced.
 Hold F4 for faster battles with higher audio pitch. With --r3-speed R3 is reserved
 for this too. A Vulkan presentation surface is required for Retro or CRT. Look
 for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
@@ -41,7 +45,7 @@ a mismatch. Quick saves are not a substitute for an adventure log.
 
 Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
 Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
-placeholders. --scan 0.72 and --mask 0.5 control CRT strengths from 0 to 1.
+placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
 Open Mods Folder on the game page, put exact-size replacements at their original
 paths under DATA/, then enable local replacements. On the command line use --mods
 for that directory or --mod DIR for a different parent of DATA/. Mod sets use

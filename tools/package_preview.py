@@ -2,6 +2,7 @@
 import gzip
 import hashlib
 import io
+import posixpath
 from pathlib import Path
 import re
 import tarfile
@@ -13,7 +14,10 @@ FILES = """
 src/disc.cpp src/disc.hpp src/main.cpp
 tools/build.py tools/dq5.py.in tools/mods.py tools/projection.py
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py
-config/keys.ini shaders/display.wgsl
+config/keys.ini shaders/display.wgsl shaders/chain.hpp tools/crt.py
+shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
+shaders/upstream/GPL-2.0.txt shaders/upstream/README.md
+shaders/upstream/fetch.py shaders/upstream/sources.lock.json
 """.split()
 
 # Only these exact window captures can exceed the source file size limit.
@@ -46,7 +50,10 @@ def pack():
                     raise ValueError(f"showcase capture changed: {name}")
             elif name.endswith(".md"):
                 for link in re.findall(r"\]\(([^)]+)\)", data.decode("utf-8")):
-                    if not link.startswith("https://") and link not in FILES:
+                    if link.startswith("https://"):
+                        continue
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+                    if target not in FILES:
                         raise ValueError(f"{name} links outside the kit: {link}")
                 if name == "README.md":
                     for attr in (b"src", b"href"):

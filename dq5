@@ -9,17 +9,18 @@ usage() {
         '  ./dq5 prepare "/path/to/disc.iso"  Build from your ISO or CHD' \
         '  ./dq5 list                         Show registered editions' \
         '  ./dq5 [--language ja|zh|en] [--mode hd|240p|240i] [--wide] [--crt]' \
-        '  F1 menu   F3 CRT   hold F4 battle speed   F5 save   F8 load'
+        '  F1 menu and CRT presets   F3 CRT   hold F4 battle speed   F5 save   F8 load'
 }
 
 doctor() {
     local tool missing=0
-    for tool in cmake ninja clang clang++ git python3 pkg-config curl unzip cp; do
+    for tool in cmake ninja clang clang++ git python3 pkg-config curl unzip cp glslangValidator; do
         if ! command -v "$tool" >/dev/null; then echo "Missing $tool" >&2; missing=1; fi
     done
     if ! python3 -c 'import sys; sys.exit(sys.version_info < (3,11))'; then
         echo 'Need Python 3.11 or later' >&2; missing=1
     fi
+    if ! python3 -c "from PIL import Image"; then echo "Missing Python Pillow" >&2; missing=1; fi
     if ! pkg-config --print-errors --exists zlib libzstd libavutil sdl2; then missing=1; fi
     if ((missing)); then return 1; fi
     echo 'Build tools found. Window rendering also needs a working Vulkan driver.'

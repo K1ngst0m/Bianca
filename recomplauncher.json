@@ -17,7 +17,7 @@
   "prepare": {
     "program": ["DQ5-v0.0.1-preview-Linux-x64.AppImage", "dq5"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-5", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-6", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -40,8 +40,16 @@
       "choices": [{"label": "4:3", "args": []}, {"label": "16:9 experimental", "args": ["--wide"]}]
     },
     {
-      "id": "crt", "label": "CRT-Hyllian (F3)", "in": "args",
-      "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--crt"]}]
+      "id": "crt", "label": "CRT filter (F3)", "in": "args",
+      "help": "F1 changes the preset for this session. F3 toggles the selected filter.",
+      "choices": [
+        {"label": "Off", "args": []},
+        {"label": "CRT-Hyllian", "args": ["--crt"]},
+        {"label": "zfast-CRT", "args": ["--crt-preset", "zfast-crt"]},
+        {"label": "CRT-Beans-Fast-RGB", "args": ["--crt-preset", "crt-beans-fast-rgb"]},
+        {"label": "CRT-Beans-RGB", "args": ["--crt-preset", "crt-beans-rgb"]},
+        {"label": "CRT-Guest-Advanced", "args": ["--crt-preset", "crt-guest-advanced"]}
+      ]
     },
     {
       "id": "screen", "label": "Display", "in": "args",
