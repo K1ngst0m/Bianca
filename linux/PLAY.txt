@@ -1,5 +1,7 @@
-DQ5 PC   /   Linux x64   /   v0.1.0-preview local candidate
+Bianca   /   Linux x64   /   v0.0.1-preview
 
+This early build has not been verified through the end of the game.
+Back up your saves before updating.
 Use a PC with a Vulkan driver. The offline build kit targets Ubuntu 22.04 or newer.
 In RecompLauncher choose your Japanese, Chinese or English v1.2 DQ PS2 disc.
 A matching ISO or DVD CHD is required. One prepared edition is active at a time.

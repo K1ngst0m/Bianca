@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -78,7 +79,7 @@ def verify_upgrade(previous, base, tree, stamp):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.1.0-preview-Linux-x64"
+    stem = "DQ5-v0.0.1-preview-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()
@@ -105,6 +106,10 @@ def verify(folder, previous=None):
                 continue
             files += 1
             data = f.read_bytes()
+            if b"\0" not in data[:8192] and re.search(
+                r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]", data.decode("utf-8", "replace")
+            ):
+                raise ValueError(f"unexpected non-English text in {f}")
             if f.suffix.lower() in prohibited or f.name.startswith("unit_"):
                 raise ValueError(f"unexpected payload {f}")
             if any(s in data for s in (os.fsencode(str(Path.home())+"/"), b"/mnt/ssd", b"/.local/run/")):
@@ -117,6 +122,9 @@ def verify(folder, previous=None):
                       "licenses/fmt.txt", "licenses/runtime.txt", "licenses/wgpu-Cargo.lock"):
             if not (tree/entry).stat().st_size:
                 raise ValueError(f"missing component documentation {entry}")
+        for doc in ("NOTICE", "PLAY.txt"):
+            if stem.removeprefix("DQ5-").removesuffix("-Linux-x64") not in (tree/doc).read_text().splitlines()[0]:
+                raise ValueError(f"release version mismatch in {doc}")
         manifest = json.loads((tree/"recomplauncher.json").read_text())
         # RecompLauncher 0.95.0-beta.2 uses the label for its plain-copy prompt.
         game = next(i for i in manifest["inputs"] if i["id"] == "game")

@@ -1,6 +1,6 @@
-DQ5 PC for Linux x64, v0.1.0-preview candidate
+Bianca for Linux x64, v0.0.1-preview
 
-This local kit contains the portable host, offline build tools and their dependencies.
+This kit contains the portable host, offline build tools and their dependencies.
 No game, recompiled game units, game art, BIOS, keys or save data are included.
 
 Component                             Source and notices
@@ -26,3 +26,22 @@ Linux API headers, supporting libs    https://archive.ubuntu.com/ubuntu/
 
 The sysroot is for the local compiler only. System Vulkan and desktop drivers are supplied by the OS.
 The game is not downloaded or transmitted. The offline build creates private native code from your disc.
+
+Source and rebuild instructions for v0.0.1-preview
+https://github.com/K1ngst0m/Bianca/tree/v0.0.1-preview/linux
+See build.sh for pinned downloads, ../tools/runtime.patch for local runtime
+changes and assemble.sh and toolchain.sh for the compiler and sysroot layout.
+The unmodified AppImage runtime and its build scripts and libfuse patch are at
+https://github.com/AppImage/type2-runtime/tree/fedfad51acc2860b2916a1eef32ba4a500ff31ef
+Rebuild that runtime and run pack.sh with the replacement runtime to relink.
+
+Ubuntu source package names and exact versions are in columns 3 and 4 of
+licenses/ubuntu/packages.txt. With Jammy deb-src entries enabled for main,
+updates and security, run the following in a new directory (use the full
+path to the packaged inventory in the first line).
+  awk '{print $3 "=" $4}' /path/to/licenses/ubuntu/packages.txt | sort -u |
+    xargs -n1 apt-get source --download-only
+For archived versions, use https://launchpad.net/ubuntu/+source/NAME/VERSION
+with those same two columns and download the .dsc and accompanying archives.
+Use dpkg-source -x on the .dsc to unpack the source with Ubuntu patches.
+Shared libraries under libexec/lib and libexec/sysroot are replaceable.

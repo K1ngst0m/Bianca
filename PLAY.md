@@ -8,9 +8,20 @@ Use Linux x86-64 with a working Vulkan driver and at least 5 GB free. The player
 
 Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
+## Download the player
+
+Get [v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview). For the tar.zst, extract into an empty directory. For the AppImage, make it executable first.
+
+```sh
+chmod +x DQ5-v0.0.1-preview-Linux-x64.AppImage
+./DQ5-v0.0.1-preview-Linux-x64.AppImage --appimage-extract
+```
+
+The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
+
 ## Play through RecompLauncher
 
-1. Extract the player archive into a writable folder. For an AppImage, run it with `--appimage-extract` and use the resulting `squashfs-root` folder.
+1. Keep the extracted player folder somewhere writable. The launcher stores your game and saves there.
 2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2. The client may need to load its public catalog on first use.
 3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
 4. The game page remembers the rendering mode, aspect ratio, CRT filter, full screen, battle speed button and mod setting. To switch languages, use **Game Settings → Change** to select another supported disc, then run **Set Up**. Switching back restores access to that edition's card.

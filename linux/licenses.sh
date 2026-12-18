@@ -14,3 +14,5 @@ for pkg in "${packages[@]}"; do
     cp -L "/usr/share/doc/$pkg/copyright" "$out/ubuntu/$pkg.txt"
 done
 dpkg-query -W -f='${Package} ${Version} ${source:Package} ${source:Version}\n' "${packages[@]}" > "$out/ubuntu/packages.txt"
+# This translation is not shipped. Omit its unrelated localization credit.
+sed -i '/^Files: po\/zh_CN\.po$/,/^$/d' "$out/ubuntu/libpulse-dev.txt"

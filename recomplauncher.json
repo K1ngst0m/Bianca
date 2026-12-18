@@ -15,13 +15,13 @@
     ]
   }],
   "prepare": {
-    "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5"],
+    "program": ["DQ5-v0.0.1-preview-Linux-x64.AppImage", "dq5"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
     "done": ["{data}/game/ready-4", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5"],
+    "program": ["DQ5-v0.0.1-preview-Linux-x64.AppImage", "dq5"],
     "args": ["--data={data}"]
   },
   "settings": [

@@ -1,19 +1,21 @@
 # Bianca
 
-A native Linux x86-64 port of **Dragon Quest V for PS2**. Battles, church saves and loading after a restart work. Full playthrough testing is still underway. No release is available yet.
+A native Linux x86-64 port of **Dragon Quest V for PS2**. Battles, church saves and loading after a restart work. A full playthrough is still unverified.
+
+**[Download v0.0.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.0.1-preview)** · Linux x64 tar.zst or AppImage
 
 ## Play
 
-You need Vulkan and your own PS2 ISO or CHD. Supported editions are Japanese, Chinese fan translation and English v1.2 DQ.
+You need Vulkan, 5 GB free and your own PS2 ISO or CHD. Supported editions are Japanese, Chinese fan translation and English v1.2 DQ.
 
-**From source** — Install the [build dependencies](BUILD.md), then run these commands from the project root.
+Extract the tar.zst into an empty folder. Import it into [RecompLauncher](https://recomplauncher.com), select your disc and choose **Set Up**, then **Play**. Setup compiles the game offline once.
+
+Or run these commands in the extracted folder.
 
 ```sh
-./dq5 prepare "path/to/Dragon Quest V.iso"
+./dq5 --prepare --game="path/to/Dragon Quest V.iso"
 ./dq5
 ```
-
-**Local player build** — Import the extracted folder into [RecompLauncher](https://recomplauncher.com), select your disc, then choose **Set Up** and **Play**. Setup compiles the game offline once.
 
 ## Features
 

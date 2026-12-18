@@ -34,4 +34,4 @@ The manifest lists measured file sizes and CRC32 values for the client's disc pi
 
 Keep `.chd` in the input label. RecompLauncher 0.95.0-beta.2 checks that text before accepting a compressed disc. See the [SDK guide](https://recomplauncher.com/sdk-files/guide.md), [ADD-SUPPORT](https://github.com/elripalda/RecompLauncher/blob/main/docs/ADD-SUPPORT.md) and [format 1 schema](https://recomplauncher.com/schema/recomplauncher.json).
 
-[NOTICE](NOTICE) lists component sources and licenses. The player includes Ubuntu source package versions in `licenses/ubuntu/packages.txt`. For Retro and CRT checks, confirm that the game log reports WebGPU presentation. SDL fallback does not run the display filter.
+See [NOTICE](NOTICE) for credits and [component sources](SOURCES.md) for the exact preview dependencies. The player includes Ubuntu source package versions in `licenses/ubuntu/packages.txt`. For Retro and CRT checks, confirm that the game log reports WebGPU presentation. SDL fallback does not run the display filter.
