@@ -1,0 +1,156 @@
+"""Check a trusted local release pair in a private scratch directory. No disc required."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+
+
+def verify_compiler(tree, base):
+    # Use only headers and tools from the archive. Exercise paths with spaces
+    # and a real compile, link and execution without importing a disc.
+    tool = tree / "libexec"
+    output = base / "offline check"
+    source = b"""#include <ps2/cpu.hpp>
+#include <filesystem>
+#include <vector>
+int main() {
+    std::vector<ps2::Reg128> v(1);
+    return sizeof(v.front()) == 16 && std::filesystem::exists(".") ? 0 : 1;
+}
+"""
+    subprocess.run([tool/"cxx", "-std=c++20", "-I", tool/"include", "-x", "c++",
+                    "-", "-o", output], input=source, check=True, cwd=base,
+                   env={"PATH": "/nonexistent", "HOME": str(base), "TMPDIR": str(base)})
+    subprocess.run([output], cwd=base, check=True)
+
+
+def verify_upgrade(previous, base, tree, stamp):
+    """Work exclusively on copies of a real prepared installation."""
+    data = base / "Upgrade copy"
+    for name in ("game", "saves"):
+        source = previous / name
+        if source.is_symlink() or any(f.is_symlink() for f in source.rglob("*")):
+            raise ValueError("Do not supply a linked profile")
+        shutil.copytree(source, data/name)
+    env = dict(os.environ, RECOMPLAUNCHER_DATA=str(data), APPDIR=str(tree), RECOMPLAUNCHER="1")
+    env.pop("APPIMAGE", None)
+    game = data / "game"
+    ready = game / stamp
+
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    def saves():
+        return {p: digest(p) for p in (data/"saves").rglob("*") if p.is_file()}
+
+    def prepare(*args, status=0):
+        result = subprocess.run([tree/"AppRun", "--prepare", *args], cwd=tree,
+                                env=env, stdout=subprocess.PIPE, text=True)
+        if result.returncode != status or ready.exists() != (status == 0):
+            raise ValueError(f"setup status or readiness mismatch: {result.stdout}")
+        return result.stdout
+
+    before = saves()
+    retained = digest(game/"disc.iso")
+    old = not ready.exists()
+    prepare("--game="+str(tree/"version"), status=2)
+    first = prepare()
+    if old and "Linking native game" not in first:
+        raise ValueError("incompatible build did not recompile")
+    player = game / "play"
+    marker = [stamp.removeprefix("ready-"), retained, digest(player)]
+    if ready.read_text().splitlines() != marker or not os.access(player, os.X_OK):
+        raise ValueError("completion marker does not match retained and generated files")
+    if any(p != ready and p.name[6:].isdigit() for p in game.glob("ready-*")):
+        raise ValueError("previous build still advertises readiness")
+    modified = player.stat().st_mtime_ns
+    if "Already built" not in prepare() or player.stat().st_mtime_ns != modified:
+        raise ValueError("repeated preparation rebuilt the player")
+    if saves() != before or digest(game/"disc.iso") != retained:
+        raise ValueError("upgrade modified disc, cards or settings")
+    print(f"Upgrade from {'older' if old else 'compatible'} build verified, "
+          f"{len(before)} save files unchanged, retained game reused, no duplicate build")
+
+
+def verify(folder, previous=None):
+    stem = "DQ5-v0.1.0-preview-Linux-x64"
+    image = folder / (stem + ".AppImage")
+    tar = folder / (stem + ".tar.zst")
+    expected = (folder / "SHA256SUMS").read_text().splitlines()
+    for path in (image, tar):
+        with path.open("rb") as fp:
+            digest = hashlib.file_digest(fp, "sha256").hexdigest()
+        if f"{digest}  {path.name}" not in expected:
+            raise ValueError(f"checksum mismatch for {path.name}")
+    with tempfile.TemporaryDirectory(dir=folder.parent) as private:
+        base = Path(private)
+        tree = base / "tar"
+        tree.mkdir()
+        subprocess.run(["tar", "-C", tree, "-xf", tar], check=True)
+        subprocess.run([image, "--appimage-extract"], cwd=base, check=True, stdout=subprocess.DEVNULL)
+        unpacked = base / "squashfs-root"
+        subprocess.run(["diff", "-qr", tree, unpacked], check=True)
+        prohibited = {".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
+                      ".py", ".jpg", ".bmp", ".ppm", ".png", ".sav", ".log"}
+        files = 0
+        for f in tree.rglob("*"):
+            if f.is_symlink() or f.name in ("recompdata", ".local", ".git", "gen"):
+                raise ValueError(f"unexpected entry {f}")
+            if not f.is_file():
+                continue
+            files += 1
+            data = f.read_bytes()
+            if f.suffix.lower() in prohibited or f.name.startswith("unit_"):
+                raise ValueError(f"unexpected payload {f}")
+            if any(s in data for s in (os.fsencode(str(Path.home())+"/"), b"/mnt/ssd", b"/.local/run/")):
+                raise ValueError(f"private path in {f}")
+        verify_compiler(tree, base)
+        if (tree/"AppRun").read_bytes() != (tree/"dq5").read_bytes():
+            raise ValueError("AppRun and dq5 differ")
+        for entry in ("NOTICE", "PLAY.txt", "licenses/ubuntu/packages.txt",
+                      "licenses/ps2-native-recomp.txt", "licenses/SDL2.txt",
+                      "licenses/fmt.txt", "licenses/runtime.txt", "licenses/wgpu-Cargo.lock"):
+            if not (tree/entry).stat().st_size:
+                raise ValueError(f"missing component documentation {entry}")
+        manifest = json.loads((tree/"recomplauncher.json").read_text())
+        # RecompLauncher 0.95.0-beta.2 uses the label for its plain-copy prompt.
+        game = next(i for i in manifest["inputs"] if i["id"] == "game")
+        if ".chd" not in game["label"].lower() or not any(
+            "chd" in fmt.get("extensions", []) for fmt in game["formats"]
+        ):
+            raise ValueError("CHD must be named in both the picker label and extensions")
+        stamp = "ready-" + (tree/"version").read_text().strip()
+        done = {"{data}/game/"+item for item in (stamp, "disc.iso", "play")}
+        if done != set(manifest["prepare"]["done"]) or not manifest["prepare"]["keeps_copy"]:
+            raise ValueError("completion marker does not match this build")
+        if manifest["saves"] != ["{data}/saves"]:
+            raise ValueError("backup must include cards, excluding prepared game and caches")
+        for section in ("prepare", "start"):
+            if manifest[section]["program"] != [image.name, "dq5"]:
+                raise ValueError("program list mismatch")
+        env = dict(os.environ, RECOMPLAUNCHER_DATA=str(base/"data"))
+        env.pop("APPIMAGE", None)
+        for program in (tree/"dq5", unpacked/"AppRun"):
+            env["APPDIR"] = str(program.parent)
+            subprocess.run([program, "--help"], env=env, check=True, stdout=subprocess.DEVNULL)
+            bad = subprocess.run([program, "--prepare", "--game="+str(tree/"version")],
+                                 env=env, capture_output=True, text=True, timeout=10)
+            if bad.returncode != 2 or "wrong-input game " not in bad.stdout or (base/"data/game"/stamp).exists():
+                raise ValueError("invalid input left a ready installation")
+        print(f"{files} files, identical contents, offline C++ compiler, native entries, notices "
+              "and invalid-input handling verified")
+        if previous:
+            verify_upgrade(previous, base, unpacked, stamp)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--previous", type=Path, help="copy game and saves from a trusted, closed profile")
+    args = parser.parse_args()
+    verify(args.folder.resolve(strict=True), args.previous)

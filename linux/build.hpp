@@ -1,0 +1,110 @@
+// Included by player.cpp. All code generation happens under the player's cache.
+#include <algorithm>
+#include <cstring>
+#include <thread>
+
+string readText(const Path &path) {
+    ifstream f(path, ios::binary);
+    if (!f)
+        throw runtime_error("Missing file: " + path.string());
+    return {istreambuf_iterator<char>(f), {}};
+}
+void writeText(const Path &path, const string &text) {
+    ofstream file;
+    file.exceptions(ios::failbit | ios::badbit);
+    file.open(path, ios::binary);
+    file << text;
+    file.close();
+}
+
+void extract(const Edition &ed, const Path &iso, const Path &out) {
+    ifstream in(iso, ios::binary);
+    string elf(2639920, 0);
+    if (!in.seekg(ed.sector * 2048ULL).read(elf.data(), elf.size()))
+        throw runtime_error("Cannot read boot file");
+    writeText(out / "boot.elf", elf);
+    // Follow the two LUI/ADDIU pairs in the constructor loop as in tools/build.py.
+    auto word = [&](unsigned at) {
+        unsigned v;
+        if (at > elf.size() - 4)
+            throw runtime_error("Invalid program address");
+        memcpy(&v, elf.data() + at, 4);
+        return v;
+    };
+    unsigned ph = word(28), offset = word(ph + 4), base = word(ph + 8);
+    auto address = [&](unsigned pos) { return (word(pos) << 16) + int16_t(word(pos + 16)); };
+    unsigned start = address(offset + 0x270), end = address(offset + 0x274);
+    if (start < base || end <= start || end - start > 4096 || (end - start) % 4)
+        throw runtime_error("Unexpected constructor list");
+    ostringstream entries;
+    for (unsigned a = start; a < end; a += 4)
+        entries << hex << word(a - base + offset) << '\n';
+    writeText(out / "entries.txt", entries.str());
+}
+
+void compileGame(const Edition &ed, const Path &iso, const Path &root, const Path &out) {
+    const auto tools = root / "libexec", gen = out / "gen";
+    fs::create_directories(gen);
+    fs::create_directories(out / "vu0");
+    fs::create_directories(out / "vu1");
+    extract(ed, iso, out);
+    cout << "progress 0.20 Translating game code" << endl;
+    if (run({tools / "eerecomp", out / "boot.elf", "--out", gen, "--entries", out / "entries.txt"}))
+        throw runtime_error("EE translation failed");
+    const Path unit = gen / "unit_0085.cpp";
+    auto code = readText(unit);
+    const string match = "L_00694398:\n    c.f[0] = ld32((c.r[16].w[0] + 352u));";
+    auto at = code.find(match);
+    if (at == string::npos)
+        throw runtime_error("Projection binding mismatch");
+    code.insert(at + match.size(), "\n    c.f[0] = dq5_projection(c.r[16].w[0], c.f[0]);");
+    writeText(unit, "extern \"C\" unsigned dq5_projection(unsigned, unsigned);\n" + code);
+    if (run({tools / "vurecomp", out / "vu1", gen, "--vu0-dir", out / "vu0", "--elf", out / "boot.elf"}))
+        throw runtime_error("VU translation failed");
+
+    vector<string> link = {tools / "cxx", "-o", out / "play", tools / "host.o"};
+    vector<Path> src;
+    for (auto &p : fs::directory_iterator(gen))
+        if (p.path().extension() == ".cpp")
+            src.push_back(p.path());
+    sort(src.begin(), src.end());
+    size_t batch = clamp(thread::hardware_concurrency(), 1u, 8u);
+    for (size_t i = 0; i < src.size(); i += batch) {
+        cout << "progress " << .25 + .68 * i / src.size() << " Compiling " << i << "/" << src.size() << endl;
+        vector<pid_t> pids;
+        bool ok = true;
+        for (size_t j = i; j < min(src.size(), i + batch); ++j) {
+            string obj = src[j].string() + ".o";
+            link.push_back(obj);
+            auto pid = fork();
+            if (!pid) {
+                try {
+                    execute({tools / "cxx", "-std=gnu++20", "-DPS2_GPU", "-DNDEBUG", "-O3", "-w", "-isystem",
+                             tools / "include", "-I", gen, "-c", src[j], "-o", obj});
+                } catch (...) {
+                    _exit(127);
+                }
+            }
+            if (pid < 0) {
+                ok = false;
+                break;
+            }
+            pids.push_back(pid);
+        }
+        for (auto pid : pids) {
+            int status = 0;
+            while (waitpid(pid, &status, 0) < 0)
+                if (errno != EINTR)
+                    throw runtime_error("Worker failed");
+            if (!WIFEXITED(status) || WEXITSTATUS(status))
+                ok = false;
+        }
+        if (!ok)
+            throw runtime_error("Offline compiler failed");
+    }
+    cout << "progress 0.95 Linking native game" << endl;
+    link.insert(link.end(), {tools / "libps2runtime.a", root / "usr/lib/libSDL2-2.0.so.0",
+                             tools / "libwgpu_native.a", "-ldl", "-pthread", "-lm", "-s"});
+    if (run(link))
+        throw runtime_error("Native linking failed");
+}

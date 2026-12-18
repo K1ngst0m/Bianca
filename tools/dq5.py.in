@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Run a locally recompiled copy of DQ5 or inspect its read-only source."""
+import argparse
+import fcntl
+import shutil
+from mods import prepare
+from sources import DIGESTS, fingerprint
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve()
+ROOT = HERE.parents[1] if HERE.name == "dq5.py.in" else Path(r"@CMAKE_CURRENT_SOURCE_DIR@")
+LOCAL = ROOT / ".local"
+WORK = LOCAL / "run"
+PROBE = (WORK / "build" if HERE.name == "dq5.py.in" else HERE.parent) / "disc-probe"
+BUTTONS = {"confirm": "circle", "cancel": "cross", **{s: s for s in
+           "up down left right start select square triangle l1 r1 l2 r2".split()}}
+
+
+def event(name, **fields):
+    print(json.dumps({"event": name, **fields}), flush=True)
+
+
+def replay(path, frames, origin):
+    held = {}
+    last = 0
+    result = []
+    for n, row in enumerate(path.read_text("ascii").splitlines(), 1):
+        parts = row.split()
+        if len(parts) != 3 or not parts[0].isdigit():
+            raise ValueError(f"line {n}: expected frame button edge")
+        frame, action, edge = int(parts[0]), *parts[1:]
+        if not last <= frame < frames or action not in BUTTONS:
+            raise ValueError(f"line {n}: invalid frame or button")
+        last = frame
+        if edge == "down" and action not in held:
+            held[action] = frame
+        elif edge == "up" and action in held:
+            begin = held.pop(action)
+            if frame > begin:
+                # The host samples at VBlank 1, 2, ... .
+                result.extend(["--press", f"{origin+begin+1}:{BUTTONS[action]}:{frame-begin}"])
+        else:
+            raise ValueError(f"line {n}: unmatched edge")
+    if held:
+        raise ValueError("replay ends with held buttons")
+    return result
+
+
+def sha(path):
+    with path.open("rb") as fp:
+        return hashlib.file_digest(fp, "sha256").hexdigest()
+
+
+def exclusive(path):
+    lock = os.fdopen(os.open(path, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600), "wb")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise ValueError("this save profile is already in use") from None
+    return lock
+
+
+def card_copy(source, dest, digest):
+    # A failed copy, hash mismatch or full disk must leave the old file intact.
+    with tempfile.TemporaryDirectory(dir=dest.parent) as folder:
+        tmp = Path(folder) / "card"
+        with source.open("rb") as src, tmp.open("xb") as out:
+            shutil.copyfileobj(src, out)
+            out.flush()
+            os.fsync(out.fileno())
+        if tmp.stat().st_size != 0x840000 or sha(tmp) != digest:
+            raise ValueError("card verification failed, destination unchanged")
+        tmp.replace(dest)
+        directory = os.open(dest.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+
+
+def cards(profile, listing, restore):
+    card = profile / "card.ps2"
+    backups = profile / "backups"
+    if backups.is_symlink() or card.is_symlink() or (card.exists() and card.stat().st_nlink > 1):
+        raise ValueError("refusing linked card or backup directory")
+    current = None
+    if card.exists():
+        if not card.is_file() or card.stat().st_size != 0x840000:
+            raise ValueError("unexpected memory card size, preserving it unchanged")
+        current = sha(card)
+    if listing:
+        event("card", profile=str(profile), current=current)
+        for path in sorted(backups.glob("*.ps2")):
+            if re.fullmatch("[a-f0-9]{64}", path.stem):
+                valid = (not path.is_symlink() and path.is_file() and path.stat().st_size == 0x840000
+                         and sha(path) == path.stem)
+                event("card_backup", sha256=path.stem, verified=valid, mtime=path.lstat().st_mtime)
+        return
+    if restore is not None:
+        if not re.fullmatch("[a-f0-9]{64}", restore):
+            raise ValueError("use a full backup SHA-256 from --list-backups")
+        source = backups / (restore + ".ps2")
+        if source.is_symlink() or not source.is_file() or sha(source) != restore:
+            raise ValueError("backup missing or damaged in this profile")
+    if current:
+        backups.mkdir(exist_ok=True)
+        dest = backups / (current + ".ps2")
+        if dest.is_symlink():
+            raise ValueError("refusing linked backup")
+        if not dest.exists():
+            card_copy(card, dest, current)
+        if not dest.is_file() or sha(dest) != current:
+            raise ValueError("memory card backup failed verification")
+        event("backup", path=str(dest))
+    if restore is not None:
+        if current != restore:
+            card_copy(source, card, restore)
+        event("card_restored", sha256=restore, previous=current, profile=str(profile))
+
+
+def video(a, profile, env):
+    if a.mode != "native":
+        env["PS2_SCALE"] = "2" if a.mode == "hd" else "1"
+    env.pop("DQ5_CRT_SHADER", None)
+    env.pop("DQ5_CRT_ON", None)
+    if a.headless:
+        return
+    env.pop("PS2_BLIT_SHADER", None)
+    if a.mode == "240i":
+        env["PS2_PRESENT_SKIP"] = "0"
+    if a.shader:
+        env["PS2_BLIT_SHADER"] = str(a.shader.resolve(strict=True))
+        return
+
+    retro = a.mode.startswith("240")
+    template = (a.crt_template or LOCAL.parent / "shaders/display.wgsl").read_text()
+    if a.crt_template and "@" + "CRT" + "@" not in template:
+        raise ValueError("custom CRT template needs the CRT switch, see shaders/display.wgsl")
+    for key, value in {"RETRO": retro, "FIELDS": a.mode == "240i",
+                       "SCAN": a.scan, "MASK": a.mask}.items():
+        template = template.replace("@" + key + "@", str(value).lower())
+    # The unfiltered HD pass keeps the original F2 scaling options.
+    if retro or a.crt_template:
+        shader = profile / "display.wgsl"
+        shader.write_text(template.replace("@" + "CRT" + "@", "false"))
+        env["PS2_BLIT_SHADER"] = str(shader)
+    crt = profile / "crt.wgsl"
+    crt.write_text(template.replace("@" + "CRT" + "@", "true"))
+    env["DQ5_CRT_SHADER"] = str(crt)
+    env["DQ5_CRT_ON"] = "1" if a.crt else "0"
+
+
+def main():
+    p = argparse.ArgumentParser(prog="./dq5", description=__doc__)
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--disc", type=Path)
+    source.add_argument("--language", choices=DIGESTS)
+    p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
+    p.add_argument("--keys", type=Path, help="import a separate editable key layout from an INI file")
+    p.add_argument("--crt-template", type=Path, help="alternate display.wgsl template with F3 switching")
+    p.add_argument("--mod", type=Path, help="private folder with DATA/ replacements")
+    p.add_argument("--resume", action="store_true", help="load the newest F5 snapshot")
+    p.add_argument("--mode", choices=["native", "hd", "240p", "240i"], default="native")
+    p.add_argument("--experimental-wide", "--wide", action="store_true",
+                   help="widen verified cameras (field, overworld and battle in ja, zh and en)")
+    p.add_argument("--fullscreen", action="store_true")
+    filters = p.add_mutually_exclusive_group()
+    filters.add_argument("--crt", action="store_true")
+    filters.add_argument("--shader", type=Path, help="raw WGSL replacement, disables F3")
+    p.add_argument("--scan", type=float, help="CRT scanlines 0..1 (default 0.72)")
+    p.add_argument("--mask", type=float, help="CRT mask 0..1 (default 0.5)")
+    action = p.add_mutually_exclusive_group()
+    action.add_argument("--probe", action="store_true")
+    action.add_argument("--list-backups", action="store_true", help="verify this profile's card backups and exit")
+    action.add_argument("--restore-card", metavar="SHA256", help="back up the current card, restore a verified copy and exit")
+    p.add_argument("--headless", action="store_true")
+    p.add_argument("--frames", type=int)
+    p.add_argument("--offset", type=int, default=0, help="neutral refreshes before the replay")
+    p.add_argument("--replay", type=Path)
+    p.add_argument("--capture", type=Path, help="new BMP path under .local")
+    p.add_argument("--profile", type=Path, help="private saves and cache directory under .local")
+    p.add_argument("--trace", action="store_true")
+    a = p.parse_args()
+    if a.shader and (a.crt_template or a.scan is not None or a.mask is not None):
+        p.error("raw --shader replaces the CRT pass, use --crt-template to keep F3 and CRT controls")
+    if a.headless and (a.r3_speed or a.keys or a.crt_template or a.scan is not None or a.mask is not None):
+        p.error("keyboard and presentation options require a window")
+    a.scan = .72 if a.scan is None else a.scan
+    a.mask = .5 if a.mask is None else a.mask
+    if not (0 <= a.scan <= 1 and 0 <= a.mask <= 1):
+        p.error("scan and mask must be in [0, 1]")
+    manage = a.list_backups or a.restore_card is not None
+    if manage and (a.headless or a.resume or a.fullscreen):
+        p.error("card management runs separately from the game")
+    if (a.probe or manage) and (a.keys or a.r3_speed or a.crt_template or a.shader or a.crt
+                                or a.experimental_wide or a.mode != "native" or a.trace):
+        p.error("gameplay options cannot be used for probing or card management")
+    if a.probe and (a.headless or a.mod or a.profile or a.resume or a.fullscreen or a.frames
+                    or a.offset or a.capture or a.replay):
+        p.error("--probe inspects the source disc only")
+    if a.headless and a.resume:
+        p.error("--resume requires a window")
+    if a.headless and (a.crt or a.shader or a.mode.startswith("240") or a.fullscreen):
+        p.error("these presentation options require a window")
+    if not a.language and not a.disc:
+        ready = [lang for lang in DIGESTS if (WORK / (lang + ".path")).is_file()]
+        if len(ready) != 1:
+            p.error("choose --language from " + ", ".join(ready) if ready else "use ./dq5 prepare first")
+        a.language = ready[0]
+    if a.language:
+        record = WORK / (a.language + ".path")
+        if not record.exists():
+            p.error("language not prepared, run ./dq5 prepare with the matching disc")
+        a.disc = Path(record.read_text())
+    disc = a.disc.resolve(strict=True)
+    if a.language and fingerprint(disc, WORK) != DIGESTS[a.language]:
+        p.error("registered source changed")
+    info = json.loads(subprocess.check_output([PROBE, "--disc", disc, "--probe"]))
+    print(json.dumps(info), flush=True)
+    if a.probe:
+        return
+    if a.headless and (not a.frames or a.frames < 1 or a.offset < 0):
+        p.error("headless runs need --frames N > 0 and a nonnegative offset")
+    if not a.headless and (a.frames or a.replay or a.capture or a.offset):
+        p.error("use --headless for replay or capture")
+    work = WORK / "ports" / info["elf_sha256"]
+    runner = work / "build/ps2run"
+    if not manage and not runner.exists():
+        p.error("run ./dq5 prepare PATH first")
+    if info["format"] == "chd":
+        disc = work / (fingerprint(disc, WORK) + ".iso")
+        if not disc.exists():
+            p.error("this CHD has not been prepared")
+    source_id = fingerprint(disc, WORK)
+    lang = next((k for k, h in DIGESTS.items() if h == source_id), "custom")
+    event("source", language=lang, iso_sha256=source_id)
+    if (a.experimental_wide or a.r3_speed) and lang not in DIGESTS:
+        p.error("widescreen and battle speed require a verified disc")
+    for path in (a.profile, a.capture):
+        if path and LOCAL not in path.resolve().parents:
+            p.error("private outputs belong under .local/")
+    if a.capture and a.capture.exists():
+        p.error("capture path already exists")
+    if a.profile:
+        parent = a.profile.resolve()
+    elif a.headless:
+        parent = a.capture.resolve().parent if a.capture else WORK / "sessions"
+        parent.mkdir(parents=True, exist_ok=True)
+        parent = Path(tempfile.mkdtemp(prefix="session-", dir=parent))
+    else:
+        parent = WORK / "player"
+    profile = parent / source_id
+    if a.mod:
+        disc, mod, count = prepare(PROBE, disc, source_id, a.mod, WORK / "mods")
+        profile = profile / "mods" / mod
+        event("mod", id=mod, files=count)
+    profile.mkdir(parents=True, exist_ok=True)
+    if profile.resolve() != profile:
+        p.error("refusing a linked save profile")
+    lock = exclusive(profile / "player.lock")
+    # Coordinate with standalone runners while reading or replacing the card.
+    with exclusive(profile / "card.ps2.lock"):
+        cards(profile, a.list_backups, a.restore_card)
+    if manage:
+        return
+    os.set_inheritable(lock.fileno(), True)
+    cmd = [runner, "--disc", disc, "--game-dir", profile, "--memcard", profile / "card.ps2"]
+    if a.trace:
+        cmd += ["--trace-syscalls", "--trace-iop", "--trace-io"]
+    if a.headless:
+        end = a.offset + a.frames
+        cmd += ["--frames", str(end), "--rtc", "1000000000"]
+        if a.replay:
+            cmd += replay(a.replay, a.frames, a.offset)
+            event("replay", sha256=sha(a.replay), offset=a.offset)
+    else:
+        cmd += ["--fullscreen" if a.fullscreen else "--window"]
+        if a.resume:
+            cmd += ["--load-state", "newest"]
+        keys = profile / "keys.ini"
+        if not keys.exists():
+            shutil.copyfile(LOCAL.parent / "config/keys.ini", keys)
+    event("launch", profile=str(profile), binary_sha256=sha(runner))
+    # MTXADPCM enables the SPU2 interrupt immediately after writing KON.
+    # Fetching the first block inside the register write loses that IRQ
+    # and prevents the original streaming thread from handling even STOP.
+    env = dict(os.environ, PS2_EE_LIVE="1", PS2_SPU2_KON_LATE="1")
+    if not a.headless:
+        if a.keys:
+            layouts = profile / "layouts"
+            layouts.mkdir(exist_ok=True)
+            data = a.keys.read_bytes()
+            keys = layouts / (hashlib.sha256(data).hexdigest() + ".ini")
+            if not keys.exists():
+                keys.write_bytes(data)
+        env["PS2_KEYS"] = str(keys)
+        event("keys", file=str(keys))
+    env["DQ5_ASPECT_LOCK"] = "1"
+    if not a.headless:
+        env["DQ5_CARD_GUARD"] = "1"
+    env["DQ5_BATTLE_SPEED"] = "1" if lang in DIGESTS and not a.headless else "0"
+    env["DQ5_R3_SPEED"] = "1" if a.r3_speed and lang in DIGESTS else "0"
+    env.pop("DQ5_EXPERIMENTAL_WIDE", None)
+    if a.experimental_wide:
+        env["DQ5_EXPERIMENTAL_WIDE"] = "1"
+    env["PS2_WINDOW_TITLE"] = f"Dragon Quest V [{lang.upper()}]"
+    video(a, profile, env)
+    if not a.headless:
+        os.chdir(profile)
+        os.execve(runner, cmd, env)
+    with tempfile.TemporaryDirectory(dir=profile) as tmp:
+        if a.capture:
+            cmd += ["--frames-dir", tmp, "--frame-every", "0", "--frame-at", str(end)]
+        with subprocess.Popen(cmd, cwd=profile, env=env, pass_fds=(lock.fileno(),), stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace") as proc:
+            reason = None
+            for line in proc.stdout:
+                sys.stderr.write(line)
+                stop = re.match(r"\[ee\] stopped after (\d+) frames, (\d+) cycles: (.*)", line)
+                if stop:
+                    at, cycles, reason = stop.groups()
+                    event("stopped", frames=int(at), cycles=int(cycles), reason=reason)
+                if line.startswith(("[loadfile]", "[mc]", "[elf]", "[state]")):
+                    event("runtime", message=line.strip())
+        if proc.returncode or reason != "frame limit reached" or int(at) != end:
+            raise RuntimeError("game did not reach the requested frame")
+        if a.capture:
+            from PIL import Image
+            with Image.open(Path(tmp) / f"frame_{end:05}.ppm") as image:
+                with a.capture.open("xb") as fp:
+                    image.save(fp, "BMP")
+                event("capture", frame=end, size=image.size, sha256=sha(a.capture))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

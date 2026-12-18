@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Dragon Quest V
+Type=Application
+Exec=dq5
+Icon=dq5
+Categories=Game;RolePlaying;
+Terminal=false

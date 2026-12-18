@@ -1,0 +1,456 @@
+// Linux portable entry. No shell dispatch or network access.
+#include <sys/stat.h>
+#include <openssl/evp.h>
+#include <sys/file.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+namespace fs = std::filesystem;
+using namespace std;
+using Path = fs::path;
+
+string hashFile(const Path &file) {
+    ifstream in(file, ios::binary);
+    in.exceptions(ios::badbit);
+    if (!in)
+        throw runtime_error("Cannot read " + file.string());
+    unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+    if (!ctx || !EVP_DigestInit_ex(ctx.get(), EVP_sha256(), nullptr))
+        throw runtime_error("No SHA-256");
+    vector<char> buf(1 << 20);
+    while (in) {
+        in.read(buf.data(), buf.size());
+        if (!EVP_DigestUpdate(ctx.get(), buf.data(), in.gcount()))
+            throw runtime_error("SHA-256 update failed");
+    }
+    unsigned char digest[32];
+    if (!EVP_DigestFinal_ex(ctx.get(), digest, nullptr))
+        throw runtime_error("SHA-256 failed");
+    string value;
+    for (unsigned byte : digest) {
+        value += "0123456789abcdef"[byte >> 4];
+        value += "0123456789abcdef"[byte & 15];
+    }
+    return value;
+}
+
+struct Edition {
+    string lang, hash;
+    unsigned sector;
+    uintmax_t bytes;
+};
+const Edition editions[] = {
+    {"ja", "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1", 524941, 2549121024},
+    {"zh", "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c", 293, 2558394368},
+    {"en", "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02", 524941, 2654199808},
+};
+const Edition &identify(const string &hash) {
+    for (const auto &ed : editions)
+        if (hash == ed.hash)
+            return ed;
+    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch or English v1.2 DQ.");
+}
+
+string env(const char *key) {
+    const char *s = getenv(key);
+    return s ? s : "";
+}
+void put(const char *key, const Path &value) {
+    if (setenv(key, value.c_str(), 1))
+        throw runtime_error("Cannot configure environment");
+}
+void execute(vector<string> args) {
+    vector<char *> ptr;
+    for (auto &s : args)
+        ptr.push_back(s.data());
+    ptr.push_back(nullptr);
+    execv(ptr[0], ptr.data());
+    throw runtime_error("Cannot run " + args[0]);
+}
+int run(const vector<string> &args) {
+    auto pid = fork();
+    if (pid < 0)
+        throw runtime_error("Could not create worker");
+    if (!pid) {
+        try {
+            execute(args);
+        } catch (exception &e) {
+            cerr << e.what() << endl;
+        }
+        _exit(127);
+    }
+    int status;
+    while (waitpid(pid, &status, 0) < 0)
+        if (errno != EINTR)
+            throw runtime_error("Worker failed");
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128;
+}
+#include "build.hpp"
+#include "mods.hpp"
+#include <cmath>
+
+int main(int argc, char **argv) try {
+    umask(0077);
+    Path root = fs::canonical("/proc/self/exe").parent_path(), input, data;
+    bool setup = false;
+    vector<string> options;
+    for (int i = 1; i < argc; ++i) {
+        string arg(argv[i]);
+        if (arg == "--prepare")
+            setup = true;
+        else if (arg.starts_with("--game="))
+            input = arg.substr(7);
+        else if (arg.starts_with("--data="))
+            data = arg.substr(7);
+        else if (arg == "--game" && i + 1 < argc)
+            input = argv[++i];
+        else if (arg == "--data" && i + 1 < argc)
+            data = argv[++i];
+        else if (arg == "--help") {
+            cout << "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
+                    "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide] "
+                    "[--fullscreen] [--r3-speed]\n"
+                 << "    [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
+                 << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n";
+            return 0;
+        } else
+            options.push_back(arg);
+    }
+    if (!setup && !input.empty())
+        throw invalid_argument("Use --prepare --game=DISC to change edition.");
+    if (setup && !options.empty())
+        throw runtime_error("Only --game and --data are supported during setup.");
+    if (!env("RECOMPLAUNCHER_DATA").empty())
+        data = env("RECOMPLAUNCHER_DATA");
+    if (data.empty()) {
+        Path home = env("XDG_DATA_HOME");
+        if (home.empty())
+            home = Path(env("HOME")) / ".local/share";
+        data = home / "dq5-pc";
+    }
+    data = fs::absolute(data);
+    for (auto name : {"game", "cache", "logs", "saves", "mods"})
+        fs::create_directories(data / name);
+    int lock = open((data / "session.lock").c_str(), O_CREAT | O_NOFOLLOW | O_WRONLY, 0600);
+    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) {
+        cerr << "Data folder busy or locked\n";
+        return 4;
+    }
+    auto game = data / "game", cache = data / "cache", logs = data / "logs";
+    put("XDG_CACHE_HOME", cache);
+    put("TMPDIR", cache);
+    const string oldPath = env("LD_LIBRARY_PATH");
+    put("LD_LIBRARY_PATH", (root / "usr/lib").string() + (oldPath.empty() ? "" : ":" + oldPath));
+    const string build = to_string(DQ5_BUILD) + "\n";
+    if (readText(root / "version") != build)
+        throw runtime_error("Mismatched player and toolchain.");
+    Path disc = game / "disc.iso", ready = game / ("ready-" + to_string(DQ5_BUILD)), player = game / "play";
+    if (fs::is_symlink(disc) || fs::is_symlink(player) || fs::is_symlink(ready))
+        throw runtime_error("Refusing linked build files");
+    if (setup) {
+        // Invalidate before any fallible work, including disc verification. Only the
+        // final rename publishes readiness to the launcher, even across cancellation.
+        const auto pending = game / "ready.tmp";
+        if (fs::is_regular_file(ready)) {
+            fs::remove(pending);
+            fs::rename(ready, pending);
+        }
+        if (fs::is_symlink(pending))
+            throw runtime_error("Refusing linked setup marker");
+        fs::remove(game / "ready");
+        // Only one edition and one native executable are active in game/.
+        // A leftover completion marker can mislead a launcher after rollback.
+        for (const auto &entry : fs::directory_iterator(game)) {
+            const auto name = entry.path().filename().string();
+            if (name.starts_with("ready-") && name.size() > 6 &&
+                name.find_first_not_of("0123456789", 6) == string::npos &&
+                !entry.is_symlink() && entry.is_regular_file() && entry.file_size() < 256) {
+                const auto contents = readText(entry.path());
+                if (contents.starts_with(name.substr(6) + "\n"))
+                    fs::remove(entry.path());
+            }
+        }
+        cout << "progress 0.01 Checking disc" << endl;
+        if (input.empty())
+            input = disc;
+        if (!fs::is_regular_file(input))
+            throw invalid_argument("Select a PS2 ISO or CHD first.");
+        Path staged = game / "incoming.iso";
+        if (fs::weakly_canonical(input) == fs::weakly_canonical(staged))
+            throw invalid_argument("Choose the original disc.");
+        fs::remove(staged);
+        char magic[8]{};
+        ifstream(input, ios::binary).read(magic, 8);
+        if (string(magic, 8) == "MComprHD") {
+            cout << "progress 0.04 Reading CHD" << endl;
+            if (run({root / "libexec/chdunpack", fs::absolute(input), staged}))
+                throw invalid_argument("Cannot unpack CHD. Check the file and free space.");
+            input = staged;
+        }
+        const auto &ed = identify(hashFile(input));
+        cout << "progress 0.15 Verified " << ed.lang << " " << ed.hash << endl;
+        string marker = build + ed.hash + "\n";
+        if (fs::is_regular_file(pending) && fs::is_regular_file(disc) && fs::is_regular_file(player) &&
+            (fs::equivalent(input, disc) || hashFile(disc) == ed.hash) && access(player.c_str(), X_OK) == 0 &&
+            readText(pending) == marker + hashFile(player) + "\n") {
+            fs::remove(staged);
+            fs::rename(pending, ready);
+            cout << "progress 1 Already built" << endl;
+            return 0;
+        }
+        if (input != staged && (!fs::exists(disc) || !fs::equivalent(input, disc))) {
+            fs::copy_file(input, staged);
+            if (hashFile(staged) != ed.hash)
+                throw invalid_argument("Input changed during copy.");
+            input = staged;
+        }
+        fs::remove(pending);
+        const auto temp = cache / "building";
+        fs::remove_all(temp);
+        fs::create_directories(temp);
+        compileGame(ed, input, root, temp);
+        if (input == staged)
+            fs::rename(staged, disc);
+        fs::rename(temp / "play", player);
+        fs::remove_all(temp);
+        writeText(game / "ready.tmp", marker + hashFile(player) + "\n");
+        fs::rename(game / "ready.tmp", ready);
+        cout << "progress 1 Ready to play" << endl;
+        return 0;
+    }
+    if (!fs::exists(ready))
+        throw runtime_error("Run dq5 --prepare --game=DISC first.");
+    string version, hash, binary;
+    ifstream(ready) >> version >> hash >> binary;
+    if (!fs::is_regular_file(disc) || !fs::is_regular_file(player) || version + "\n" != build ||
+        hashFile(player) != binary)
+        throw runtime_error("Run dq5 --prepare again to finish setup.");
+    const auto &ed = identify(hash);
+    if (fs::file_size(disc) != ed.bytes)
+        throw invalid_argument("Incomplete disc copy. Repeat setup with the original ISO or CHD.");
+    string mode = "native";
+    bool wide = false, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
+    string restore, scan = "0.72", mask = "0.5";
+    Path keys, custom, mod;
+    auto strength = [](const string &arg) {
+        size_t n = 0;
+        double val = stod(arg, &n);
+        if (n != arg.size() || !isfinite(val) || val < 0 || val > 1)
+            throw runtime_error("Expected a strength from 0 to 1");
+        return to_string(val);
+    };
+    for (size_t i = 0; i < options.size(); ++i) {
+        const auto &arg = options[i];
+        if (arg == "--mode" && i + 1 < options.size())
+            mode = options[++i];
+        else if (arg == "--wide")
+            wide = true;
+        else if (arg == "--crt")
+            crt = true;
+        else if (arg == "--fullscreen")
+            full = true;
+        else if (arg == "--r3-speed")
+            r3 = true;
+        else if (arg == "--keys" && i + 1 < options.size())
+            keys = options[++i];
+        else if (arg == "--crt-template" && i + 1 < options.size())
+            custom = options[++i];
+        else if (arg == "--scan" && i + 1 < options.size())
+            scan = strength(options[++i]);
+        else if (arg == "--mask" && i + 1 < options.size())
+            mask = strength(options[++i]);
+        else if (arg == "--list-backups")
+            listing = true;
+        else if (arg == "--restore-card" && i + 1 < options.size())
+            restore = options[++i];
+        else if (arg == "--resume")
+            resume = true;
+        else if (arg == "--keep-current-card")
+            keep = true;
+        else if (arg == "--mods")
+            mod = data / "mods";
+        else if (arg == "--mod" && i + 1 < options.size())
+            mod = options[++i];
+        else
+            throw runtime_error("Unknown argument " + arg);
+    }
+    if (mode != "native" && mode != "hd" && mode != "240p" && mode != "240i")
+        throw runtime_error("Invalid mode");
+    if (listing && !restore.empty())
+        throw runtime_error("List and restore are separate operations.");
+    Path save = data / "saves" / ed.lang, profile = cache / ed.lang / version;
+    if (!mod.empty()) {
+        string id = modImage(disc, ed, mod, cache / "mods");
+        save = save / "mods" / id;
+        profile = profile / "mods" / id;
+    }
+    auto card = save / "card.ps2", backups = save / "backups";
+    if (fs::weakly_canonical(save) != fs::weakly_canonical(data) / save.lexically_relative(data) ||
+        fs::is_symlink(backups))
+        return 4;
+    if (fs::is_symlink(save) || fs::is_symlink(card))
+        return 4;
+    fs::create_directories(save);
+    int cardLock = open((save / "card.ps2.lock").c_str(), O_CREAT | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0600);
+    if (cardLock < 0 || flock(cardLock, LOCK_EX | LOCK_NB))
+        return 4;
+    if (listing) {
+        cout << "Profile " << save << endl;
+        vector<pair<time_t, string>> copies;
+        if (fs::is_directory(backups))
+            for (auto &file : fs::directory_iterator(backups))
+                if (!file.is_symlink() && file.is_regular_file() && file.path().extension() == ".ps2" &&
+                    file.file_size() == 0x840000 && hashFile(file.path()) == file.path().stem().string()) {
+                    struct stat info {};
+                    if (stat(file.path().c_str(), &info) == 0)
+                        copies.emplace_back(info.st_mtime, file.path().stem().string());
+                }
+        sort(copies.rbegin(), copies.rend());
+        for (auto &[when, sum] : copies)
+            cout << "verified " << sum << "  " << put_time(gmtime(&when), "%F %T UTC") << endl;
+        if (copies.empty())
+            cout << "No verified backups for this card." << endl;
+        return 0;
+    }
+    if (!restore.empty() &&
+        (restore.size() != 64 || restore.find_first_not_of("0123456789abcdef") != string::npos))
+        throw runtime_error("Supply the full verified SHA-256 from --list-backups");
+    if (fs::exists(card)) {
+        if (!fs::is_regular_file(card) || fs::file_size(card) != 0x840000 || fs::hard_link_count(card) != 1) {
+            cerr << "Unexpected card file, preserving it." << endl;
+            return 4;
+        }
+        string sha = hashFile(card);
+        auto copy = backups / (sha + ".ps2");
+        if (fs::is_symlink(backups) || fs::is_symlink(copy))
+            return 4;
+        fs::create_directories(backups);
+        if (!fs::exists(copy)) {
+            fs::remove(backups / "card.tmp");
+            fs::copy_file(card, backups / "card.tmp");
+            if (hashFile(backups / "card.tmp") != sha)
+                return 4;
+            fs::rename(backups / "card.tmp", copy);
+        }
+        if (hashFile(copy) != sha)
+            return 4;
+    }
+    if (!restore.empty()) {
+        auto from = backups / (restore + ".ps2"), tmp = save / "restore.tmp";
+        if (fs::is_symlink(from) || !fs::is_regular_file(from) || fs::file_size(from) != 0x840000 ||
+            hashFile(from) != restore)
+            throw runtime_error("Card backup absent or damaged");
+        fs::remove(tmp);
+        fs::copy_file(from, tmp);
+        if (hashFile(tmp) != restore)
+            return 4;
+        fs::rename(tmp, card);
+        cout << "Card restored " << restore << endl;
+        return 0;
+    }
+    fs::create_directories(profile);
+    if (!fs::exists(save / "keys.ini"))
+        fs::copy_file(root / "keys.ini", save / "keys.ini");
+    if (keys.empty())
+        keys = save / "keys.ini";
+    else {
+        auto imported = save / "layouts" / (hashFile(keys) + ".ini");
+        fs::create_directories(imported.parent_path());
+        if (!fs::exists(imported))
+            fs::copy_file(keys, imported);
+        keys = imported;
+    }
+    // The upstream card test deliberately modifies a page. It must never
+    // be inherited from a development session by a player's process.
+    unsetenv("PS2_TEST_CARD_DIRTY");
+    put("PS2_KEYS", keys);
+    put("DQ5_CARD_GUARD", "1");
+    if (resume && !keep) {
+        Path newest;
+        if (fs::is_directory(profile / "states"))
+            for (auto &p : fs::directory_iterator(profile / "states"))
+                if (p.is_regular_file() && p.path().filename().string().starts_with("quick_") &&
+                    p.path().extension() == ".state" &&
+                    (newest.empty() || p.last_write_time() > fs::last_write_time(newest)))
+                    newest = p.path();
+        if (newest.empty())
+            throw runtime_error("No quick save for this edition and build.");
+        Path copy = newest.string() + ".ps2";
+        if (!fs::is_regular_file(card) || !fs::is_regular_file(copy) || hashFile(card) != hashFile(copy)) {
+            cerr << "Card differs or cannot be verified. Resume cancelled. Use --resume --keep-current-card to "
+                    "continue."
+                 << endl;
+            return 4;
+        }
+    }
+    put("PS2_VU_CXX", root / "libexec/cxx");
+    put("PS2_EE_LIVE", profile / "ee");
+    put("PS2_VU_LIVE", profile / "vu");
+    put("PS2_SPU2_KON_LATE", "1");
+    put("PS2_WINDOW_TITLE", "Dragon Quest V [" + ed.lang + "]");
+    put("DQ5_ASPECT_LOCK", "1");
+    put("DQ5_BATTLE_SPEED", "1");
+    put("DQ5_R3_SPEED", r3 ? "1" : "0");
+    if (wide)
+        put("DQ5_EXPERIMENTAL_WIDE", "1");
+    else
+        unsetenv("DQ5_EXPERIMENTAL_WIDE");
+    if (mode != "native")
+        put("PS2_SCALE", mode == "hd" ? "2" : "1");
+    const bool retro = mode.starts_with("240");
+    if (mode == "240i")
+        put("PS2_PRESENT_SKIP", "0");
+    auto shader = [&](bool filter) {
+        auto text = readText(custom.empty() ? root / "display.wgsl" : custom);
+        auto replace = [&](string key, string value) {
+            auto at = text.find(key);
+            if (at == string::npos)
+                throw runtime_error("Incomplete display template");
+            text.replace(at, key.size(), value);
+        };
+        replace("@CRT@", filter ? "true" : "false");
+        replace("@RETRO@", retro ? "true" : "false");
+        replace("@FIELDS@", mode == "240i" ? "true" : "false");
+        replace("@SCAN@", scan);
+        replace("@MASK@", mask);
+        auto target = profile / (filter ? "crt.wgsl" : "display.wgsl");
+        writeText(target, text);
+        return target;
+    };
+    if (retro || !custom.empty())
+        put("PS2_BLIT_SHADER", shader(false));
+    put("DQ5_CRT_SHADER", shader(true));
+    put("DQ5_CRT_ON", crt ? "1" : "0");
+    put("PS2_NO_LOG_COPY", "1");
+    for (int n = 3; n > 0; --n) {
+        auto prev = logs / ("run" + to_string(n - 1) + ".log");
+        if (fs::exists(prev))
+            fs::rename(prev, logs / ("run" + to_string(n) + ".log"));
+    }
+    int log = open((logs / "run0.log").c_str(), O_CREAT | O_TRUNC | O_NOFOLLOW | O_WRONLY, 0600);
+    if (log < 0)
+        throw runtime_error("Cannot write game log");
+    dup2(log, STDERR_FILENO);
+    close(log);
+    fs::current_path(profile);
+    cerr << "Play " << ed.lang << " mode=" << mode << " wide=" << wide << " crt=" << crt
+         << " fullscreen=" << full << " r3_speed=" << r3 << endl;
+    vector<string> args = {
+        player,        "--disc", disc,        "--game-dir", profile,
+        "--quick-dir", profile,  "--memcard", card,         full ? "--fullscreen" : "--window"};
+    if (resume)
+        args.insert(args.end(), {"--load-state", "newest"});
+    execute(args);
+} catch (const invalid_argument &e) {
+    cout << "wrong-input game " << e.what() << endl;
+    return 2;
+} catch (const exception &e) {
+    cerr << e.what() << endl;
+    return 3;
+}

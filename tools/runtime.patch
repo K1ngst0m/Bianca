@@ -1,0 +1,744 @@
+diff --git a/host/keymap.cpp b/host/keymap.cpp
+index 564bfd1..0d04d43 100644
+--- a/host/keymap.cpp
++++ b/host/keymap.cpp
+@@ -45,8 +45,8 @@ constexpr Info kInfo[ActionCount] = {
+     {"r3", ""},
+     {"start", "Start and Select"},
+     {"select", ""},
+-    {"roll", "roll: while it is held, the walk keys push the right stick as well, which is God of War's evade roll"},
+-    {"rage", "one key that presses L3 and R3 together (God of War's rage)"},
++    {"roll", "mirror the left stick on the right stick"},
++    {"rage", "one key that presses L3 and R3 together"},
+     {"help", "a key that shows the key card at once (none by default: F1 opens the quick menu, whose Keys entry shows the card)"},
+     {"menu", "another key for the quick menu (none by default: F1 opens it; on a controller: hold Select, then press Start, or press the Guide button)"},
+ };
+@@ -171,7 +171,8 @@ std::string with_sharp_2d(const std::string &file_text, int sharp) { return with
+ std::string with_widescreen(const std::string &file_text, bool on) { return with_line(file_text, "widescreen", std::string("widescreen = ") + (on ? "on" : "off")); }
+
+ bool is_reserved(int input) {
+-    return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F8 || input == SDL_SCANCODE_F9 || input == SDL_SCANCODE_F11;
++    return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F3 || input == SDL_SCANCODE_F4 ||
++           input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F8 || input == SDL_SCANCODE_F9 || input == SDL_SCANCODE_F11;
+ }
+
+ Config defaults() {
+@@ -180,20 +181,20 @@ Config defaults() {
+     set(DpadUp, {SDL_SCANCODE_UP}), set(DpadDown, {SDL_SCANCODE_DOWN}), set(DpadLeft, {SDL_SCANCODE_LEFT}), set(DpadRight, {SDL_SCANCODE_RIGHT});
+     set(LeftUp, {SDL_SCANCODE_W}), set(LeftDown, {SDL_SCANCODE_S}), set(LeftLeft, {SDL_SCANCODE_A}), set(LeftRight, {SDL_SCANCODE_D});
+     set(RightUp, {SDL_SCANCODE_I}), set(RightDown, {SDL_SCANCODE_K}), set(RightLeft, {SDL_SCANCODE_J}), set(RightRight, {SDL_SCANCODE_L});
+-    set(Cross, {SDL_SCANCODE_SPACE, SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER});
+-    set(Circle, {SDL_SCANCODE_E, kMouseMiddle});
+-    set(Square, {kMouseLeft});
+-    set(Triangle, {kMouseRight});
+-    set(L1, {SDL_SCANCODE_LSHIFT, kMouseX2});
+-    set(R1, {SDL_SCANCODE_F});
+-    set(L2, {SDL_SCANCODE_Q});
+-    set(R2, {SDL_SCANCODE_R});
++    set(Cross, {SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE, kMouseRight});
++    set(Circle, {SDL_SCANCODE_RETURN, SDL_SCANCODE_E, kMouseLeft, SDL_SCANCODE_SPACE});
++    set(Square, {SDL_SCANCODE_Q, kMouseX1});
++    set(Triangle, {SDL_SCANCODE_R, kMouseX2});
++    set(L1, {SDL_SCANCODE_Z});
++    set(R1, {SDL_SCANCODE_C});
++    set(L2, {SDL_SCANCODE_LSHIFT});
++    set(R2, {SDL_SCANCODE_LCTRL});
+     set(L3, {SDL_SCANCODE_X});
+-    set(R3, {SDL_SCANCODE_C});
+-    set(Start, {SDL_SCANCODE_ESCAPE});
+-    set(Select, {SDL_SCANCODE_TAB, SDL_SCANCODE_BACKSPACE});
+-    set(Roll, {SDL_SCANCODE_LCTRL, kMouseX1});
+-    set(Rage, {SDL_SCANCODE_V});
++    set(R3, {SDL_SCANCODE_V});
++    set(Start, {SDL_SCANCODE_TAB, kMouseMiddle});
++    set(Select, {SDL_SCANCODE_M});
++    set(Roll, {});
++    set(Rage, {});
+     set(Help, {});  // H used to be the key card; it was easy to hit by mistake, F1 opens the quick menu now
+     set(Menu, {});
+     return c;
+@@ -336,7 +337,7 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
+             if (!lookup(token, input)) {
+                 bad("'" + token + "' is not a key or mouse button, that one is ignored");
+             } else if (is_reserved(input)) {
+-                bad("'" + token + "' is one of the program's own keys (F1, F2, F5, F8, F9, F11), that one is ignored");
++                bad("'" + token + "' is one of the program's own keys (F1, F2, F3, F4, F5, F8, F9, F11), that one is ignored");
+             } else if (std::find(inputs.begin(), inputs.end(), input) == inputs.end()) {
+                 inputs.push_back(input);
+             }
+@@ -371,7 +372,7 @@ std::string default_file_text() {
+         "# Keys are written the English way: Space, Enter, Esc, Tab, Left Shift, Left Ctrl, Backspace, Up, Down, A, B, 1, 2, ...\n"
+         "# and mean the place on the keyboard, whatever is printed there: on a German keyboard 'Z' is the key labelled Y.\n"
+         "# Mouse: Left Mouse, Right Mouse, Middle Mouse, Mouse X1 and Mouse X2 (the two side buttons), Wheel Up, Wheel Down.\n"
+-        "# F1, F2, F5, F8, F9 and F11 belong to the program (quick menu, picture look, quick save, quick load, problem report,\n"
++        "# F1, F2, F3, F4, F5, F8, F9 and F11 belong to the program (quick menu, picture look, CRT, battle speed, quick save, quick load, problem report,\n"
+         "# full screen). On some laptops they need the Fn key: Fn + F1 opens the quick menu.\n"
+         "# A line that cannot be read is ignored and written to the log (logs folder); the rest still works.\n"
+         "\n";
+@@ -418,25 +419,20 @@ std::string card_text(const Config &c) {
+     std::string t = "The game window must be in front.\n\n";
+     const auto line = [&](const std::string &label, const std::string &keys) { t += label + ":  " + keys + "\n"; };
+     line("Walk (up, left, down, right)", list(c, LeftUp) + ", " + list(c, LeftLeft) + ", " + list(c, LeftDown) + ", " + list(c, LeftRight));
+-    std::string roll;
+-    for (int input : c.inputs[Roll]) roll += (roll.empty() ? "" : " or ") + input_name(input);
+-    line("Roll (evade)", roll.empty() ? "none" : "hold " + roll + " and press a walk key");
+-    line("Cross (jump, confirm)", list(c, Cross));
+-    line("Square (light attack)", list(c, Square));
+-    line("Triangle (heavy attack, back)", list(c, Triangle));
+-    line("Circle (grab)", list(c, Circle));
+-    line("L1 (block)", list(c, L1));
+-    line("R1 (use, open, climb)", list(c, R1));
+-    line("L2 (magic)", list(c, L2));
+-    line("R2 (sub-weapon)", list(c, R2));
+-    line("Rage (L3 and R3 together)", list(c, Rage));
+-    line("Start (pause, press start)", list(c, Start));
++    line("Circle / B (confirm)", list(c, Circle));
++    line("Cross / A (cancel)", list(c, Cross));
++    line("Square / X", list(c, Square));
++    line("Triangle / Y (examine)", list(c, Triangle));
++    line("L1 / R1", list(c, L1) + " / " + list(c, R1));
++    line("L2 / R2", list(c, L2) + " / " + list(c, R2));
++    line("Start", list(c, Start));
+     line("Select", list(c, Select));
+     line("D-pad (menus)", list(c, DpadUp) + ", " + list(c, DpadDown) + ", " + list(c, DpadLeft) + ", " + list(c, DpadRight));
+     line("L3, R3 (sticks pressed in)", list(c, L3) + ", " + list(c, R3));
+-    t += "\nF1: the quick menu (save, load, picture look, resolution, full screen, show or change keys, quit)";
++    t += "\nF1 menu: Enter or A/Cross selects, Esc or B/Circle goes back";
+     if (!c.inputs[Menu].empty()) t += "; also " + list(c, Menu);
+     t += "\nOn a controller: hold Select, then press Start (or press the Guide button)\n";
++    t += "F3 CRT-Hyllian   Hold F4 for 2x battle speed\n";
+     t += "F5 quick save   F8 quick load   F9 something is wrong   F11 full screen\n";
+     t += "F2 picture look, now: " + std::string(look_name(c.look < 0 ? kDefaultLook : c.look)) + " (sharp + smooth edges, sharp, crisp, crisp + smooth edges, soft, soft + smooth edges)\n";
+     t += "On some laptops the F keys need the Fn key held down: Fn + F1 opens the quick menu. The buttons below work without Fn.\n";
+diff --git a/host/main.cpp b/host/main.cpp
+index 8330c5d..b905678 100644
+--- a/host/main.cpp
++++ b/host/main.cpp
+@@ -933,7 +933,8 @@ int main(int argc, char **argv) {
+     }
+     // A 16:9 picture that comes with a patch list but with no words of its own to switch is built into the game (Options::widescreen_built).
+     ps2::g_options.widescreen_built = ps2::g_options.widescreen && patches_given && ps2::g_options.wide_patches.empty();
+-    if (ps2::g_options.widescreen_built) std::fprintf(stderr, "[wide] the 16:9 picture comes with this game's patches: the widescreen switch is off\n");
++    if (std::getenv("DQ5_ASPECT_LOCK")) ps2::g_options.widescreen_built = true;
++    else if (ps2::g_options.widescreen_built) std::fprintf(stderr, "[wide] the 16:9 picture comes with this game's patches: the widescreen switch is off\n");
+ #ifdef PS2_WINDOW
+     if (use_self_bundle && !window && ps2::g_options.max_frames == 0) window = true;  // a double-click plays
+ #endif
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index dd2fdf1..227824b 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -162,7 +162,7 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
+         return std::string("Overscan crop:  < ") + kCrop[v.overscan >= 0 && v.overscan <= 4 ? v.overscan : 0] + " >";
+     }
+     case Command::widescreen:
+-        if (v.widescreen_built) return "Widescreen: 16:9 (built into this game)";
++        if (v.widescreen_built) return v.widescreen ? "16:9 (scene camera)" : "4:3 (original view)";
+         return std::string("Widescreen:  < ") + (v.widescreen ? "16:9" : "4:3") + " >";
+     case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
+     case Command::keys: return "Show keys";
+@@ -274,7 +274,7 @@ bool Menu::select_at(int x, int y) {
+
+ void Menu::draw_keys(int window_width, int window_height, const Values &values, Picture &out) {
+     static const std::string kTitleText = "Change keys - the game waits", kHint = "Enter / click: change a key     Esc / Circle: back",
+-                             kFixed = "Not usable: F1 F2 F5 F8 F9 F11 (the program's)", kCapture = "Press a key or mouse button... (Esc: cancel)";
++                             kFixed = "Not usable: F1 F2 F3 F4 F5 F8 F9 F11 (the program's)", kCapture = "Press a key or mouse button... (Esc: cancel)";
+     key_rows_ = static_cast<int>(values.key_rows.size());
+     fit();
+     const int n = key_rows_, shown = std::min(n, kVisibleRows);
+@@ -342,7 +342,7 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
+         draw_keys(window_width, window_height, values, out);
+         return;
+     }
+-    static const std::string kTitleText = "Quick menu - the game waits", kHint = "Enter / Cross: OK     F1 / Esc / Circle: back";
++    static const std::string kTitleText = "Quick menu - the game waits", kHint = "Menu: Enter or A/Cross selects, Esc or B/Circle returns";
+     std::string lines[kEntries];
+     std::size_t chars = std::max(kTitleText.size(), kHint.size());
+     for (int i = 0; i < kEntries; ++i) {
+diff --git a/host/window.cpp b/host/window.cpp
+index 419c9cc..c5aea62 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -56,6 +56,8 @@
+ #include "../runtime/src/gs/gpu/overlay.hpp"  // the quick menu's panel in the WebGPU present pass
+ #endif
+
++extern "C" bool dq5_in_battle();
++
+ namespace {
+
+ enum Button : std::uint16_t {
+@@ -126,18 +128,22 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
+ // change). The choice sits in keys.ini ('look = ...'); PS2_LOOK=0..5 or a look word overrides it for a run and is not written.
+ int g_look = keymap::kDefaultLook;
+ bool g_look_forced = false;
++bool g_dq5_crt = false;
++std::atomic<bool> g_battle_key{false};
++std::atomic<bool> g_battle_r3{false};
++std::atomic<bool> g_battle_fast{false};
+ constexpr int kOverscanCount = 5;  // 0=off, 1=3%, 2=5%, 3=7%, 4=10%
+ int g_overscan = 0;
+
+ void apply_video_options() {
+-    ps2::set_video_options(static_cast<std::uint32_t>(g_look) | (static_cast<std::uint32_t>(g_overscan) << 8));
++    ps2::set_video_options(static_cast<std::uint32_t>(g_look) | (static_cast<std::uint32_t>(g_overscan) << 8) | (g_dq5_crt ? 0x40000000u : 0u));
+ }
+
+ // The title shows the speed; for a few seconds after F5, F8 or F9 a message is put in front of it.
+ std::string g_speed_title = "ps2-native-recomp";
+ std::string g_game_title;  // optional PS2_WINDOW_TITLE, supplied by the launcher
+ std::string g_notice_text;
+-const char *const kStartNotice = "F1 = menu";  // the title for the first 30 s
++const char *const kStartNotice = "F1 menu   F3 CRT   Hold F4 for battle speed";  // the title for the first 30 s
+ Uint32 g_notice_until = 0;
+ // A short tone mixed into the game's sound says that a key worked, which the title cannot do in full screen. 0 none, else the kind of
+ // the message (1 saved, 2 loaded, 3 report written, 4 trouble). PS2_NO_BEEP=1 turns it off.
+@@ -175,6 +181,7 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
+ void refresh_title() {
+     std::string title = g_speed_title;
+     if (!g_notice_text.empty()) title = g_notice_text + "   |   " + title;
++    if (g_battle_fast.load()) title = "Battle 2x   |   " + title;
+     if (!g_game_title.empty()) title = g_game_title + "   |   " + title;
+     SDL_SetWindowTitle(g_window, title.c_str());
+ }
+@@ -530,6 +537,15 @@ void load_keys() {
+     keymap::Config config = keymap::defaults();
+     std::vector<std::string> problems;
+     if (have) keymap::parse(text, config, problems);
++    for (int key : config.inputs[keymap::Circle]) {
++        const auto &cancel = config.inputs[keymap::Cross];
++        if (std::find(cancel.begin(), cancel.end(), key) != cancel.end()) {
++            problems.push_back("confirm and cancel overlap, keeping previous inputs");
++            config.inputs[keymap::Circle] = g_keys.inputs[keymap::Circle];
++            config.inputs[keymap::Cross] = g_keys.inputs[keymap::Cross];
++            break;
++        }
++    }
+     for (const std::string &p : problems) std::fprintf(stderr, "[keys] %s, %s\n", g_keys_path.c_str(), p.c_str());
+     g_keys = config;
+     if (!g_look_forced && config.look >= 0) g_look = config.look;
+@@ -819,15 +835,20 @@ void poll_port(int port) {
+         stick(pad, SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, lx, ly);
+         stick(pad, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, rx, ry);
+     }
+-    if (g_menu.is_open()) g_block_input[port] = true;
++    if (g_menu.is_open() || !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)) g_block_input[port] = true;
+     if (g_block_input[port]) {
+-        if (!pressed) g_block_input[port] = false;  // all let go: from the next pass on the game gets this port again
++        if (!pressed && lx == 128 && ly == 128 && rx == 128 && ry == 128 && !g_menu.is_open() && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)) g_block_input[port] = false;  // all let go: from the next pass on the game gets this port again
+         pressed = 0;
+         lx = ly = rx = ry = 0x80;
+         l2 = r2 = 0xFF;
+     } else {
+         rumble(port);  // while the game waits its rumble is not sent again, so it stops after 200 ms
+     }
++    static const bool speed_on_r3 = ps2::os::env("DQ5_R3_SPEED") == "1";
++    if (port == 0 && speed_on_r3) {
++        g_battle_r3.store((pressed & kR3) && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS));
++        pressed &= ~kR3;
++    }
+     static std::uint64_t last[4] = {~0ull, ~0ull, ~0ull, ~0ull};
+     const std::uint64_t state = pressed | (static_cast<std::uint64_t>(rx) << 16) | (static_cast<std::uint64_t>(ry) << 24) | (static_cast<std::uint64_t>(lx) << 32) |
+                                 (static_cast<std::uint64_t>(ly) << 40) | (static_cast<std::uint64_t>(l2) << 48) | (static_cast<std::uint64_t>(r2) << 56);
+@@ -1132,8 +1153,8 @@ void menu_command(quickmenu::Command c, int step) {
+     case Command::widescreen: {
+         // takes effect at the game's next frame (the 16:9 stretch and the game's widescreen words together; ps2::set_widescreen)
+         if (ps2::g_options.widescreen_built) {
+-            set_notice("Widescreen: 16:9 is built into this game");
+-            std::fprintf(stderr, "[menu] widescreen: 16:9 is built into this game, not switched\n");
++            set_notice("Camera aspect follows the launcher (--wide)");
++            std::fprintf(stderr, "[menu] camera aspect follows the launcher (--wide)\n");
+             break;
+         }
+         const bool on = !ps2::widescreen_wanted();
+@@ -1359,6 +1380,15 @@ void poll() {
+             ps2::halt("window closed");
+             close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
+         }
++        if ((e.type == SDL_KEYUP && e.key.keysym.scancode == SDL_SCANCODE_F4) ||
++            (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST))
++            g_battle_key.store(false);
++        if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
++            g_wheel_up_until = g_wheel_down_until = 0;
++            for (auto &blocked : g_block_input) blocked = true;
++        }
++        if ((e.type == SDL_KEYDOWN || e.type == SDL_CONTROLLERBUTTONDOWN) &&
++            !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS)) continue;
+         if (menu_event(e)) continue;
+         if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_F11 && !e.key.repeat) toggle_fullscreen();
+         // F1 the quick menu (menu_event), F5 quick save, F8 quick load, F9 "something is wrong here" (the game's own buttons: keys.ini,
+@@ -1366,7 +1396,17 @@ void poll() {
+         if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+             if (is_help_key(e.key.keysym.scancode))
+                 show_key_card((std::string("key ") + SDL_GetScancodeName(e.key.keysym.scancode) + " went down").c_str());
++            if (e.key.keysym.scancode == SDL_SCANCODE_F4 && ps2::os::env("DQ5_BATTLE_SPEED") == "1")
++                g_battle_key.store(true);
+             if (e.key.keysym.scancode == SDL_SCANCODE_F2) cycle_look();
++            if (e.key.keysym.scancode == SDL_SCANCODE_F3 && g_gpu_present && !ps2::os::env("DQ5_CRT_SHADER").empty()) {
++                g_dq5_crt = !g_dq5_crt;
++                apply_video_options();
++                g_notice_text = g_dq5_crt ? "CRT-Hyllian on" : "CRT-Hyllian off";
++                g_notice_until = SDL_GetTicks() + 2500;
++                refresh_title();
++                std::fprintf(stderr, "[video] %s\n", g_notice_text.c_str());
++            }
+             if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
+             else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
+             else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
+@@ -1403,6 +1443,12 @@ void poll() {
+     const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
+     for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
+     show_notice();
++    static bool shown_fast = false;
++    const bool fast = g_battle_fast.load();
++    if (shown_fast != fast) {
++        shown_fast = fast;
++        refresh_title();
++    }
+     if (g_menu_redraw) menu_show_again();
+     if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
+         std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
+@@ -1484,13 +1530,21 @@ void wait_until(std::uint64_t target) {
+
+ void pace() {
+     if (no_limit()) return;
++    // Change host pacing only, never the game's clock, input or turn logic.
++    const bool fast = (g_battle_key.load() || g_battle_r3.load()) && dq5_in_battle();
++    if (fast != g_battle_fast) {
++        g_battle_fast = fast;
++        std::fprintf(stderr, "[pace] battle %dx at frame %llu\n", fast ? 2 : 1,
++                     static_cast<unsigned long long>(ps2::frames_run()));
++    }
++    const auto divisor = fast ? 2u : 1u;
+     static bool stuck = false;  // the device took no sound for a second; the clock paces the game until it takes some again
+     if (g_audio && !audio_paced() && !stuck) {
+         g_pipe->frame(audio_seconds());
+         const double started = audio_seconds();
+         const double frequency = static_cast<double>(SDL_GetPerformanceFrequency());
+         const double steer = std::clamp((g_pipe->queued_ms() - kSteerMs) / kSteerMs * 0.02, -0.01, 0.01);
+-        const auto period = static_cast<std::uint64_t>(frequency / (ps2::g_options.pal ? 50.0 : 60000.0 / 1001.0) * (1.0 + steer));
++        const auto period = static_cast<std::uint64_t>(frequency / (ps2::g_options.pal ? 50.0 : 60000.0 / 1001.0) * (1.0 + steer) / divisor);
+         const std::uint64_t now = SDL_GetPerformanceCounter();
+         // more than two frames behind (a load, a hold): start counting again from now rather than rushing to catch up
+         if (g_last && now < g_last + 2 * period) {
+@@ -1525,7 +1579,7 @@ void pace() {
+         return;
+     }
+     const std::uint64_t frequency = SDL_GetPerformanceFrequency();
+-    const std::uint64_t period = ps2::g_options.pal ? frequency / 50 : frequency * 1001 / 60000;  // NTSC fields are 59.94 a second (system.cpp, frame_cycles)
++    const std::uint64_t period = (ps2::g_options.pal ? frequency / 50 : frequency * 1001 / 60000) / divisor;  // NTSC fields are 59.94 a second (system.cpp, frame_cycles)
+     const std::uint64_t now = SDL_GetPerformanceCounter();
+     if (g_last && now - g_last < period) {
+         SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
+@@ -1805,7 +1859,17 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+ void queue_audio(const std::int16_t *samples, std::size_t frames) {
+     const double now = audio_seconds();
+     pushlog().add(0, static_cast<int>(frames), now);
+-    g_pipe->push(samples, frames, now);
++    if (g_battle_fast && frames == 32) {
++        // Half as much wall time per batch. Average adjacent stereo samples
++        // on the way to SDL, after SPU2 mixing and interrupt processing.
++        std::int16_t out[32];
++        for (int i = 0; i < 16; ++i)
++            for (int ch = 0; ch < 2; ++ch)
++                out[2*i + ch] = (int(samples[4*i + ch]) + samples[4*i + ch + 2]) / 2;
++        g_pipe->push(out, 16, now);
++    } else {
++        g_pipe->push(samples, frames, now);
++    }
+ }
+
+ // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
+@@ -1912,6 +1976,7 @@ bool open_window(bool fullscreen) {
+         if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
+     }
+     if (!script.empty()) load_pad_script(script);
++    g_dq5_crt = ps2::os::env("DQ5_CRT_ON") == "1";
+     g_keys_path = ps2::os::env("PS2_KEYS");
+     if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");  // next to the memory card, like the quick saves
+     if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
+@@ -1922,7 +1987,7 @@ bool open_window(bool fullscreen) {
+     load_keys();
+     // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
+     if (g_keys.widescreen >= 0 && ps2::g_options.widescreen_built) {
+-        std::fprintf(stderr, "[video] widescreen = %s in %s is ignored: this game's 16:9 patch is built in\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
++        std::fprintf(stderr, "[video] widescreen = %s in %s is ignored: aspect follows the launcher (--wide)\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
+     } else if (g_keys.widescreen >= 0) {
+         ps2::g_options.widescreen = g_keys.widescreen != 0;
+         std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
+@@ -2135,6 +2200,10 @@ int run_window(const std::function<int()> &emulate) {
+     g_gpu_present = attach_gpu();
+     std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
+     if (!g_gpu_present && !create_renderer()) return 1;
++    if (!g_gpu_present && (!ps2::os::env("DQ5_CRT_SHADER").empty() || !ps2::os::env("PS2_BLIT_SHADER").empty())) {
++        set_notice("SDL fallback: CRT and Retro unavailable");
++        std::fprintf(stderr, "[video] GPU presentation unavailable. CRT and Retro filters require a Vulkan surface.\n");
++    }
+     const bool threads = !std::getenv("PS2_ONE_THREAD") && !std::getenv("PS2_TIME") && ps2::g_options.frames_dir.empty();
+     if (!threads) {
+         ps2::g_options.on_vblank = on_vblank;
+diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
+index 432d5a2..e8437fd 100644
+--- a/runtime/src/gs/gpu/gpu.cpp
++++ b/runtime/src/gs/gpu/gpu.cpp
+@@ -88,6 +88,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
+ std::uint32_t g_frame_latency = 0;  // pictures the swap chain may keep in flight; 0 = the library's default (2)
+ std::uint32_t g_surface_width = 0, g_surface_height = 0;
+ WGPURenderPipeline g_blit = nullptr;
++WGPURenderPipeline g_dq5_crt = nullptr;
++WGPURenderPipeline display_pipeline() {
++    return g_dq5_crt && (ps2::video_options() & 0x40000000u) ? g_dq5_crt : g_blit;
++}
+ // PS2_BLIT_CHECK=<file>: a second present pass from that WGSL file (the blit to compare with, e.g. blit.wgsl before a change), drawn
+ // with g_blit into two textures of the window's size after every timed present of a PS2_GPU_PROFILE window run; the bytes are compared
+ // and a line "[blit-check]" says how many window pixels differ (a measuring aid for changes to blit.wgsl: they must give the same pixels)
+@@ -3824,7 +3828,7 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+     const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+     const float vw = std::min(w, h * aspect), vh = vw / aspect;
+     wgpuRenderPassEncoderSetViewport(rp, (w - vw) * 0.5f, (h - vh) * 0.5f, vw, vh, 0.0f, 1.0f);
+-    wgpuRenderPassEncoderSetPipeline(rp, pipeline ? pipeline : g_blit);
++    wgpuRenderPassEncoderSetPipeline(rp, pipeline ? pipeline : display_pipeline());
+     wgpuRenderPassEncoderSetBindGroup(rp, 0, g_blit_group, 0, nullptr);
+     wgpuRenderPassEncoderDraw(rp, 3, 1, 0, 0);
+     if (!pipeline && g_overlay.on && g_overlay.group && g_surface_width && g_surface_height) {
+@@ -3855,7 +3859,7 @@ void blit_check() {
+     WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
+     for (int i = 0; i < 2; ++i) {
+         WGPUTextureView v = wgpuTextureCreateView(tex[i], nullptr);
+-        encode_present(enc, v, nullptr, i ? g_blit_ref : g_blit);
++        encode_present(enc, v, nullptr, i ? g_blit_ref : display_pipeline());
+         wgpuTextureViewRelease(v);
+         WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
+         src.texture = tex[i];
+@@ -3894,6 +3898,30 @@ void blit_check() {
+                 if (d && !differ++) fx = x, fy = y;
+             }
+         }
++        // Optional diagnostic output of the two field phases, after the
++        // window shader. Capture only once per phase during a GPU profile.
++        if (const auto dir = os::env("DQ5_CAPTURE_FIELDS"); !dir.empty()) {
++            static bool saved[2] = {};
++            const auto phase = post::g_blit[7] >> 31;
++            if (!saved[phase]) {
++                const auto path = dir + (phase ? "/odd.ppm" : "/even.ppm");
++                if (auto *fp = os::open(path, "wbx")) {
++                    const bool bgra = g_surface_format == WGPUTextureFormat_BGRA8Unorm;
++                    std::fprintf(fp, "P6\n%u %u\n255\n", w, h);
++                    std::vector<std::uint8_t> line(w * 3);
++                    for (std::uint32_t y = 0; y < h; ++y) {
++                        const auto *src = b + std::size_t(row) * y;
++                        for (std::uint32_t x = 0; x < w; ++x) {
++                            line[x*3] = src[x*4 + (bgra ? 2 : 0)];
++                            line[x*3+1] = src[x*4+1];
++                            line[x*3+2] = src[x*4 + (bgra ? 0 : 2)];
++                        }
++                        std::fwrite(line.data(), 1, line.size(), fp);
++                    }
++                    saved[phase] = std::fclose(fp) == 0;
++                }
++            }
++        }
+         std::fprintf(stderr, "[blit-check] frame %llu: %llu of %u window pixels differ (largest %d, first at %u %u), picture hash %016llx, look %u\n",
+                      static_cast<unsigned long long>(frame_count()), static_cast<unsigned long long>(differ), w * h, most, fx, fy,
+                      static_cast<unsigned long long>(hash), post::g_blit[7]);
+@@ -6543,6 +6571,22 @@ bool attach_surface(const SurfaceTarget &target) {
+     rd.fragment = &fragment;
+     g_blit = wgpuDeviceCreateRenderPipeline(g_device, &rd);
+     wgpuShaderModuleRelease(module);
++    if (const auto path = os::env("DQ5_CRT_SHADER"); !path.empty()) {
++        std::string text;
++        if (auto *file = os::open(path.c_str(), "rb")) {
++            char chunk[8192];
++            for (std::size_t n; (n = std::fread(chunk, 1, sizeof chunk, file)); ) text.append(chunk, n);
++            std::fclose(file);
++        }
++        if (!text.empty()) {
++            WGPUShaderModule crt = make_module(WGPUStringView{text.data(), text.size()});
++            fragment.module = rd.vertex.module = crt;
++            if (g_dq5_crt) wgpuRenderPipelineRelease(g_dq5_crt);
++            g_dq5_crt = wgpuDeviceCreateRenderPipeline(g_device, &rd);
++            wgpuShaderModuleRelease(crt);
++        }
++        std::fprintf(stderr, "[gpu] F3 CRT-Hyllian pipeline %s\n", g_dq5_crt ? "ready" : "unavailable");
++    }
+     if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
+         std::string ref_text;
+         if (std::FILE *f = os::open(path.c_str(), "rb")) {
+@@ -6774,7 +6818,7 @@ void set_scale(std::uint32_t new_scale) {
+         const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+         const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+         const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
+-        const std::uint32_t blit[8] = {g_last_src.width * g_scale, g_last_src.height * g_scale, current, previous, 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
++        const std::uint32_t blit[8] = {g_last_src.width * g_scale, g_last_src.height * g_scale, current, previous, 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options() | (g_last_src.odd_field ? 0x80000000u : 0u)};
+         wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
+         ++g_field;
+         g_have_previous = true;
+@@ -6874,7 +6918,7 @@ bool present(const DisplaySource &src) {
+     const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+     const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+     const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
+-    const std::uint32_t blit[8] = {src.width * g_scale, src.height * g_scale, current, previous, blend ? 1u : 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
++    const std::uint32_t blit[8] = {src.width * g_scale, src.height * g_scale, current, previous, blend ? 1u : 0u, static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options() | (src.odd_field ? 0x80000000u : 0u)};
+     post::drain();  // the last picture is presented before this one's acquire
+     std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
+     post::g_blit_pending = true;
+@@ -7074,7 +7118,7 @@ bool present_again() {
+     const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
+     const float aspect = g_options.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+     const float vw = std::min(sw, sh * aspect), vh = vw / aspect;
+-    const std::uint32_t tail[3] = {static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options()};
++    const std::uint32_t tail[3] = {static_cast<std::uint32_t>(vw), static_cast<std::uint32_t>(vh), ps2::video_options() | (g_last_src.odd_field ? 0x80000000u : 0u)};
+     wgpuQueueWriteBuffer(g_queue, g_blit_params, 20, tail, sizeof tail);
+     WGPUSurfaceTexture st = WGPU_SURFACE_TEXTURE_INIT;
+     wgpuSurfaceGetCurrentTexture(g_surface, &st);
+diff --git a/runtime/src/gs/gpu/gpu.hpp b/runtime/src/gs/gpu/gpu.hpp
+index 336b5b7..6952d8f 100644
+--- a/runtime/src/gs/gpu/gpu.hpp
++++ b/runtime/src/gs/gpu/gpu.hpp
+@@ -13,6 +13,7 @@ struct DisplaySource {
+     std::uint32_t fbp, fbw, psm, dbx, dby, width, height;
+     bool halved;
+     DisplayOverlay overlay;
++    bool odd_field = false;
+ };
+
+ struct SurfaceTarget {
+diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
+index 9392958..819157e 100644
+--- a/runtime/src/gs/gs.cpp
++++ b/runtime/src/gs/gs.cpp
+@@ -849,6 +849,41 @@ void transfer(const State &s, std::uint64_t dir) {
+
+ }
+
++// Window depths depend on party size and on the number of menus underneath.
++// Identify DQ5's shared fill, frame/cursor and glyph textures instead of
++// selecting a few window slots. Fades and battle effects use other packets.
++static bool dq5_window(const State &s) {
++    const auto z = s.queue[0].z;
++    if (z < 0xffff00 || z > 0xffffbd || s.queue[1].z != z) return false;
++    const auto tex = s.ctx[0].tex0;
++    const auto page = tex & 0x3fffu;
++    const auto format = (tex >> 20) & 63u;
++    const auto size = (tex >> 26) & 255u;
++    return (page == 0x3f48 && format == PSMT8 && size == 0x57) ||
++           (page == 0x3f38 && format == PSMT4 && size == 0x67) ||
++           (page == 0x3f6c && format == PSMT4 && size == 0x55);
++}
++
++// DQ5 draws a horizontally wrapping 512x128 layer above the world map.
++// It uses a full-width fan, bypassing the camera projection. Require both
++// original endpoints and the texture format before adjusting the U span.
++static bool world_strip(const State &s) {
++    const auto &ctx = s.ctx[0];
++    if ((ctx.clamp & 15u) || ((ctx.tex0 >> 20) & 63u) != PSMT8 ||
++        ((ctx.tex0 >> 26) & 255u) != 0x79u) return false;
++    const unsigned left = ctx.xyoffset & 65535u;
++    const unsigned top = (ctx.xyoffset >> 32) & 65535u;
++    unsigned lo = ~0u, hi = 0;
++    for (int i = 0; i < 3; ++i) {
++        const auto &v = s.queue[i];
++        if (v.z != 1 || (v.x != left && v.x != left + 512*16) ||
++            (v.y != top && v.y != top + 128*16)) return false;
++        if (v.x == left) lo = v.u;
++        else hi = v.u;
++    }
++    return hi >= lo && hi - lo == 511*16;
++}
++
+ // Inlined into the PACKED run (write_packed_run): as a call of its own it cost the ship about 0.15 ms of the drawing thread a frame.
+ [[gnu::always_inline]] static inline void kick(bool draw) {
+     State &s = g_state;
+@@ -856,11 +891,43 @@ void transfer(const State &s, std::uint64_t dir) {
+     const int needed = prim == 0 ? 1 : (prim == 1 || prim == 2 || prim == 6) ? 2 : prim == 7 ? 1 : 3;
+     if (s.count < needed) return;
+     if (draw) {
+-        if (!trace::any() || trace::draw(s, needed)) {
+-            if (cpu_raster()) raster::draw(s, s.queue, needed);
++        // Keep DQ5 window frames and glyphs together in the 4:3 safe area.
++        // Restrict the correction to UI sprites, preserving UVs and fades.
++        auto paint = [needed](const State &packet) {
++            if (trace::any() && !trace::draw(packet, needed)) return;
++            if (cpu_raster()) raster::draw(packet, packet.queue, needed);
+ #ifdef PS2_GPU
+-            if (gpu_on()) gpu::draw(s, s.queue, needed);
++            if (gpu_on()) gpu::draw(packet, packet.queue, needed);
+ #endif
++        };
++        const auto attr = (s.prmodecont & 1u) ? s.prim : s.prmode;
++        const auto z = s.queue[0].z;
++        const auto camera = (prim == 5 || prim == 6) && trace::g_path == 3 && (attr & 0x350) == 0x150
++            ? dq5_wide_camera.load(std::memory_order_relaxed) : 0u;
++        if (prim == 5 && camera == 0x81a770 && z == 1 && world_strip(s)) {
++            State sky = s;
++            // Add one repeat to avoid a negative U when the layer scrolls.
++            // Both rasterizers consume these widened coordinates as floats.
++            constexpr int extra = (511 * 16 + 3) / 6;
++            for (int i = 0; i < needed; ++i) {
++                auto &v = sky.queue[i];
++                v.u += 512*16 + (v.x == (s.ctx[0].xyoffset & 65535u) ? -extra : extra);
++            }
++            paint(sky);
++        } else if (prim == 6 && camera && dq5_window(s)) {
++            State ui = s;
++            auto &ctx = ui.ctx[0];
++            const int center = int(ctx.xyoffset & 65535) + 256 * 16;
++            for (int i = 0; i < needed; ++i) {
++                auto &x = ui.queue[i].x;
++                x = center + (int(x) - center) * 3 / 4;
++            }
++            const auto left = (ctx.scissor & 2047) * 3 / 4 + 64;
++            const auto right = ((ctx.scissor >> 16 & 2047) * 3 + 2) / 4 + 64;
++            ctx.scissor = (ctx.scissor & ~0x7ff07ffull) | left | (right << 16);
++            paint(ui);
++        } else {
++            paint(s);
+         }
+         ++g_primitives;
+     }
+@@ -1921,7 +1988,7 @@ double gpu_busy_ms() {
+ #endif
+ }
+
+-DisplayRegs display_regs() { return DisplayRegs{g_pmode, g_smode2, {g_dispfb[0], g_dispfb[1]}, {g_display[0], g_display[1]}}; }
++DisplayRegs display_regs() { return DisplayRegs{g_pmode, g_smode2, {g_dispfb[0], g_dispfb[1]}, {g_display[0], g_display[1]}, interlaced_odd_field()}; }
+
+ bool present() { return present(display_regs()); }
+
+@@ -1935,7 +2002,7 @@ bool present(const DisplayRegs &r) {
+     const std::uint32_t width = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, height = display_height(disp, r.smode2);
+     if (!width || !height || width > 2048 || height > 2048) return true;
+     const gpu::DisplaySource src{(static_cast<std::uint32_t>(fb) & 0x1FFu) * 32, static_cast<std::uint32_t>(fb >> 9) & 0x3Fu, static_cast<std::uint32_t>(fb >> 15) & 0x1Fu,
+-                                 static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, width, height, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1])};
++                                 static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, static_cast<std::uint32_t>(fb >> 43) & 0x7FFu, width, height, (r.smode2 & 3u) == 3u, display_overlay(r.pmode, r.smode2, r.dispfb[0], r.display[0], r.display[1]), r.odd_field};
+     return gpu::present(src);
+ #else
+     return false;
+diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
+index b394800..30658ed 100644
+--- a/runtime/src/gs/gs.hpp
++++ b/runtime/src/gs/gs.hpp
+@@ -3,6 +3,7 @@
+ #include "ps2/cpu.hpp"
+ #include "ps2/system.hpp"
+
++#include <atomic>
+ #include <cstdint>
+ #include <functional>
+ #include <vector>
+@@ -13,6 +14,9 @@ class Stream;
+
+ namespace ps2::gs {
+
++// The GS worker must not chase live camera pointers in EE RAM.
++inline std::atomic<unsigned> dq5_wide_camera{0};
++
+ inline constexpr std::uint32_t kMemorySize = 4u << 20;
+
+ enum Psm : std::uint32_t {
+@@ -117,6 +121,7 @@ struct DisplayOverlay {
+
+ struct DisplayRegs {
+     std::uint64_t pmode, smode2, dispfb[2], display[2];
++    bool odd_field = false;
+ };
+ DisplayRegs display_regs();
+
+diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
+index 1c0a74c..7d0b3c6 100644
+--- a/runtime/src/quick_keys.inc
++++ b/runtime/src/quick_keys.inc
+@@ -643,6 +643,25 @@ void load() {
+         notice(4, "The newest quick save cannot be used: " + os::utf8(file.filename()));
+         return;
+     }
++    if (!os::env("DQ5_CARD_GUARD").empty() && !g_options.memcard_path.empty()) {
++        std::vector<std::uint8_t> saved, current;
++        const bool verified = read_whole(with_suffix(file, ".ps2"), saved) && memory_card_image(current, true);
++        if (!verified || saved != current) {
++            static fs::path pending;
++            static std::chrono::steady_clock::time_point until;
++            const auto now = std::chrono::steady_clock::now();
++            if (file != pending || now >= until) {
++                pending = file;
++                until = now + std::chrono::seconds(6);
++                const std::string reason = verified ? "Card differs" : "Card unverified";
++                notice(4, reason + ". Load cancelled. F8 again within 6s loads with current card.");
++                std::fprintf(stderr, "[state] %s for %s; load cancelled, repeat within 6 seconds to keep current card.\n",
++                             reason.c_str(), os::utf8(file.filename()).c_str());
++                return;
++            }
++            pending.clear();
++        }
++    }
+     // What the machine is now, so a load that fails half way (a bug, not a damaged file: that was checked above) can be undone.
+     state::Writer before;
+     std::string why;
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index d6274f7..ba81f20 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -304,6 +304,30 @@ std::uint64_t read_patch_word(std::uint32_t address, std::uint8_t bytes) {
+ std::atomic<int> g_wide_request{-1};             // -1 nothing asked, 0 off, 1 on
+ std::vector<std::uint64_t> g_wide_original;      // per line of wide_patches: the word at boot, before any patch
+
++// Inactive DQ5 scenes retain their camera pointers. Select the owner first,
++// then verify the live camera and both input coefficients before widening it.
++unsigned dq5_camera(bool all_scenes = false) {
++    const auto owner = ld32(0x82d5f0);
++    const auto mode = std::getenv("DQ5_EXPERIMENTAL_WIDE");
++    if (!all_scenes && !mode) return 0;
++    unsigned expected;
++    switch (owner) {
++    case 0x72b880: expected = 0x81b480; break;  // field
++    case 0x72cf80: expected = 0x81a770; break;  // overworld
++    case 0x747780: expected = 0x81a9a0; break;  // battle
++    default: return 0;
++    }
++    if (!all_scenes && owner != 0x72b880 && mode[0] != '1') return 0;
++    const auto link = ld32(owner + 0x520);
++    if (!link || link > 0x01fffffc || (link & 3) || ld32(link) != owner) return 0;
++    const auto camera = ld32(owner + 0x320);
++    if (camera != expected || ld32(owner + 0x510) != 0x3a001002) return 0;
++    const bool battle = owner == 0x747780;
++    if (ld32(camera + 0x160) != (battle ? 0x3f89fbe7u : 0x3f800000u) ||
++        ld32(camera + 0x164) != (battle ? 0x3f8e5604u : 0x3f800000u)) return 0;
++    return camera;
++}
++
+ void apply_patches(bool boot) {
+     const int wide = g_wide_request.exchange(-1);
+     if (wide >= 0 && (wide != 0) != g_options.widescreen) {
+@@ -311,6 +335,16 @@ void apply_patches(bool boot) {
+         std::fprintf(stderr, "[wide] frame %llu: widescreen %s\n", static_cast<unsigned long long>(g_frames), wide ? "on" : "off");
+     }
+     if (g_other_program) return;   // the patches are for the boot program's memory
++    if (!boot && std::getenv("DQ5_EXPERIMENTAL_WIDE")) {
++        const auto camera = dq5_camera();
++        const auto previous = gs::dq5_wide_camera.exchange(camera, std::memory_order_relaxed);
++        const bool active = camera != 0;
++        if (camera != previous || active != g_options.widescreen) {
++            std::fprintf(stderr, "[dq5] frame %llu camera %08X wide %d\n",
++                         static_cast<unsigned long long>(g_frames), camera, active);
++            g_options.widescreen = active;
++        }
++    }
+     if (boot && g_wide_original.size() != g_options.wide_patches.size()) {
+         g_wide_original.clear();
+         for (const Patch &p : g_options.wide_patches) g_wide_original.push_back(read_patch_word(p.address, p.bytes));
+@@ -1817,3 +1851,15 @@ void test_here(const char *where) {
+
+
+ }
++
++
++// Scale X by 3/4 at the original load. Leave Y and camera memory untouched.
++extern "C" unsigned dq5_projection(unsigned camera, unsigned x) {
++    if (!ps2::g_options.widescreen || !camera || ps2::dq5_camera() != camera) return x;
++    if (camera == 0x81a9a0) return x == 0x3f89fbe7 ? 0x3f4ef9da : x;
++    return x == 0x3f800000 ? 0x3f400000 : x;
++}
++
++extern "C" bool dq5_in_battle() {
++    return ps2::dq5_camera(true) == 0x81a9a0;
++}

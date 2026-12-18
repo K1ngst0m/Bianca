@@ -1,0 +1,73 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Dragon Quest V",
+  "inputs": [{
+    "id": "game",
+    "role": "game",
+    "label": "Dragon Quest V for PS2, Japan, English v1.2 DQ or Chinese patch (.iso or .chd)",
+    "formats": [{"type": "file", "extensions": ["iso", "chd"]}],
+    "dumps": [
+      {"name": "Japan ISO", "size": 2549121024, "crc32": "f86ffca5"},
+      {"name": "English v1.2 DQ ISO", "size": 2654199808, "crc32": "d36dcc95"},
+      {"name": "Chinese patch ISO", "size": 2558394368, "crc32": "78f86839"},
+      {"name": "Chinese patch CHD", "size": 1216148756, "crc32": "7267dbea"}
+    ]
+  }],
+  "prepare": {
+    "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5"],
+    "args": ["--prepare", "--game={input:game}", "--data={data}"],
+    "done": ["{data}/game/ready-4", "{data}/game/disc.iso", "{data}/game/play"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5"],
+    "args": ["--data={data}"]
+  },
+  "settings": [
+    {
+      "id": "mode", "label": "Rendering mode", "in": "args",
+      "choices": [
+        {"label": "Native", "args": []},
+        {"label": "HD (2x)", "args": ["--mode", "hd"]},
+        {"label": "Retro 240p", "args": ["--mode", "240p"]},
+        {"label": "Retro 240i", "args": ["--mode", "240i"]}
+      ]
+    },
+    {
+      "id": "aspect", "label": "Aspect ratio", "in": "args",
+      "help": "Wide expands verified scene cameras. Other scenes use the original ratio.",
+      "choices": [{"label": "4:3", "args": []}, {"label": "16:9 experimental", "args": ["--wide"]}]
+    },
+    {
+      "id": "crt", "label": "CRT-Hyllian (F3)", "in": "args",
+      "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--crt"]}]
+    },
+    {
+      "id": "screen", "label": "Display", "in": "args",
+      "choices": [{"label": "Window", "args": []}, {"label": "Full screen", "args": ["--fullscreen"]}]
+    },
+    {
+      "id": "speed", "label": "Hold for 2x battle speed", "in": "args",
+      "help": "Enabling R3 reserves this button for speed instead of sending it to the game.",
+      "choices": [{"label": "F4", "args": []}, {"label": "F4 or R3", "args": ["--r3-speed"]}]
+    },
+    {
+      "id": "mods", "label": "Local resource replacements", "in": "args",
+      "help": "Exact-size files under mods/DATA. Each mod set uses a separate card. Switch off to return to the original.",
+      "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--mods"]}]
+    }
+  ],
+  "saves": ["{data}/saves"],
+  "folders": {
+    "game": [{"path": "{data}/game"}],
+    "mods": [{"path": "{data}/mods"}],
+    "logs": [{"path": "{data}/logs"}]
+  },
+  "actions": [{"id": "mods", "label": "Open Mods Folder", "open": "mods"}],
+  "exit_codes": {
+    "2": "Select a verified Dragon Quest V PS2 ISO or CHD and run setup.",
+    "3": "Setup is incomplete. Run setup again and check the log.",
+    "4": "Another session is using this data folder, or the save card needs attention."
+  }
+}

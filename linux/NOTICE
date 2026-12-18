@@ -1,0 +1,28 @@
+DQ5 PC for Linux x64, v0.1.0-preview candidate
+
+This local kit contains the portable host, offline build tools and their dependencies.
+No game, recompiled game units, game art, BIOS, keys or save data are included.
+
+Component                             Source and notices
+PS2 native runtime, EE / VU tools,    https://github.com/exoteric33/ps2-native-recomp
+CHD reader including FLAC and Zstd    commit 041bc897304148e6a39578b00655781008d6cdef
+                                     licenses/ps2-native-recomp.txt
+SDL 2.32.10                          https://github.com/libsdl-org/SDL/releases/tag/release-2.32.10
+                                     licenses/SDL2.txt
+CRT-Hyllian Fast                     libretro/slang-shaders 3f4b8a35, notice in display.wgsl
+fmt 12.2.1                           https://github.com/fmtlib/fmt, licenses/fmt.txt
+wgpu-native 29.0.1.1                 https://github.com/gfx-rs/wgpu-native
+                                     licenses/wgpu-native-LICENSE.*, wgpu-Cargo.lock and crates/
+                                     The lockfile inventory includes optional and other-platform crates.
+                                     Where an archive omits license text, see common-licenses/Apache-2.0
+                                     or CC0-1.0 as indicated by its SPDX entry. For objc2, objc2-encode
+                                     and block2 see objc2.txt (upstream madsmtm/objc2 at 8852b424).
+AppImage type 2 runtime              https://github.com/AppImage/type2-runtime
+                                     licenses/runtime.txt and associated dependency notices
+OpenSSL, Clang 15, LLVM, LLD,         Ubuntu 22.04 package metadata, licenses/ubuntu/packages.txt
+GCC 12 and C++ headers, libc sysroot, and individual copyright files under licenses/ubuntu/
+Linux API headers, supporting libs    https://archive.ubuntu.com/ubuntu/
+                                     licenses/common-licenses/ includes referenced license texts.
+
+The sysroot is for the local compiler only. System Vulkan and desktop drivers are supplied by the OS.
+The game is not downloaded or transmitted. The offline build creates private native code from your disc.

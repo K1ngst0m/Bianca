@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")" && pwd -P)
+build="$root/.local/run/build"
+
+usage() {
+    printf '%s\n' 'DQ5 PC · v0.1.0-preview candidate (Linux x86-64)' \
+        '  ./dq5 doctor                       Check local build requirements' \
+        '  ./dq5 prepare "/path/to/disc.iso"  Build from your ISO or CHD' \
+        '  ./dq5 list                         Show registered editions' \
+        '  ./dq5 [--language ja|zh|en] [--mode hd|240p|240i] [--wide] [--crt]' \
+        '  F1 menu   F3 CRT   hold F4 battle speed   F5 save   F8 load'
+}
+
+doctor() {
+    local tool missing=0
+    for tool in cmake ninja clang clang++ git python3 pkg-config curl unzip cp; do
+        if ! command -v "$tool" >/dev/null; then echo "Missing $tool" >&2; missing=1; fi
+    done
+    if ! python3 -c 'import sys; sys.exit(sys.version_info < (3,11))'; then
+        echo 'Need Python 3.11 or later' >&2; missing=1
+    fi
+    if ! pkg-config --print-errors --exists zlib libzstd libavutil sdl2; then missing=1; fi
+    if ((missing)); then return 1; fi
+    echo 'Build tools found. Window rendering also needs a working Vulkan driver.'
+}
+
+case ${1:-} in
+    doctor) doctor; exit ;;
+    -h|--help|help) usage; exec python3 -B "$root/tools/dq5.py.in" --help ;;
+    list)
+        found=0
+        for lang in ja zh en; do
+            record="$root/.local/run/$lang.path"
+            if [[ -f $record ]]; then
+                found=1
+                if [[ -r $(<"$record") ]]; then echo "$lang registered"; else echo "$lang missing disc"; fi
+            fi
+        done
+        if ((!found)); then usage; fi
+        exit ;;
+    prepare)
+        if [[ $# != 2 || ! -f $2 || ! -r $2 || $2 == *.crdownload ]]; then
+            echo 'Supply a readable local game file with ./dq5 prepare "/path/to/disc.iso"' >&2
+            exit 2
+        fi
+        doctor
+        cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+        cmake --build "$build" --target disc-probe
+        exec python3 -B "$root/tools/build.py" --disc "$2" ;;
+esac
+if [[ ! -x "$build/disc-probe" ]]; then
+    usage >&2
+    exit 1
+fi
+exec python3 -B "$root/tools/dq5.py.in" "$@"

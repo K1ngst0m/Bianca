@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.20)
+project(dq5 LANGUAGES C CXX)
+
+include(FetchContent)
+set(CHDR_WANT_TESTS OFF CACHE BOOL "")
+set(WITH_SYSTEM_ZSTD ON CACHE BOOL "")
+set(WITH_SYSTEM_ZLIB ON CACHE BOOL "")
+FetchContent_Declare(libchdr
+    GIT_REPOSITORY https://github.com/rtissera/libchdr.git
+    GIT_TAG 72db197125ab29f1ef3bec4066884ec0e10851c8)
+FetchContent_MakeAvailable(libchdr)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(MEDIA REQUIRED IMPORTED_TARGET libavutil)
+add_executable(disc-probe src/main.cpp src/disc.cpp)
+target_compile_features(disc-probe PRIVATE cxx_std_20)
+target_compile_options(disc-probe PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(disc-probe PRIVATE chdr-static PkgConfig::MEDIA)
+configure_file(tools/dq5.py.in dq5 @ONLY)
+configure_file(tools/sources.py sources.py COPYONLY)
+configure_file(tools/mods.py mods.py COPYONLY)
