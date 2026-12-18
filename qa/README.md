@@ -426,3 +426,93 @@ python3 -B qa/check.py lint qa/jp-granvania.txt 21578 >/dev/null
 python3 -B qa/export.py climb409 --after climb318 | cmp - qa/jp-trials.txt
 python3 -B qa/check.py lint qa/jp-trials.txt 17416 >/dev/null
 ```
+
+`jp-kandata.txt` runs 16463 steps from `climb409` at 1537529 to `climb444` at 1553992. Apul lowers the defense of Kandata by 80 at 1538229. Pierre boosts Borongo and uses Midheal in later rounds. Defeat the shield hippo first. At 1540266 only Kandata remains. Check the last hit by Borongo at 1548218, victory at 1548378, 1352 experience points at 1548483 and hero level 16 at 1548767. All four fighters survive. Heal the party, take the stairs to B2 and cast Evac. Check Granvania in the Zoom menu at 1552914 and reenter the castle.
+
+```sh
+python3 -B qa/export.py climb444 --after climb409 | cmp - qa/jp-kandata.txt
+python3 -B qa/check.py lint qa/jp-kandata.txt 16463 >/dev/null
+```
+
+`jp-twins.txt` runs 25471 steps from `climb444` at 1553992 to `climb502` at 1579463. Save in the empty eleventh entry at 1556609 and check the record confirmation at 1557346. A cold boot with the copied card shows Granvania, level 16 and 7:01. Return to the throne at 1560897 and visit Bianca. Talk to the king, Sancho and both guards. See the twins at 1569055. Keep Rex at 1569780 and Tabatha at 1570002. Check both names at 1570227 and the coronation at 1574618. After the banquet, the hero wakes alone at night. This is the last section before enabling reward boosts.
+
+```sh
+python3 -B qa/export.py climb502 --after climb444 | cmp - qa/jp-twins.txt
+python3 -B qa/check.py lint qa/jp-twins.txt 25471 >/dev/null
+```
+
+## Assisted PC route
+
+The original route ends at `climb502`, frame 1579463. Keep the original snapshot and card. The assisted continuation starts in `crown1` from that exact state with a cloned card and separate work directory. Use the local boost build at `.local/test/boost/boost-run` and its private `.local/test/boost/work`. Use the same exported variables for capture and for `qa/chain.py link --boosts PARENT CHILD`.
+
+```sh
+export DQ5_EXP_MULTIPLIER=8 DQ5_GOLD_MULTIPLIER=6 DQ5_GAME_SPEED=4
+python3 -B qa/chain.py replay crown1 assistedCheck
+```
+
+Each multiplier is an integer from 1 to 8. The proof stores all three along with the runner hash. Replay takes the values from the proof and forces 1 for older recordings. The speed setting controls window pacing. Frame-limited captures already run uncapped. Verify speed in a live window using the frame log and F1. Keep the audio sandbox active.
+
+For a short independent control, load a copy of `climb436` and replay the inputs through `climb438`. At 1x the victory gives 1352 EXP per active member and 560 gold. At 8x EXP and 6x gold expect 10816 EXP and 3360 gold. Allow extra Cancel presses for level-up pages. Compare reward text, hero EXP and the wallet after leaving battle. This control does not feed into the main route.
+
+`jp-assisted-flight.txt` runs 18191 steps from `climb502` at 1579463 to `crown37` at 1597654. First assisted segment. Use 8x EXP, 6x gold and the 4x speed setting from crown1. At 1584688 the nurse reports the abduction of Bianca. Check the council at 1587463 and the Zenithian sword at 1590404. Find a mini medal at 1592160 and the flying shoes at 1594964. Use the shoes to reach the northern church at 1596198. Regroup all four fighters at 1596569 and approach the tower at 1597452. No battles pay out in this section.
+
+```sh
+python3 -B qa/export.py crown37 --after climb502 | cmp - qa/jp-assisted-flight.txt
+python3 -B qa/check.py lint qa/jp-assisted-flight.txt 18191 >/dev/null
+```
+
+`jp-assisted-guards.txt` runs 16145 steps from `crown37` at 1597654 to `crown88` at 1613799. On floor two the guards appear at 1599433. From crown51 at 1602099, use the same 29 Cross presses through 1602806 for the side control towerBaseExp at 1x and the main segment crown52 at 8x EXP, 6x gold and 4x speed. Match the final blow at 1602375 against towerBase. Compare the 445 EXP and 135 gold control with 3560 EXP at 1602618 and 810 gold at 1603300 in crown54. Extra level messages delay the sampled gold screen by 682 steps. The hero starts at 21989 EXP and finishes at 25549. The party wallet increases from 659 to 1469. Pass the spikes at 1605552 and cross the fourth floor to the western stairs.
+
+```sh
+python3 -B qa/export.py crown88 --after crown37 | cmp - qa/jp-assisted-guards.txt
+python3 -B qa/check.py lint qa/jp-assisted-guards.txt 16145 >/dev/null
+```
+
+`jp-assisted-bridge.txt` runs 31479 steps from `crown88` at 1613799 to `crown146` at 1645278. Keep 8x EXP, 6x gold and 4x speed. Cross the sixth floor at 1623261. Pass the flames at 1623995 and 1624875, then use ten herbs before moving up. Pull the first lever at 1630286, see the half bridge at 1630777, warp at 1639122 and lower the other side at 1639810. Cross at 1642379 and listen to the minister at 1644510. Stop on the rooftop before the first boss.
+
+```sh
+python3 -B qa/export.py crown146 --after crown88 | cmp - qa/jp-assisted-bridge.txt
+python3 -B qa/check.py lint qa/jp-assisted-bridge.txt 31479 >/dev/null
+```
+
+`jp-assisted-jami.txt` runs 51898 steps from `crown146` at 1645278 to `crown199` at 1697176. Use 8x EXP, 6x gold and 4x speed. See the Orc at 1646440, 2800 EXP at 1650469, the Chimaera at 1659483 and the last hit at 1665824. Approach Bianca at 1671901. After the hero falls, Bianca intervenes at 1676182 and restores him to 154 HP. At 1686320 Jami has 71 HP left. All four survive and gain 24000 EXP each at 1687097. The hero reaches 67653 EXP and the wallet stays at 7739. Check the petrification at 1694623. Replay crown197 for the finishing turn and reward.
+
+```sh
+python3 -B qa/export.py crown199 --after crown146 | cmp - qa/jp-assisted-jami.txt
+python3 -B qa/check.py lint qa/jp-assisted-jami.txt 51898 >/dev/null
+```
+
+`jp-assisted-reunion.txt` runs 44610 steps from `crown199` at 1697176 to `crown227` at 1741786. Use 8x EXP, 6x gold and 4x speed. Witness the auction at 1700447, autumn at 1717146, winter at 1718485, the family at 1724260 and restoration at 1726145. Receive the locket at 1730825 and reunite with Rex and Tabatha at 1732586. The map at 1734638 shows the next destination. Save into empty slot twelve at 1741038. On a cold start with a copy of the card, choose the second page and row five for Granvania, level 21 at 7h52m. Slot eleven still shows level 16 at 7h01m.
+
+```sh
+python3 -B qa/export.py crown227 --after crown199 | cmp - qa/jp-assisted-reunion.txt
+python3 -B qa/check.py lint qa/jp-assisted-reunion.txt 44610 >/dev/null
+```
+
+`jp-assisted-voyage.txt` runs 21335 steps from `crown227` at 1741786 to `crown265` at 1763121. Keep 8x EXP, 6x gold and 4x speed. Use the flying shoes at 1742501 and approach the ship at 1743294. Sail north with the twins, earn 3080 EXP at 1749033 and learn Fullheal at 1749871. Both children advance from level 5 to level 7. Round the cape and locate the cave mouth at 1761523. Enter the sea temple at 1762689 and turn west.
+
+```sh
+python3 -B qa/export.py crown265 --after crown227 | cmp - qa/jp-assisted-voyage.txt
+python3 -B qa/check.py lint qa/jp-assisted-voyage.txt 21335 >/dev/null
+```
+
+`jp-assisted-temple.txt` runs 18477 steps from `crown265` at 1763121 to `crown315` at 1781598. Keep 8x EXP, 6x gold and 4x speed. Pass the chest island at 1769939, escape four necromancers and sail west. Turn south at 1776504. Leave the sea temple at 1779544, land at 1779974 and turn back toward the blue roof at 1781162. Enter Elheaven at 1781598.
+
+```sh
+python3 -B qa/export.py crown315 --after crown265 | cmp - qa/jp-assisted-temple.txt
+python3 -B qa/check.py lint qa/jp-assisted-temple.txt 18477 >/dev/null
+```
+
+`jp-assisted-elheaven.txt` runs 6909 steps from `crown315` at 1781598 to `crown426` at 1788507. Use 8x EXP, 6x gold and 4x speed. Take the weapon shop stairs and exit at 1783473. At 1784060 steer up-right, up, then up-right with the original camera to descend the narrow stairs. Turn the camera at 1784408. Rex gets the magic carpet at 1786197. Cross the footbridge, then climb to the magic key at 1788313.
+
+```sh
+python3 -B qa/export.py crown426 --after crown315 | cmp - qa/jp-assisted-elheaven.txt
+python3 -B qa/check.py lint qa/jp-assisted-elheaven.txt 6909 >/dev/null
+```
+
+`jp-assisted-carpet.txt` runs 9069 steps from `crown426` at 1788507 to `crown464` at 1797576. Keep 8x EXP, 6x gold and 4x speed. Equip the Zenithian sword at 1788845 and shield at 1789902. Zoom to Port Selmi at 1790944. Move away from town before using the carpet. Take off at 1792359, cross the southern swamp and land beside the western forest at 1796997. Enter the tower at 1797576.
+
+```sh
+python3 -B qa/export.py crown464 --after crown426 | cmp - qa/jp-assisted-carpet.txt
+python3 -B qa/check.py lint qa/jp-assisted-carpet.txt 9069 >/dev/null
+```

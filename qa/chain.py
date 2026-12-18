@@ -19,6 +19,8 @@ ROOT = BASE / ".local/test/pc"
 JP = ROOT / "jp-d878416f"
 DISC = BASE / ".local/invest/jp/disc.iso"
 RUNNER = BASE / ".local/run/jp/build/ps2run"
+BOOST = ROOT.parent / "boost"
+RATES = ("DQ5_EXP_MULTIPLIER", "DQ5_GOLD_MULTIPLIER", "DQ5_GAME_SPEED")
 SOURCE = "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1"
 BUTTONS = {"circle": "confirm", "cross": "cancel"}
 
@@ -66,11 +68,24 @@ def load(name):
     return meta
 
 
-def record(name, previous):
+def capture_config(rates):
+    if rates is None:
+        return RUNNER, JP / "work"
+    if set(rates) != set(RATES) or any(type(v) is not int or not 1 <= v <= 8 for v in rates.values()):
+        raise ValueError("expected EXP, Gold and Game Speed from 1 to 8")
+    return BOOST / "boost-run", BOOST / "work"
+
+
+def record(name, previous, rates=None):
     path = folder(name)
     prior = load(previous) if previous else None
     log = (path / "log").read_text(errors="replace")
     cmd = log.splitlines()[0]
+    program, _ = capture_config(rates)
+    if program.name == "boost-run" and not cmd.startswith("[run] started with: boost-run "):
+        raise ValueError("missing boost runner")
+    if rates is None and cmd.startswith("[run] started with: boost-run "):
+        raise ValueError("missing boost settings")
     stops = re.findall(r"^\[ee\] stopped after (\d+) frames, (\d+) cycles: (.+)$", log, re.M)
     start = prior["end"] if prior else 0
     end = int(re.search(r"--save-state (\d+):end.state", cmd)[1])
@@ -104,10 +119,12 @@ def record(name, previous):
             pictures[n] = {"rgb": hashlib.sha256(im.convert("RGB").tobytes()).hexdigest(),
                            "size": im.size}
     proof = dict(id=name, parent=previous, start=start, end=end, source=SOURCE,
-                 runner=digest(RUNNER), settings=log.splitlines()[1], rtc=1000000000, rng="game default",
+                 runner=digest(program), settings=log.splitlines()[1], rtc=1000000000, rng="game default",
                  start_state=prior["state"] if prior else None, state=digest(path / "end.state"),
                  start_card=prior["card"] if prior else None, card=card(path),
                  input=digest(replay), frames=pictures, log=digest(path / "log"))
+    if rates is not None:
+        proof["boosts"] = rates
     if str(end) not in pictures:
         raise ValueError("missing terminal image")
     with (path / "proof.json").open("x") as stream:
@@ -121,10 +138,12 @@ def replay(name, target, omit=None):
     previous = meta["parent"]
     start, end = meta["start"], meta["end"]
     path, out = folder(name), folder(target)
-    if meta["runner"] != digest(RUNNER) or digest(path / "input.txt") != meta["input"]:
+    rates = meta.get("boosts")
+    program, work = capture_config(rates)
+    if meta["runner"] != digest(program) or digest(path / "input.txt") != meta["input"]:
         raise ValueError("program or replay changed")
     out.mkdir()
-    cmd = [RUNNER, "--disc", DISC, "--game-dir", JP/"work", "--memcard", out/"card.ps2",
+    cmd = [program, "--disc", DISC, "--game-dir", work, "--memcard", out/"card.ps2",
            "--frames", str(end+1), "--rtc", str(meta["rtc"]), "--frames-dir", out,
            "--frame-every", "0", "--save-state", f"{end}:{out}/end.state"]
     if previous:
@@ -147,13 +166,15 @@ def replay(name, target, omit=None):
             button = {"confirm":"circle", "cancel":"cross"}.get(action, action)
             cmd.extend(["--press", f"{start+1+first}:{button}:{n-first}"])
     env = dict(os.environ, PS2_EE_LIVE="1")
+    for key in RATES:
+        env[key] = str(rates[key]) if rates else "1"
     for key in ("PS2_SPU2_KON_LATE", "PS2_VU_LIVE", "PS2_TRACK"):
         env.pop(key, None)
     settings = (path/"log").read_text(errors="replace").splitlines()[1]
     if "PS2_SPU2_KON_LATE=1" in settings:
         env["PS2_SPU2_KON_LATE"] = "1"
     if "PS2_VU_LIVE=vu1-live" in settings:
-        env["PS2_VU_LIVE"] = str(JP/"work/vu1-live")
+        env["PS2_VU_LIVE"] = str(work/"vu1-live")
     if "PS2_TRACK=818bd0,28" in settings:
         env["PS2_TRACK"] = "818bd0,28"
     origin = restore(folder(previous)) if previous else nullcontext()
@@ -162,7 +183,7 @@ def replay(name, target, omit=None):
             cmd.extend(["--load-state", state])
         subprocess.run(["bash", BASE/"qa/silent.sh", *cmd], cwd=out, env=env,
                        stdout=log, stderr=subprocess.STDOUT, timeout=240, check=True)
-    result = record(target, previous)
+    result = record(target, previous, rates)
     for frame in sorted(meta["frames"], key=int):
         image = f"frame_{int(frame):05}.png"
         diff = difference(path/image, out/image)
@@ -182,6 +203,8 @@ def main():
     link = sub.add_parser("link")
     link.add_argument("parent")
     link.add_argument("names", nargs="+")
+    link.add_argument("--boosts", action="store_true",
+                      help="record the three multiplier variables from the capture environment")
     repeat = sub.add_parser("replay")
     repeat.add_argument("name")
     repeat.add_argument("out")
@@ -190,7 +213,8 @@ def main():
     if args.cmd == "link":
         prev = None if args.parent == "-" else args.parent
         for name in args.names:
-            record(name, prev)
+            rates = {k: int(os.environ[k]) for k in RATES} if args.boosts else None
+            record(name, prev, rates)
             prev = name
         return 0
     return replay(args.name, args.out, args.omit)
