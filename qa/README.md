@@ -1,0 +1,335 @@
+# DQ5 replay guide
+
+Run from the repository root with Python 3.11+, Pillow and zstd. Only text belongs in version control. Keep discs, logs, memory cards, snapshots and captures in `.local/test/{reference,pc}/<source-fingerprint>/`. Separate the sources by whole-disc SHA-256. A shared game serial does not establish a version match.
+
+## Quick PC check
+
+```sh
+python3 -B qa/check.py lint qa/opening.txt 497
+OUT=$(mktemp -d "$PWD/.local/test/check.XXXXXXXX")
+.local/run/build/dq5 --language ja --headless --offset 900 --frames 497 \
+  --replay qa/opening.txt --profile "$OUT/profile" --capture "$OUT/name.bmp" \
+  >"$OUT/events.jsonl" 2>"$OUT/log"
+python3 -B qa/check.py diff .local/test/pc/jp-d878416f/first/frame_01397.png "$OUT/name.bmp"
+```
+
+Each ASCII line has three fields. Give the zero-based relative frame, the action name and `down` or `up`. Use nondecreasing frame numbers. Events apply before the game simulates the indicated frame, so `up` releases the button for that frame. Start and finish with all buttons released. See `check.py` for action names.
+
+The PC samples its first input at VBlank 1. With `--offset 900`, relative frame 0 takes effect at absolute frame 901. A run of N steps covers `[0,N)` and captures the result at `offset + N`. Check the stop reason and final frame in the JSONL log even on exit code 0. Headless captures show the raw game image. Test window effects separately.
+
+`diff` compares same-size images pixel by pixel in RGB. It returns 0 for a match, 1 for a difference and 2 for invalid data. The right and bottom edges of the difference box are exclusive.
+
+## Replay a local Japanese PC segment
+
+```sh
+python3 -B qa/chain.py replay cabin trial1
+python3 -B qa/chain.py replay cabin trial2 --omit 35
+```
+
+Use a fresh trial name each time. This chain lives in `.local/test/pc/jp-d878416f/` and uses `.local/run/jp/build/ps2run`. Each segment gets its own copy of the card. Its `proof.json` records the source, executable, RTC and hashes of the start and end states, cards, input, log and RGB images. Restore the parent from `end.state` or from a full snapshot and its `*.delta.zst` patch. Check `[state] loaded` and `[ee] stopped` before comparing the card and the images at absolute frames. The runner executes through `end + 1` to capture the state at `end`. The next segment resumes there.
+
+The first command closes the menu and moves. The second deliberately omits the left input. Expect frame 8890 to match and 8960 to differ. The game and a fixed RTC determine the initial random state. Internal snapshot bytes can vary across builds.
+
+`jp-ship.txt` combines 41 recorded segments from a new game to the harbor. Use offset 0 and the Japanese disc SHA-256 hash in `chain.py`. Look for the Japanese name field at 1397, declining a card write at 1655, the throne at 2600, the birth at 5960, the cabin at 8140, movement left at 8960, a seed of defence at 9420, the captain at 11040, crew below deck at 12640 and 13064, and arrival at 14550. The combined file indexes inputs tested in segments. Continuous replay from boot may drift. For routine checks, replay only the affected section.
+
+## PS2 reference evidence
+
+The Chinese CHD reference starts at InputRecording frame 1272 in the credits on PCSX2 2.9.219. `first-input.txt` presses Start first, `confirm.txt` presses Circle first, `confirm-twice.txt` presses Circle twice and `neutral.txt` leaves the pad idle. Look for the fade at step 40 and the castle at 250. Reaching the main menu at 410 takes a second input. `opening.txt` also presses Down and Confirm to reach naming at 496. `name.txt` enters one character, presses Start to finish and confirms the default choices. Align the PS2 reference and Japanese PC run by event. Check language and aspect ratio separately. Neither emulator footage nor an opening sample proves a PC playthrough.
+
+## First battle and audio regression
+
+The Japanese PC route that continues beyond the harbor boots cold in `main1`. Set `PS2_SPU2_KON_LATE=1` for the older ps2run build. Snapshots from the audio failure cannot validate the fix. The combined inputs from `main1` and `main2` match `jp-ship.txt`. `jp-port.txt` continues after 14550 for 18970 steps to 33520. `jp-battle.txt` isolates its last 3280 steps after `slime` at 30240. Load the corresponding snapshot to replay a suffix. An offset inserts only neutral frames.
+
+```sh
+D=.local/test/pc/jp-d878416f
+python3 -B qa/export.py main2 | cmp - qa/jp-ship.txt
+python3 -B qa/export.py drop --after slime | cmp - qa/jp-battle.txt
+python3 -B qa/chain.py replay command trial3
+python3 -B qa/audio.py "$D/main1/log"
+python3 -B qa/audio.py --item "$D/main5/log"
+```
+
+`audio.py` reads `PS2_TRACK=818bd0,28` logs and checks the track, stop and return to idle in order. Expect 1194 / 2094 / 2096 for the title and 27336 / 27540 / 27542 for the item. The old `cold/log` should return 1 because the title track never returned to idle. The PC run shows three enemies at 30240, 5 damage at 30464, the hero's father joining at 31370, victory at 32760, experience at 33006, gold at 33090 and a medicinal herb at 33520. The drop can vary.
+
+## First church save
+
+`jp-santa.txt` runs 18520 steps from `drop` at 33520 to `saved` at 52040. The party enters town at 42390, gets a leather hat at 46770, equips it at 47260, uses the seed at 47550 and selects slot one at 51240. The priest confirms the save at 52040. **Use a blank test card only. This sequence formats the card in game.** Each output directory owns its card and lock. For a cold load, use a copy in a fresh process without a snapshot. Set the RTC to 1000000000. The original ps2run settings are in `proof.json`.
+
+```sh
+python3 -B qa/export.py saved --after drop | cmp - qa/jp-santa.txt
+python3 -B qa/check.py lint qa/jp-santa.txt 18520 >/dev/null
+D="$PWD/.local/test/pc/jp-d878416f"
+O=$(mktemp -d "$D/reload.XXXXXXXX")
+cp "$D/saved/card.ps2" "$O/card.ps2" &&
+PS2_EE_LIVE=1 PS2_SPU2_KON_LATE=1 PS2_VU_LIVE="$D/work/vu1-live" PS2_TRACK=818bd0,28 \
+.local/run/jp/build/ps2run --disc .local/invest/jp/disc.iso --game-dir "$D/work" \
+  --memcard "$O/card.ps2" --rtc 1000000000 --frames 2691 --frames-dir "$O" \
+  --frame-every 0 --frame-at 1900 --frame-at 2690 --press 901:start:8 --press 1151:start:8 \
+  --press 1327:circle:6 --press 1510:circle:6 --press 1940:circle:6 --press 2130:circle:6 >"$O/log" 2>&1 &&
+cmp "$D/saved/card.ps2" "$O/card.ps2" &&
+python3 -B qa/check.py diff "$D/coldread/frame_01900.png" "$O/frame_01900.ppm" &&
+python3 -B qa/check.py diff "$D/coldread2/frame_02690.png" "$O/frame_02690.ppm"
+```
+
+Expect slot one to show Santa Rosa at level 2 at 1900 and the church greeting at 2690. The log should show a normal stop after 2691 frames, 253 page reads, 0 writes and 0 erases.
+
+## Rescue and return on low HP
+
+`jp-cave.txt` runs 34581 steps from `saved` at 52040 to `caveout` at 86621. Enter `daf1` from the west bank at 53752. Select a herb in battle at 62034 and check HP rising from 11 to 28 at 62285. Speak to the apothecary at 67542, inspect the rock just east of north at 69661 and check the push prompt at 69741. The apothecary stands at 69897, hands over medicine at 70016 and walks away at 70135. Recovery follows at 70339. Get traveller's clothes at 72566 and equip them at 73096. At 74710 the hero is level 3 with HP 6/32 and MP 0/8. The party is surrounded at 77272, escapes at 80070 and has 3 HP at 84141. Return to `maout1` at 86621. Encounters and drops reflect this run.
+
+```sh
+python3 -B qa/export.py caveout --after saved | cmp - qa/jp-cave.txt
+python3 -B qa/check.py lint qa/jp-cave.txt 34581 >/dev/null
+python3 -B qa/chain.py replay rescue trial4
+```
+
+The parent of `rescue` is the compressed delta `stone`. Restoring it and replaying 678 steps matched five RGB frames and the card. Keep lossless PNGs for comparison. A PPM can be reconstructed with a P6 header, decimal width and height, maximum value 255 and row-major RGB bytes. Verify the result byte for byte before removing any redundant file.
+
+## Alcapa and the night departure
+
+`jp-alcapa.txt` runs 28065 steps from `caveout` at 86621 to `headnorth` at 114686. Accept rest at 88910 and check level 3, HP 32 and MP 8 at 91548. Depart at 92946. Bianca follows at 98012. Look for the cub at 99916 and the Lenule Castle quest at 101728. Buying herbs leaves 11G at 105254. Speak to the hero's father at 107026. Check the room at night at 110866, the doorway at 114113 and the world map at 114686.
+
+```sh
+python3 -B qa/export.py headnorth --after caveout | cmp - qa/jp-alcapa.txt
+python3 -B qa/check.py lint qa/jp-alcapa.txt 28065 >/dev/null
+D=.local/test/pc/jp-d878416f
+python3 -B qa/check.py diff "$D/night/frame_107637.png" "$D/restockednight/frame_110866.png"
+```
+
+The `night` trial skipped shopping. The main route adds a daytime purchase after `eastroad`. Both `supplied` and `visitinn` enter `mbyf1` at (0,0,-68) facing north. Shifting 16 trial segments by +3229 frames from there yields `restockednight` and `stockexit`. The night images at `mbyf3` (-30,0,-27) match exactly in RGB. Check money and inventory separately.
+
+## Lenule Castle and the torch
+
+The rest of this guide follows the same new game on Japanese PC. Frame numbers are absolute. Each input file starts counting from its own starting point. Use the events to find images and keep failed scouting branches separate.
+
+| File | Segment and frame range | Steps | Landmarks |
+| --- | --- | ---: | --- |
+| jp-lenule.txt | headnorth 114686 to real3 154269 | 39583 | 126605 Bianca reaches level 2, 135741 castle, 138851 gate closes, 142288 Bianca disappears, 145787 grave opens, 146416 reunion, 147962 secret passage opens, 150494 silver tray, 153703 dark fourth floor, 154269 third floor |
+| jp-torch.txt | real3 154269 to kitheal3 185431 | 31162 | 159321 king's request, 162701 torch clue, 168952 silver teacup, 172586 strength +3, 175551 front gate, 177019 lodging choice, 178246 full HP, 183508 torch in the right kitchen jar, 184074 torch in inventory and both characters at 6 HP, 184585 herb in the left jar, 185431 HP 32/21 |
+
+```sh
+python3 -B qa/export.py real3 --after headnorth | cmp - qa/jp-lenule.txt
+python3 -B qa/check.py lint qa/jp-lenule.txt 39583 >/dev/null
+python3 -B qa/export.py kitheal3 --after real3 | cmp - qa/jp-torch.txt
+python3 -B qa/check.py lint qa/jp-torch.txt 31162 >/dev/null
+```
+
+The [PS2 route guide](https://github.com/Maru0137/DQRTA-chart/blob/master/PS2DQ5RTA_flora_hagure6_chart.txt) helped locate objectives. Local PC inputs and captures establish these events. Frame 178624 in `cookesc2` shows a return to town after defeat on a different branch. Frame numbers alone do not identify a route.
+
+## Throne, trapdoor and second save
+
+`jp-throne.txt` runs 37684 steps from `kitheal3` at 185431 to `litdoor4` at 223115. Bianca casts Mera at 199526. The hero reaches level 4 at 201618 and Bianca reaches level 4 at 211864. Check HP 36/28 after casting at 213920. Look for the torch prompt at 220770, ignition at 221382, the lit fourth floor at 221986 and the throne conversation at 223115.
+
+`jp-trap.txt` runs 9724 steps from `litdoor4` to `churchsave5` at 232839. Confirm to fall through the trapdoor at 223373. Look for the kitchen platter at 224320, the hall lift at 226519 and three candles at 227087. The party falls at 229583 and revives in Alcapa church at 231128. Slot two receives the save at 232149 and the priest confirms it at 232839. This defeat and revival remain in the main chain. **Use a test card copy only.** Slot one survives.
+
+```sh
+python3 -B qa/export.py litdoor4 --after kitheal3 | cmp - qa/jp-throne.txt
+python3 -B qa/export.py churchsave5 --after litdoor4 | cmp - qa/jp-trap.txt
+python3 -B qa/check.py lint qa/jp-throne.txt 37684 >/dev/null
+python3 -B qa/check.py lint qa/jp-trap.txt 9724 >/dev/null
+```
+
+Copy the `churchsave5` card as in the cold-load example. Replace the press arguments with `901:start:8`, `1151:start:8`, `1327:circle:6`, `1510:circle:6`, `1910:down:6`, `1950:circle:6`, `2140:circle:6` and `2720:circle:6`. Boot for 2811 frames without a snapshot. At frame 1935, `churchcold` shows level 2 in slot one and level 4 in slot two. Frame 2810 shows Alcapa church. The card hash did not change.
+
+## Rematch on the platter
+
+`jp-candles.txt` runs 54427 steps from `churchsave5` at 232839 to `bossrest` at 287266. Both characters reach level 5 by 244503. Return to the castle at 251949, defeat six bats at 257402, give the hero four herbs at 258994 and rest at 263215. Take the rear tower around the east hall. Reach the fourth floor at 266868, talk at the throne at 269201 and fight the candles again at 273620. The hero heals Bianca at 276177. Check the victory dialogue at 279747, HP 29/12 at 281208 and HP 40/32 with MP 15/21 after resting at 287266. To target the second character, press Right in battle or Down in the field menu.
+
+```sh
+python3 -B qa/export.py bossrest --after churchsave5 | cmp - qa/jp-candles.txt
+python3 -B qa/check.py lint qa/jp-candles.txt 54427 >/dev/null
+```
+
+## Ghost boss and Gold Orb
+
+`jp-hall.txt` runs 45310 steps from `bossrest` at 287266 to `traininn4` at 332576. Bianca reaches level 6 at 300379 and the hero reaches level 6 at 315195. At 332576 check HP 48/37 and MP 18/26. The `boss1` through `boss6` trials used lower levels.
+
+`jp-ghost.txt` runs 26749 steps from `traininn4` to `wing` at 359325. Track rear tower height 146.35 at 335349 and gallery height 110 at 335446. Use the torch at 338273. The balcony battle begins at 341181. After round fourteen, MP is 0/0 at 352322. Check victory at 352748, 300 XP each at 353124, the Gold Orb in the bag at 356902, both at level 7 at 358529 and the return narration at 359325. Camera position and battle randomness can change even with matching maps and menus. An earlier climb reached only height 72.52 at 265988, so its remaining movement inputs were unsuitable here.
+
+```sh
+python3 -B qa/export.py traininn4 --after bossrest | cmp - qa/jp-hall.txt
+python3 -B qa/export.py wing --after traininn4 | cmp - qa/jp-ghost.txt
+python3 -B qa/check.py lint qa/jp-hall.txt 45310 >/dev/null
+python3 -B qa/check.py lint qa/jp-ghost.txt 26749 >/dev/null
+python3 -B qa/chain.py replay g15 finishRepeat
+python3 -B qa/chain.py replay g15 finishOmit --omit 1
+```
+
+Expect the last command to exit 1. Replaying all 709 steps matched both RGB images and the card. Omitting Confirm at relative frame 1 left the attack on screen at 352748. The comparison found 31543 changed pixels in [40,130,386,384] with a peak difference of 254. Choose unused names for new trials.
+
+## The cub and the fairy village
+
+`jp-fairy.txt` runs 33719 steps from `wing` at 359325 to `fairyoutside` at 393044. Pick the first name on the bridge at 362340. Borongo joins at 362590. Equipping the boomerang raises attack from 33 to 46 at 364945. Three wings leave 16G at 368973. Borongo defeats a plant at 374118 and the party returns home at 377021. Find the translucent figure in the inn's basement bar `mayb1` at 380296. Check the cellar clue at 380519, the introduction in `ma1b1` at 383893, the golden stairs at 386141, the snowfield at 387268, the spring flute clue at 388902 and Bella joining at 389394. Equip the cub with the handwoven cape at 391744. Check the three wings and Gold Orb in the bag at 392430. Use one wing to reach the fairy world field at 393044.
+
+```sh
+python3 -B qa/export.py fairyoutside --after wing | cmp - qa/jp-fairy.txt
+python3 -B qa/check.py lint qa/jp-fairy.txt 33719 >/dev/null
+```
+
+## Dwarf cave
+
+`jp-dwarf.txt` runs 46283 steps from `fairyoutside` at 393044 to `keylearn` at 439327. The cub has 1 HP at 400735 and heals to 35 at 401337. Find the snowy map at 407196, `dbb1` at 408146, a boomerang attack at 411053 and the dwarf's chest clue at 425372. Enter `dbb2` at 428690, escape at 430491 and take the east stairs at 432637 to `dbb3a` at 432860. Reach `dbb4` at 438570, open the chest at 439138, find the book at 439200 and learn to unlock doors at 439327. The west stairs lead to `dbb3b` on a separate branch. Keep the original waits. The failed escape at 432339 and successful escape at 432368 were 29 frames apart.
+
+```sh
+python3 -B qa/export.py keylearn --after fairyoutside | cmp - qa/jp-dwarf.txt
+python3 -B qa/check.py lint qa/jp-dwarf.txt 46283 >/dev/null
+```
+
+## Return to the village and the ice palace
+
+`jp-ice.txt` runs 41376 steps from `keylearn` at 439327 to `iceitems6` at 480703. Check the blue door at 440449 and passage at 440709. Get a seed of life at 441869. The party has 461G and two wings outside at 451545. Return to the village at 452565. Resting changes the map. Two characters are at home at 455512. Climb from the cellar again at 457564 with HP 55/44/38. Stone fangs raise the cub's displayed attack from 24 to 36 at 459386. Confirm at 459552 and check 209G at 460017. The cub reaches level 3 at 468862. Reach the palace at 470402, unlock the door at 471035, fall to B1 at 471580 and reach the second floor at 473298. Defeat Almiraj C at 477270. Slide to the center at 479120 and face Zair at 479235. Hold Left for just 7 frames from the right, then wait 80 frames to avoid overshooting. The hero has maximum HP 61 at 479922. After two herbs, check HP 61/41/38 and MP 21/0/41 at 480703.
+
+```sh
+python3 -B qa/export.py iceitems6 --after keylearn | cmp - qa/jp-ice.txt
+python3 -B qa/check.py lint qa/jp-ice.txt 41376 >/dev/null
+```
+
+## Snow Queen and third save
+
+`jp-queen.txt` runs 27190 steps from `iceitems6` at 480703 to `qchest2` at 507893. Fight Zair at 481326 and defeat him at 485977. The Snow Queen appears at 486320. Check HP 30/25/25 at 487018. The failed `qiq9` branch shows the hero taking 47 damage and falling at 499853. The main route selects healing at 499468 and restores the hero to 67 HP at 500200. The cub finishes the queen for 10 damage at 504188. Check victory at 504258, 650 XP each at 504452, the spring flute at 506977 and the boomerang at 507594. Replaying 1905 steps of `qfinal` from 502438 matched 4 RGB images and the card.
+
+`jp-spring.txt` runs 21588 more steps to `springbook5` at 529481. Return to the first floor at 509414, use a wing outside at 512067 and enter the village at 513121. Take the blue stairs east of the library at 514754. Pass the second-floor church at 515685 and reach the treetop at 516320. Check the flute at 516600, blossoms at 519489, the cellar at 520739 and the disappearing stairs at 521250. Find the hero's father at church at 526257. Select empty slot three at 528297, write at 528461 and check confirmation at 529085.
+
+```sh
+python3 -B qa/export.py qchest2 --after iceitems6 | cmp - qa/jp-queen.txt
+python3 -B qa/export.py springbook5 --after qchest2 | cmp - qa/jp-spring.txt
+python3 -B qa/check.py lint qa/jp-queen.txt 27190 >/dev/null
+python3 -B qa/check.py lint qa/jp-spring.txt 21588 >/dev/null
+python3 -B qa/chain.py replay qfinal queenRepeat2
+```
+
+## Reinhart Castle
+
+`jp-henry.txt` runs 38635 steps from `springbook5` at 529481 to `chase18` at 568116. A separate cold load showed slot three at level 8 in Santa Rosa at 2:23. The main route continues from the original saved state. The hero's father names the destination at 530605. Check the gate at 536212 and the audience at 538193. A roof obscures the first conversation outside the prince's room at 541146. Check his reply at 541419, the queen at 544626, the barracks soldier at 547670 and the king at 550648. The prince asks his question in full view at 553764. Check the empty chest at 554936, his disappearance at 555432, the passage under the chair at 555994, the kidnapping at 556720, the raft at 558906 and the decision to pursue at 562522. Leave along the east wall at 564110. Check HP 67/62 at the inn at 566743 and the map at 567975.
+
+```sh
+python3 -B qa/export.py chase18 --after springbook5 | cmp - qa/jp-henry.txt
+python3 -B qa/check.py lint qa/jp-henry.txt 38635 >/dev/null
+```
+
+`jp-ruins.txt` runs 40137 steps from `chase18` at 568116 to `ruin95` at 608253. The hero reaches level 9 at 586661. Reach the ruins at 588869 and see his father fighting across the water at 589694. Pass the east room, north door of the upper bridge and lower exit south of the channel. Trigger the fight at 604528. The hero's father defeats a wizard at 605013 and a slime knight at 605393. He asks the hero to lead at 607597 and follows onto the switch at 608253. The chain passes through `ruin91`, `ruin92alt`, `ruin94` and `ruin95`.
+
+```sh
+python3 -B qa/export.py ruin95 --after chase18 | cmp - qa/jp-ruins.txt
+python3 -B qa/check.py lint qa/jp-ruins.txt 40137 >/dev/null
+```
+
+`jp-raft.txt` runs 32073 steps from `ruin95` at 608253 to `raft69` at 640326. Board the raft at 609106. Check the father's critical hit at 610767, the jail at 626016, Henry waking at 627226 and joining at 629753. The hero, cub and Henry have HP 74/70/50 at 637511. Store the cub's items, stone fangs and cape at 638245, 638814 and 639203 respectively. Gema appears at 639979.
+
+`jp-gema.txt` runs 22143 more steps to `youth6` at 662469. The hero takes 55 damage at 644444 and falls at 644552. His father arrives at 645018 and fights alone at 646022. Check the mention of the hero's mother at 653697, his father's final moments at 654297, the Gold Orb at 656537 and the ten-year transition at 659925. Select empty slot four at 661870, write at 662031 and reach the Great Temple at 662469. A cold boot of `youthcold2` with a card copy showed level 9 at the Great Temple at 2:59 in slot four at frame 2026. Frame 4480 shows stone hauling. The first three slots survived. Continue from `youth6`.
+
+```sh
+python3 -B qa/export.py raft69 --after ruin95 | cmp - qa/jp-raft.txt
+python3 -B qa/check.py lint qa/jp-raft.txt 32073 >/dev/null
+python3 -B qa/export.py youth6 --after raft69 | cmp - qa/jp-gema.txt
+python3 -B qa/check.py lint qa/jp-gema.txt 22143 >/dev/null
+```
+
+## Escape and the wagon
+
+`jp-temple.txt` runs 33030 steps from `youth6` at 662469 to `whip10` at 695499. Find Henry in the southeast hall at 666925. Descend the west stairs and return at dusk at 668911. Check the dormitory at 669732, the work call at 679887 and Maria being whipped at 683153. Challenge the right guard at 685727. The fight begins at 686278 with the hero at HP 74 and MP 27 and Henry at HP 50 and MP 14. The hero casts Bagi for six rounds. Guard B falls at 688457. Check victory over both guards at 691210, 100 XP each at 691722, 120G at 692961 and jail at 695499. Restoring compressed `whip7` and replaying `whip8` matched 904 steps, 14 input edges, three RGB frames and the card.
+
+```sh
+python3 -B qa/export.py whip10 --after youth6 | cmp - qa/jp-temple.txt
+python3 -B qa/check.py lint qa/jp-temple.txt 33030 >/dev/null
+```
+
+`jp-wagon.txt` runs 42199 steps from `whip10` at 695499 to `apple1` at 737698. Escape in the barrel at 701040. Check the sea at night at 703135, the abbey shore at 705196, baptism at 711389, Maria's gift of 1000G at 714387 and Henry joining at 718585. Leave at levels 9/3 at 719651. Enter town by day at 720423. Henry's attack preview rises from 39 to 55 at 721687. Equip the chain whip at 722381 and visit the monster trainer below ground at 725534. Check nightfall by the river at 732716 and enter town at 732969. Agree to 300G for the wagon at 735105 and buy it at 735471. Check 588G at 736008, use a wing at 736866 and see the wagon follow at 737566.
+
+```sh
+python3 -B qa/export.py apple1 --after whip10 | cmp - qa/jp-wagon.txt
+python3 -B qa/check.py lint qa/jp-wagon.txt 42199 >/dev/null
+```
+
+## Recruits and the Zenithian Sword
+
+`jp-apul.txt` runs 33364 steps from `apple1` at 737698 to `apple74` at 771062. Check the world map at 741727. The hero and Henry have HP 3/1 at 745801 and heal to 42/38 at 746421. Reach ruined Santa Rosa at 747582 and Alcapa at 750393. The mountain encounter begins at 751508. The first Confirm in `apple26` comes 266 frames after the start. The evil apple stands up at 753960. Apul is third at level 1 with 90 HP at 755145. Equip stone fangs at 755592. The `apple25` trial started pressing 264 frames earlier and failed to recruit. The number of presses also differed. `apple26verify` matched all four RGB images and the card over 3398 steps and 260 input edges. Check the night conversation at 759632, HP 74/55/90 at 761705 and Henry at level 4 at 765841. Get a seed of wisdom at 769596. Apul's wisdom rises from 2 to 3 at 770424. Take the raft to the cave at 771062.
+
+```sh
+python3 -B qa/export.py apple74 --after apple1 | cmp - qa/jp-apul.txt
+python3 -B qa/check.py lint qa/jp-apul.txt 33364 >/dev/null
+```
+
+`jp-zenithian.txt` runs 62224 steps from `apple74` at 771062 to `tile57` at 833286. Encounter four skeletons at 771801. The main route continues from `sword3` to `sword5d225`. The party wipe in `sword4` stays separate. The hero reaches level 10 with 8 HP at 788277. Surarin joins at 793005. At 796334 a metal slime appears with a brownie. Confirm 56 frames after `metalw94` and check 1371 XP at 799305. The `metal8` trial started 54 frames earlier, used a different press count and got only 21 XP at 799034. `metal9repro` matched three RGB images and the card over 1072 steps.
+
+The waterway is blocked at 794421. The floor tiles on the second level open it by 815152. Get the night lamp at 815333. Surarin defeats the second metal slime at 822278. Check levels 11/10/7/9 at 828098. Enter the fifth level at 829968, read the father's letter at 830581, raise the sword at 832470 and receive the Zenithian Sword at 832714. The inventory at 833286 shows both letter and sword. `tile56proof` matched 5 RGB images and the card over 1837 steps.
+
+```sh
+python3 -B qa/export.py tile57 --after apple74 | cmp - qa/jp-zenithian.txt
+python3 -B qa/check.py lint qa/jp-zenithian.txt 62224 >/dev/null
+```
+
+## Return to Reinhart
+
+`jp-rhein.txt` runs 40514 steps from `tile57` at 833286 to `way84` at 873800. To capture more of `tile16`, `brown1` replayed the same inputs from `tile15`. The brownie stands at 812485 and Brown joins the wagon at 812585. The final RGB image, state and card at 813414 matched the main route.
+
+On the way back, meet four corpses at 837199. Henry casts Io at 838804. Check no HP loss at 840980, two metal slimes at 845373, 1350 XP at 849015, levels 12/11/9/11 at 852942, a herb restoring HP to 50 at 853425 and 850G from a chest at 853858. Leave at 861221. Check 2239G at 861379 and the world map at 862354. Use the lamp at 863025. The guards stop the party at 865892 and let them through at 867152. Exit east at 868171. Outside the castle at 870465, wait 46 frames before encountering six knights and escaping. Enter town at 871874 and pay 40G at 872512. At 873800 check morning HP 98/87/106/73 and MP 39/48/66/12.
+
+```sh
+python3 -B qa/export.py way84 --after tile57 | cmp - qa/jp-rhein.txt
+python3 -B qa/check.py lint qa/jp-rhein.txt 40514 >/dev/null
+```
+
+`jp-pierrot.txt` runs 41903 steps from `way84` at 873800 to `rh97` at 915703. Check 46 herbs in `way97` at 876826 and the fur hood equipped in `way100` at 878365. Board the raft at 879988, pass under the bridge at 881303, press the floor switch at 881625 and check the open north gate at 882109. Meet three knights at 883985. In `rh25`, start 220 frames in and press Confirm 91 times for 6 frames every 24 frames. Check recruitment at 886397. `rh25check` matched three RGB frames and the card over 2412 steps.
+
+Get steel fangs at 889491. Check Pierre in the item menu at 893091. Give Apul the fangs at 893327 to raise attack from 70 to 93. Equip Pierre with a leather hat at 894517. Check 221 XP from the corpse fight at 906279, levels 12/11/10/11 after healing at 908723 and the courtyard at 911013. Speak to Dale at 913763 and receive the Reinhart key at 914950. `rh97check` matched four RGB images and the card over 2080 steps and 172 input edges.
+
+```sh
+python3 -B qa/export.py rh97 --after way84 | cmp - qa/jp-pierrot.txt
+python3 -B qa/check.py lint qa/jp-pierrot.txt 41903 >/dev/null
+```
+
+## Maria and the mirror
+
+`jp-maria.txt` runs 35938 steps from `rh97` at 915703 to `rh176` at 951641. Open the blue door at 918442 and reach the treasury at 919110. The middle chest gives 1200G at 919548, the left gives iron armor at 919861 and the right gives a seed of life at 920212. The knight's defence rises from 47 to 72 at 920727. Pierre is third in field order at 922638 and fourth in the shop at 923451. A steel sword raises attack from 44 to 77 at 923614. Check the travel gate at 926945 and the shrine at 927363. At 928342 the front line again shows the hero, Henry, Apul and Pierre.
+
+Check 144 XP from the bandit wolves at 932149 and Henry at level 12 at 937415. Reach the coastal abbey at 940230. Maria volunteers at 941393, the nun speaks at 941616 and Maria follows to the altar at 942972. Choose empty slot 5 at 944868 and save at 945503. A cold boot of `mariacold` showed the abbey at level 12 and 4:16 at frame 2066, then the altar at 3190. The copied card was unchanged. Check HP 98/90/108/40 after resting at 947796, holy water at 948808 and Maria behind the wagon after battle at 951641.
+
+```sh
+python3 -B qa/export.py rh176 --after rh97 | cmp - qa/jp-maria.txt
+python3 -B qa/check.py lint qa/jp-maria.txt 35938 >/dev/null
+```
+
+`jp-ra.txt` runs 39929 steps from `rh176` at 951641 to `god99` at 991570. Approach the tower gate at 961803. Maria opens it at 962312. Find 650G at 968789. The hero reaches level 13 at 978020. Check the third floor at 982903, west rim of the pit at 984315 and northwest stairs at 985896. Reach the fifth floor at 989698. Cross the gap on the right from 989928 to 989965, take Ra's Mirror at 990409 and leave with a wing at 990983.
+
+```sh
+python3 -B qa/export.py god99 --after rh176 | cmp - qa/jp-ra.txt
+python3 -B qa/check.py lint qa/jp-ra.txt 39929 >/dev/null
+```
+
+`jp-impostor.txt` runs 37529 steps from `god99` at 991570 to `fake76` at 1029099. Return from the forest shrine by day. Check the courtyard encounter at 1005566 and victory over the baby dragon at 1006863. Reach the throne through the kitchen at 1010966. Select the mirror at 1016628 and face the false dowager at 1017500. Apul lowers enemy defence by 100 at 1018883. Check victory at 1024657, 820 XP at 1024827, Henry handing back equipment at 1027806 and HP 108/110/68 at 1029099.
+
+```sh
+python3 -B qa/export.py fake76 --after god99 | cmp - qa/jp-impostor.txt
+python3 -B qa/check.py lint qa/jp-impostor.txt 37529 >/dev/null
+```
+
+## Western continent
+
+`jp-vista.txt` runs 37872 steps from `fake76` at 1029099 to `port62` at 1066971. Pass the checkpoint and head to Vista Harbor. Check the northern approach at 1044745, sunrise at 1057516, gangway at 1061592 and captain at 1061853. Board at 1061970. Check departure at 1063316, sailing at 1064407, disembarking at 1066006 and the western port at 1066971.
+
+```sh
+python3 -B qa/export.py port62 --after fake76 | cmp - qa/jp-vista.txt
+python3 -B qa/check.py lint qa/jp-vista.txt 37872 >/dev/null
+```
+
+`jp-selmi.txt` runs 15323 steps from `port62` at 1066971 to `port98` at 1082294. Fight the bandit wolves in the tavern. Receive 1500G at 1071715, reach attack 71 with the edged boomerang at 1075029 and equip iron armor at 1076036. Choose empty slot six at 1079212 and save at 1079852. Booting `selmicold` with a card copy shows Port Selmi at level 13 and 4:52 at frame 2106, then the church at 3190. The hero holds Bianca's ribbon at 1081513. Check the map outside the port at 1082294.
+
+```sh
+python3 -B qa/export.py port98 --after port62 | cmp - qa/jp-selmi.txt
+python3 -B qa/check.py lint qa/jp-selmi.txt 15323 >/dev/null
+```
+
+`jp-borongo.txt` runs 44725 steps from `port98` at 1082294 to `den128` at 1127019. The metal slime battle in the monster lair yields 1605 XP at 1109313. Behind the entrance, move diagonally up and left along the wall at 1121357. Reach the center of the third level at 1121813 and see the cat guarding the sword at 1122342. Select Bianca's ribbon at 1123226 and show it at 1123702. Check recognition of Borongo at 1123971, Papas's sword at 1124619, Borongo rejoining at 1124914 and slot four at level 15 with 115 HP at 1126265. Exit at 1126668. `den125check` matched seven images and the card. Using the shell hat in `den123` did not trigger the reunion.
+
+```sh
+python3 -B qa/export.py den128 --after port98 | cmp - qa/jp-borongo.txt
+python3 -B qa/check.py lint qa/jp-borongo.txt 44725 >/dev/null
+```
+
+`jp-luraphen.txt` runs 21181 steps from `den128` at 1127019 to `lura50` at 1148200. Return to the outskirts of Kabochi and go north along the east side of the village. Check Borongo fighting at night at 1137526 and the map at 1141187. Enter Luraphen at dawn at 1141804 and recover at the inn at 1143851. Select empty slot 7 at 1146889 and save at 1147532. A cold boot of `luracold` shows level 14 at 5:11 in slot seven at frame 2146 and the church at 3190. The card hashes match.
+
+```sh
+python3 -B qa/export.py lura50 --after den128 | cmp - qa/jp-luraphen.txt
+python3 -B qa/check.py lint qa/jp-luraphen.txt 21181 >/dev/null
+```

@@ -1,0 +1,2 @@
+0 confirm down
+8 confirm up

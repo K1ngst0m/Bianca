@@ -1,0 +1,8 @@
+0 start down
+8 start up
+250 start down
+258 start up
+410 down down
+416 down up
+426 confirm down
+432 confirm up
