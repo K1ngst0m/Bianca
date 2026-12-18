@@ -333,3 +333,10 @@ python3 -B qa/check.py lint qa/jp-borongo.txt 44725 >/dev/null
 python3 -B qa/export.py lura50 --after den128 | cmp - qa/jp-luraphen.txt
 python3 -B qa/check.py lint qa/jp-luraphen.txt 21181 >/dev/null
 ```
+
+`jp-zoom.txt` runs 50750 steps from `lura50` at 1148200 to `wed22` at 1198950. Reach Bennett at 1150315. Cross the waterfall bridge at 1157523 and use the night lamp at 1168986. Find the glowing herb at 1178264 and bring it back at 1181679. Check the cauldron at 1185130, the party on the floor at 1186454 and Zoom in the spell list at 1187887. Pick Reinhart at 1187970 and arrive at 1188560. The 753-step luracheck replay matched four images and the card. At 1196101 Henry notices the party. At 1196489 he announces his marriage. Return to Luraphen at 1198950.
+
+```sh
+python3 -B qa/export.py wed22 --after lura50 | cmp - qa/jp-zoom.txt
+python3 -B qa/check.py lint qa/jp-zoom.txt 50750 >/dev/null
+```
