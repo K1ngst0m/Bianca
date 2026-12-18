@@ -198,6 +198,10 @@ def main():
     p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
     p.add_argument("--keys", type=Path, help="import a separate editable key layout from an INI file")
     p.add_argument("--crt-template", type=Path, help="alternate display.wgsl template with F3 switching")
+    models = p.add_mutually_exclusive_group()
+    models.add_argument("--models", action="store_const", dest="model", const="active",
+                        help="load mods/models/active.bmodel")
+    models.add_argument("--model", metavar="SLUG", help="load mods/models/SLUG.bmodel")
     p.add_argument("--mod", type=Path, help="private folder with DATA/ replacements")
     p.add_argument("--resume", action="store_true", help="load the newest F5 snapshot")
     p.add_argument("--keep-current-card", action="store_true",
@@ -241,7 +245,9 @@ def main():
     manage = a.list_backups or a.restore_card is not None
     if manage and (a.headless or a.resume or a.fullscreen):
         p.error("card management runs separately from the game")
-    if (a.probe or manage) and (a.keys or a.r3_speed or a.crt_template or a.shader or a.crt
+    if a.model is not None and not re.fullmatch("[a-z0-9-]{1,32}", a.model):
+        p.error("model names must use 1-32 lowercase letters, digits or hyphens")
+    if (a.probe or manage) and (a.model or a.keys or a.r3_speed or a.crt_template or a.shader or a.crt
                                 or a.experimental_wide or a.mode != "native" or a.trace):
         p.error("gameplay options cannot be used for probing or card management")
     if a.probe and (a.headless or a.mod or a.profile or a.resume or a.fullscreen or a.frames
@@ -346,6 +352,9 @@ def main():
     # Fetching the first block inside the register write loses that IRQ
     # and prevents the original streaming thread from handling even STOP.
     env = dict(os.environ, PS2_EE_LIVE="1", PS2_SPU2_KON_LATE="1")
+    env.pop("BIANCA_MODEL", None)
+    if a.model:
+        env["BIANCA_MODEL"] = str(WORK / "mods/models" / (a.model + ".bmodel"))
     env.pop("PS2_TEST_CARD_DIRTY", None)
     if not a.headless:
         if a.keys:

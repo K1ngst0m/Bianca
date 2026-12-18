@@ -160,7 +160,7 @@ int main(int argc, char **argv) try {
                     "[--fullscreen] [--r3-speed]\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
-                 << "    [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
+                 << "    [--models | --model SLUG] [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
                  << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n";
             return 0;
         } else
@@ -296,6 +296,7 @@ int main(int argc, char **argv) try {
     bool kana = false;
     string importFrom, restore, scan = "0.72", mask = "0.5";
     Path keys, custom, mod;
+    string model;
     auto strength = [](const string &arg) {
         size_t n = 0;
         double val = stod(arg, &n);
@@ -340,7 +341,14 @@ int main(int argc, char **argv) try {
             resume = true;
         else if (arg == "--keep-current-card")
             keep = true;
-        else if (arg == "--mods") {
+        else if (arg == "--models" || arg == "--model") {
+            if (!model.empty() || (arg == "--model" && i+1 == options.size()))
+                throw runtime_error("Choose --models or one --model SLUG.");
+            model = arg == "--models" ? "active" : options[++i];
+            if (model.empty() || model.size() > 32 ||
+                model.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != string::npos)
+                throw runtime_error("Model names must use 1-32 lowercase letters, digits or hyphens.");
+        } else if (arg == "--mods") {
             mod = data / "mods" / ed.lang;
             // A v002 installation's unqualified DATA belongs only to the original disc.
             if (ed.lang == library.primary && !fs::exists(mod / "DATA") && fs::exists(data / "mods/DATA"))
@@ -478,6 +486,10 @@ int main(int argc, char **argv) try {
     // The upstream card test deliberately modifies a page. It must never
     // be inherited from a development session by a player's process.
     unsetenv("PS2_TEST_CARD_DIRTY");
+    // Cosmetic packs never redirect the disc, card or snapshot directory.
+    unsetenv("BIANCA_MODEL");
+    if (!model.empty())
+        put("BIANCA_MODEL", data / "mods" / "models" / (model + ".bmodel"));
     put("PS2_KEYS", keys);
     put("DQ5_CARD_GUARD", "1");
     Path newest;

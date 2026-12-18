@@ -45,7 +45,7 @@ with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
             raise ValueError('Unexpected path ' + name)
         if p.is_dir():
             continue
-        if p.suffix.lower() in {'.iso', '.chd', '.elf', '.ps2', '.state', '.cpp', '.py', '.bat', '.cmd', '.sh', '.ps1'}:
+        if p.suffix.lower() in {'.bmodel', '.iso', '.chd', '.elf', '.ps2', '.state', '.cpp', '.py', '.bat', '.cmd', '.sh', '.ps1'}:
             raise ValueError('Unexpected file ' + name)
         data = p.read_bytes()
         if p.suffix.lower() == '.exe':

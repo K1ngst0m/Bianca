@@ -97,6 +97,12 @@ def build(args):
     target = SRC / "runtime/src/gs/gpu/chain.hpp"
     if not target.exists() or digest(target) != digest(shaders / "chain.hpp"):
         shutil.copyfile(shaders / "chain.hpp", target)
+    model_dir = SRC / "runtime/src/gs/models"
+    model_dir.mkdir(exist_ok=True)
+    for src in (ROOT / "models").glob("*.hpp"):
+        dest = model_dir / src.name
+        if not dest.exists() or digest(dest) != digest(src):
+            shutil.copyfile(src, dest)
     run(sys.executable, "-B", shaders / "upstream/fetch.py", WORK / "slang")
     run(sys.executable, "-B", ROOT / "tools/crt.py", WORK / "slang", WORK / "crt")
     if not (SRC / "third_party/wgpu-native/lib/libwgpu_native.a").is_file():

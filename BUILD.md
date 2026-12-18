@@ -36,6 +36,19 @@ The source launcher uses registered files in place. To use the card import, lang
 
 Run `./dq5 help` to see the full option list. The default aspect ratio is 4:3. Press Tab to skip supported intros, Enter to confirm and F11 to toggle full screen.
 
+## Character models
+
+After updating an older checkout, run `./dq5 prepare` with your disc once to build the new runtime. Put your [v1 model](docs/model-mods.md) in `.local/run/mods/models/active.bmodel` and run `./dq5 --models`. Use `./dq5 --model summer` to select `summer.bmodel` instead. Omit both flags to disable the replacement.
+
+Run the author and runtime checks without a disc or GPU.
+
+```sh
+python3 -B tools/test_model_pack.py
+mkdir -p .local/run
+c++ -std=c++20 tools/test_model_loader.cpp -o .local/run/test-model-loader
+.local/run/test-model-loader
+```
+
 ## CRT compilation
 
 Preparation verifies the [pinned shader sources](shaders/upstream/README.md), then compiles each vertex and fragment stage to SPIR-V. WebGPU runs these passes on the same device as the game. To check the conversion independently without a disc, run these commands.

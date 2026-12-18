@@ -75,3 +75,10 @@ separate cards. Use the same mod options for card operations. Switch mods off or
 omit the flag to recover the original game and card. The original ISO is never
 patched. Mod images can each require a full extra copy in cache/mods.
 See NOTICE and licenses/ for component credits and source information.
+
+Optional character model (WebGPU)
+Quit and put a model in mods/models/active.bmodel under your data folder.
+Enable Character model in RecompLauncher or pass --models. For a named file
+like summer.bmodel use --model summer. This changes adult Bianca's regular
+field outfit. Switch off and relaunch to restore it. Your card stays the same.
+No model is included.

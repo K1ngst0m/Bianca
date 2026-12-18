@@ -19,6 +19,7 @@ __pycache__/
 *.srm
 *.dat
 *.pak
+*.bmodel
 *.img
 *.png
 *.jpg

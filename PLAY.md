@@ -156,6 +156,16 @@ Try `./dq5 --mode 240p --crt-preset crt-beans-rgb`. If performance drops, try zf
 
 For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallback and headless captures bypass this step. To customize the filter, copy [display.wgsl](shaders/display.wgsl), keep all five placeholders and use `--crt-template my.wgsl --crt`. Custom templates replace the preset list. The source build also accepts `--shader FILE` for a complete shader with constants filled in. That option disables F3.
 
+## Character models
+
+Builds from current source support [custom models](docs/model-mods.md) for adult Bianca in her regular field outfit. The v0.0.2-preview downloads predate this feature. No models are bundled.
+
+Quit the game. In RecompLauncher choose **Open Mods Folder**, create a `models` folder and put one file there as `active.bmodel`. Enable **Character model** and press **Play**. Leave **Local resource replacements** off unless you also want a DATA mod.
+
+For direct launches, use `--models` for that file or `--model summer` for `mods/models/summer.bmodel` in the data folder. Switch off or omit the flag and relaunch to restore the original. Changing models preserves the selected card and requires no new disc preparation.
+
+WebGPU replaces only complete matching field draws. Unrecognized outfits and invalid files keep the original. Check `[model]` in the game log for load errors and the first successful replacement.
+
 ## Resource mods
 
 In **Game Settings**, choose **Open Mods Folder**. For v0.0.2-preview place replacements under `DATA/`. In newer builds use `ja/DATA/`, `zh/DATA/` or `en/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.

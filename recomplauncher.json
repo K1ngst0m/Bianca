@@ -20,7 +20,7 @@
     "label": "Verify the disc and build Bianca offline",
     "program": ["DQ5-v0.0.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-8", "{data}/game/library-8", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-9", "{data}/game/library-9", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -124,6 +124,11 @@
       "id": "kana", "label": "Japanese names in English", "in": "args",
       "help": "Use missing kana from your installed Japanese copy in English. Requires both discs and Mods off.",
       "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--kana"]}]
+    },
+    {
+      "id": "models", "label": "Character model", "in": "args",
+      "help": "Load mods/models/active.bmodel for the regular adult field outfit. Uses the same saves. Restart after changing files.",
+      "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--models"]}]
     }
   ],
   "saves": [

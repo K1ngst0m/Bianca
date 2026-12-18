@@ -126,7 +126,7 @@ def verify_launcher(manifest):
                 or not any(a.get("open") == folder for a in manifest["actions"])):
             raise ValueError("Missing launcher folder action for " + folder)
     settings = {s["id"]: s for s in manifest["settings"] if s["in"] == "args"}
-    required = {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods", "language", "kana"}
+    required = {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods", "language", "kana", "models"}
     if not required <= settings.keys():
         raise ValueError("Missing launcher settings")
     languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"]]
@@ -135,6 +135,8 @@ def verify_launcher(manifest):
         raise ValueError("Unexpected language settings")
     if [c["args"] for c in settings["mods"]["choices"]] != [[], ["--mods"]]:
         raise ValueError("Local replacements must be opt-in")
+    if [c["args"] for c in settings["models"]["choices"]] != [[], ["--models"]]:
+        raise ValueError("Character models must be opt-in")
 
 
 def verify_crt(tree, manifest):
@@ -194,7 +196,7 @@ def verify(folder, previous=None):
         subprocess.run([image, "--appimage-extract"], cwd=base, check=True, stdout=subprocess.DEVNULL)
         unpacked = base / "squashfs-root"
         subprocess.run(["diff", "-qr", tree, unpacked], check=True)
-        prohibited = {".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
+        prohibited = {".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
                       ".py", ".jpg", ".bmp", ".ppm", ".png", ".sav", ".log"}
         files = 0
         for f in tree.rglob("*"):

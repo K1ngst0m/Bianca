@@ -238,7 +238,7 @@ index 4bae2ad..4a1cfec 100644
      bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
      bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..222f926 100644
+index 419c9cc..4080186 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -38,6 +38,7 @@
@@ -645,17 +645,20 @@ index 419c9cc..222f926 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -2135,6 +2325,10 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,7 +2325,12 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
+-    const bool threads = !std::getenv("PS2_ONE_THREAD") && !std::getenv("PS2_TIME") && ps2::g_options.frames_dir.empty();
 +    if (!g_gpu_present && (!ps2::os::env("DQ5_CRT_SHADER").empty() || !ps2::os::env("PS2_BLIT_SHADER").empty())) {
 +        set_notice("SDL fallback: CRT and Retro unavailable");
 +        std::fprintf(stderr, "[video] GPU presentation unavailable. CRT and Retro filters require a Vulkan surface.\n");
 +    }
-     const bool threads = !std::getenv("PS2_ONE_THREAD") && !std::getenv("PS2_TIME") && ps2::g_options.frames_dir.empty();
++    // Model pose recovery reads the current field camera on the simulation thread.
++    const bool threads = ps2::os::env("BIANCA_MODEL").empty() && !std::getenv("PS2_ONE_THREAD") && !std::getenv("PS2_TIME") && ps2::g_options.frames_dir.empty();
      if (!threads) {
          ps2::g_options.on_vblank = on_vblank;
+         // The game runs on this thread, so while it waits for a live translation (15 to 35 s) it must still take the window's messages, or
 diff --git a/runtime/include/ps2/system.hpp b/runtime/include/ps2/system.hpp
 index e45bb27..2f8ac56 100644
 --- a/runtime/include/ps2/system.hpp
@@ -669,10 +672,16 @@ index e45bb27..2f8ac56 100644
  struct ThreadContext {
      Reg128 r[32];
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..acc5a67 100644
+index 432d5a2..32fa63d 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
-@@ -88,6 +88,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
+@@ -1,4 +1,5 @@
+ #include "gpu.hpp"
++#include "../models/pack.hpp"
+ #include "hwdraw.hpp"
+ #include "overlay.hpp"
+ #include "setup.hpp"
+@@ -88,6 +89,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
  std::uint32_t g_frame_latency = 0;  // pictures the swap chain may keep in flight; 0 = the library's default (2)
  std::uint32_t g_surface_width = 0, g_surface_height = 0;
  WGPURenderPipeline g_blit = nullptr;
@@ -683,7 +692,7 @@ index 432d5a2..acc5a67 100644
  // PS2_BLIT_CHECK=<file>: a second present pass from that WGSL file (the blit to compare with, e.g. blit.wgsl before a change), drawn
  // with g_blit into two textures of the window's size after every timed present of a PS2_GPU_PROFILE window run; the bytes are compared
  // and a line "[blit-check]" says how many window pixels differ (a measuring aid for changes to blit.wgsl: they must give the same pixels)
-@@ -3807,6 +3811,8 @@ void ensure_capacity() {
+@@ -3807,6 +3812,8 @@ void ensure_capacity() {
      if (changed || !g_group) rebuild_group();
  }
 
@@ -692,7 +701,7 @@ index 432d5a2..acc5a67 100644
  // The picture onto the window's texture: the blit (blit.wgsl) and the overlay panel, one render pass. With `pipeline` (PS2_BLIT_CHECK)
  // that present pass instead of g_blit, and no overlay.
  void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPassTimestampWrites *timestamps, WGPURenderPipeline pipeline = nullptr) {
-@@ -3819,13 +3825,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+@@ -3819,13 +3826,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
      rd.colorAttachmentCount = 1;
      rd.colorAttachments = &color;
      rd.timestampWrites = timestamps;
@@ -712,7 +721,7 @@ index 432d5a2..acc5a67 100644
      wgpuRenderPassEncoderDraw(rp, 3, 1, 0, 0);
      if (!pipeline && g_overlay.on && g_overlay.group && g_surface_width && g_surface_height) {
          // the panel's own rectangle, cut to the window (a window made smaller than the panel shows its top left part)
-@@ -3855,7 +3863,7 @@ void blit_check() {
+@@ -3855,7 +3864,7 @@ void blit_check() {
      WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
      for (int i = 0; i < 2; ++i) {
          WGPUTextureView v = wgpuTextureCreateView(tex[i], nullptr);
@@ -721,7 +730,7 @@ index 432d5a2..acc5a67 100644
          wgpuTextureViewRelease(v);
          WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
          src.texture = tex[i];
-@@ -3894,6 +3902,30 @@ void blit_check() {
+@@ -3894,6 +3903,30 @@ void blit_check() {
                  if (d && !differ++) fx = x, fy = y;
              }
          }
@@ -752,7 +761,36 @@ index 432d5a2..acc5a67 100644
          std::fprintf(stderr, "[blit-check] frame %llu: %llu of %u window pixels differ (largest %d, first at %u %u), picture hash %016llx, look %u\n",
                       static_cast<unsigned long long>(frame_count()), static_cast<unsigned long long>(differ), w * h, most, fx, fy,
                       static_cast<unsigned long long>(hash), post::g_blit[7]);
-@@ -6543,6 +6575,22 @@ bool attach_surface(const SurfaceTarget &target) {
+@@ -5346,6 +5379,11 @@ bool init(Mode m) {
+     std::vector<std::uint32_t> tables;
+     swizzle_tables(tables);
+     g_swizzle = tables;
++    if (auto path = os::env("BIANCA_MODEL"); !path.empty()) {
++        if (m == Mode::primary && !hw::enabled() && os::env("PS2_GS_SHADER").empty())
++            model::load(os::path(path), tables);
++        else std::fprintf(stderr, "[model] requires the built-in WebGPU renderer, keeping original\n");
++    }
+     if (!os::env("PS2_EXACT_SELFTEST").empty()) exact_selftest();
+     g_tables = make_buffer(tables.size() * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+     wgpuQueueWriteBuffer(g_queue, g_tables, 0, tables.data(), tables.size() * 4);
+@@ -5553,7 +5591,7 @@ static bool compile_pipelines() {
+     return true;
+ }
+
+-void draw(const State &st, const Vertex *v, int count) {
++void draw(const State &st, const Vertex *v, int count, std::uint32_t material) {
+     if (g_image.active && !g_image.pending.empty()) flush_image();
+     std::uint64_t attr = st.prim;
+     if (!(st.prmodecont & 1u)) attr = (st.prim & 7u) | (st.prmode & ~7ull);
+@@ -5605,6 +5643,7 @@ void draw(const State &st, const Vertex *v, int count) {
+         // the corners, the edge rule and the box as vectors (setup.hpp; tests/draw_setup.cpp checks it against the scalar arithmetic)
+         int box[4];
+         if (!prim_setup::triangle(rec, box, v, ofx, ofy, samples, setup[10], setup[11], fst, iip)) return;
++        rec[1] |= material << 16;
+         minx = box[0];
+         miny = box[1];
+         maxx = box[2];
+@@ -6543,6 +6582,22 @@ bool attach_surface(const SurfaceTarget &target) {
      rd.fragment = &fragment;
      g_blit = wgpuDeviceCreateRenderPipeline(g_device, &rd);
      wgpuShaderModuleRelease(module);
@@ -775,7 +813,7 @@ index 432d5a2..acc5a67 100644
      if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
          std::string ref_text;
          if (std::FILE *f = os::open(path.c_str(), "rb")) {
-@@ -6772,9 +6820,9 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6772,9 +6827,9 @@ void set_scale(std::uint32_t new_scale) {
          const std::uint32_t param = display_params(g_last_src, current);
          push_display(g_last_src, current, param);
          const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -787,7 +825,7 @@ index 432d5a2..acc5a67 100644
          wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
          ++g_field;
          g_have_previous = true;
-@@ -6817,7 +6865,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
+@@ -6817,7 +6872,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
      const DisplayOverlay &o = src.overlay;
      const std::uint32_t words[29] = {src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby,
                                       static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height, g_surface_width, g_surface_height,
@@ -796,7 +834,7 @@ index 432d5a2..acc5a67 100644
      std::memcpy(key, words, sizeof words);
  }
 
-@@ -6833,7 +6881,11 @@ bool present(const DisplaySource &src) {
+@@ -6833,7 +6888,11 @@ bool present(const DisplaySource &src) {
      static const std::string skip_asked = os::env("PS2_PRESENT_SKIP");
      static const bool check_same = skip_asked == "check";  // PS2_PRESENT_SKIP=check: present every picture, but prove each "unchanged" call by reading the picture back
      static const bool skip_same = check_same || (skip_asked.empty() ? kSkipSamePictures : skip_asked != "0");
@@ -809,7 +847,7 @@ index 432d5a2..acc5a67 100644
          std::uint32_t key[29];
          picture_key(src, key);
          const std::uint64_t work = picture_work();
-@@ -6872,9 +6924,9 @@ bool present(const DisplaySource &src) {
+@@ -6872,9 +6931,9 @@ bool present(const DisplaySource &src) {
      const std::uint32_t param = display_params(src, current);
      push_display(src, current, param);
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -821,7 +859,7 @@ index 432d5a2..acc5a67 100644
      post::drain();  // the last picture is presented before this one's acquire
      std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
      post::g_blit_pending = true;
-@@ -7072,9 +7124,9 @@ bool present_again() {
+@@ -7072,9 +7131,9 @@ bool present_again() {
      // the same picture as the last present (its fields are still in the scratch buffer: the game draws nothing while it waits), with the
      // window's size and the picture look of now
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -834,7 +872,7 @@ index 432d5a2..acc5a67 100644
      WGPUSurfaceTexture st = WGPU_SURFACE_TEXTURE_INIT;
      wgpuSurfaceGetCurrentTexture(g_surface, &st);
 diff --git a/runtime/src/gs/gpu/gpu.hpp b/runtime/src/gs/gpu/gpu.hpp
-index 336b5b7..6952d8f 100644
+index 336b5b7..8fb19f6 100644
 --- a/runtime/src/gs/gpu/gpu.hpp
 +++ b/runtime/src/gs/gpu/gpu.hpp
 @@ -13,6 +13,7 @@ struct DisplaySource {
@@ -845,11 +883,83 @@ index 336b5b7..6952d8f 100644
  };
 
  struct SurfaceTarget {
+@@ -27,7 +28,7 @@ struct SurfaceTarget {
+ extern Mode g_current_mode;  // set by init(); read through mode() on every shape, so it is not a call
+ inline Mode mode() { return g_current_mode; }
+ bool init(Mode m);
+-void draw(const State &s, const Vertex *v, int count);
++void draw(const State &s, const Vertex *v, int count, std::uint32_t material = 0);
+ void image_begin(const State &s);
+ void image_data(const std::uint8_t *data, std::size_t bytes);
+ void local_copy(const State &s);
+diff --git a/runtime/src/gs/gpu/gs.wgsl b/runtime/src/gs/gpu/gs.wgsl
+index a39071c..fdac48e 100644
+--- a/runtime/src/gs/gpu/gs.wgsl
++++ b/runtime/src/gs/gpu/gs.wgsl
+@@ -891,6 +891,7 @@ override SHARP: u32 = 0u;
+ override EDGE_CLAMP: bool = true;
+ var<private> sharp_sprite: bool = false;
+ var<private> upscaled_source: bool = false;
++var<private> material: u32 = 0u;
+
+ fn sharpen(f: f32) -> f32 {
+     return clamp((f - 0.5) * f32(SCALE) * 0.5 * f32(SHARP) + 0.5, 0.0, 1.0);
+@@ -1231,6 +1232,34 @@ fn plot(s: Setup, x: i32, y: i32, k: u32, at: Attr) {
+     var g = i32(at.g);
+     var b = i32(at.b);
+     var a = i32(at.a);
++    // The host marks only validated replacement triangles. Material slots
++    // are one-based. The last 12 table words describe four RGBA8 pages.
++    if (material != 0u && material <= 4u && at.q > 0.0) {
++        let entry = arrayLength(&tables) - 12u + 3u * (material - 1u);
++        let base = tables[entry];
++        let dims = vec2<u32>(tables[entry+1u], tables[entry+2u]);
++        let uv = fract(vec2<f32>(at.s, at.t) / at.q) * vec2<f32>(dims) - 0.5;
++        let mask = dims - vec2<u32>(1u);
++        let lo = vec2<u32>(vec2<i32>(floor(uv))) & mask;
++        let hi = (lo + vec2<u32>(1u)) & mask;
++        let f = fract(uv);
++        let c00 = unpack4x8unorm(tables[base + lo.x + dims.x * lo.y]);
++        let c10 = unpack4x8unorm(tables[base + hi.x + dims.x * lo.y]);
++        let c01 = unpack4x8unorm(tables[base + lo.x + dims.x * hi.y]);
++        let c11 = unpack4x8unorm(tables[base + hi.x + dims.x * hi.y]);
++        let tx = mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
++        if (tx.a < 0.45) { return; }
++        var normal = normalize(vec3<f32>(at.r, at.g, at.b) - vec3<f32>(127.5));
++        if (normal.z < 0.0) { normal = -normal; }
++        let sun = normalize(vec3<f32>(-0.56, 0.84, 1.0));
++        let light = 0.71 + 0.44 * max(0.0, dot(normal, sun));
++        let spec = 0.045 * pow(max(0.0, reflect(-sun, normal).z), 24.0);
++        let rgb = (tx.rgb * light + vec3<f32>(spec)) * (0.44 + at.f / 325.0);
++        r = clamp255(i32(rgb.r * 255.0));
++        g = clamp255(i32(rgb.g * 255.0));
++        b = clamp255(i32(rgb.b * 255.0));
++        a = 128;
++    }
+     if (has(s, F_TME)) {
+         var u: f32;
+         var v: f32;
+@@ -1509,6 +1538,7 @@ fn shade_at(p: u32, s: Setup, x: i32, y: i32, k: u32, px: f32, py: f32) {
+     // word 1: the kind of shape in the low byte, bit 8 when the texture is an upscaled picture the GS drew (gpu.cpp, kUpscaledSource)
+     let kind = data[p + 1u] & 0xFFu;
+     upscaled_source = (data[p + 1u] & 0x100u) != 0u;
++    material = data[p + 1u] >> 16u;
+     var at: Attr;
+     sharp_sprite = false;
+     switch kind {
 diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
-index 9392958..a198638 100644
+index 9392958..85271e0 100644
 --- a/runtime/src/gs/gs.cpp
 +++ b/runtime/src/gs/gs.cpp
-@@ -40,6 +40,26 @@ bool any();  // PS2_TRACE_DRAWS is set: kick() looks at this flag instead of cal
+@@ -7,6 +7,7 @@
+ #include "../kernel.hpp"
+ #ifdef PS2_GPU
+ #include "gpu/gpu.hpp"
++#include "models/field.hpp"
+ #endif
+
+ #include "ps2/hitch.hpp"
+@@ -40,6 +41,26 @@ bool any();  // PS2_TRACE_DRAWS is set: kick() looks at this flag instead of cal
  }
 
  State g_state;
@@ -876,7 +986,25 @@ index 9392958..a198638 100644
  std::uint32_t g_setup_generation = 0;
 
  void serve_state(const void *payload);
-@@ -623,6 +643,7 @@ void init() {
+@@ -388,7 +409,7 @@ std::size_t g_carried = 0;
+
+ void feed_image(const std::uint8_t *data, std::size_t bytes) {
+ #ifdef PS2_GPU
+-    if (gpu_on() && (g_state.trxdir & 3u) == 0) gpu::image_data(data, bytes);
++    if (gpu_on() && (g_state.trxdir & 3u) == 0) model::capture.data(data, bytes);
+ #endif
+     if (!cpu_raster()) return;
+     if (!g_transfer.active || (g_state.trxdir & 3u) != 0) return;
+@@ -457,7 +478,7 @@ void load_clut(std::uint64_t tex0) {
+     const std::uint32_t csm = static_cast<std::uint32_t>(tex0 >> 55) & 1u;
+     const std::uint32_t csa = static_cast<std::uint32_t>(tex0 >> 56) & 0x1Fu;
+ #ifdef PS2_GPU
+-    if (gpu_on()) gpu::load_clut(tex0, g_state.texclut);
++    if (gpu_on()) model::capture.transfer([tex0, ctl = g_state.texclut] { gpu::load_clut(tex0, ctl); });
+ #endif
+     if (!cpu_raster()) return;
+     const bool eight = psm == PSMT8 || psm == PSMT8H;
+@@ -623,6 +644,7 @@ void init() {
  }
 
  void render_reset() {
@@ -884,7 +1012,27 @@ index 9392958..a198638 100644
  #ifdef PS2_GPU
      g_seen_ranges.clear();
      g_transfer_stale = false;
-@@ -849,6 +870,41 @@ void transfer(const State &s, std::uint64_t dir) {
+@@ -647,6 +669,9 @@ void soft_reset() {
+ }
+
+ void reset() {
++#ifdef PS2_GPU
++    model::capture.flush();
++#endif
+     g_shadow = DownloadKey{};
+     g_shadow_download = ShadowDownload{};
+     {
+@@ -721,6 +746,9 @@ void offset_set(int ctx, std::uint64_t value) {
+ }
+
+ void frame_start(std::uint64_t frame) {
++#ifdef PS2_GPU
++    model::capture.flush();
++#endif
+     if (spec()) flush();
+     g_frame = frame;
+     g_number = 0;
+@@ -849,6 +877,41 @@ void transfer(const State &s, std::uint64_t dir) {
 
  }
 
@@ -926,7 +1074,7 @@ index 9392958..a198638 100644
  // Inlined into the PACKED run (write_packed_run): as a call of its own it cost the ship about 0.15 ms of the drawing thread a frame.
  [[gnu::always_inline]] static inline void kick(bool draw) {
      State &s = g_state;
-@@ -856,11 +912,52 @@ void transfer(const State &s, std::uint64_t dir) {
+@@ -856,11 +919,52 @@ void transfer(const State &s, std::uint64_t dir) {
      const int needed = prim == 0 ? 1 : (prim == 1 || prim == 2 || prim == 6) ? 2 : prim == 7 ? 1 : 3;
      if (s.count < needed) return;
      if (draw) {
@@ -939,7 +1087,7 @@ index 9392958..a198638 100644
 +            if (cpu_raster()) raster::draw(packet, packet.queue, needed);
  #ifdef PS2_GPU
 -            if (gpu_on()) gpu::draw(s, s.queue, needed);
-+            if (gpu_on()) gpu::draw(packet, packet.queue, needed);
++            if (gpu_on()) model::capture.draw(packet, needed, trace::g_path);
  #endif
 +        };
 +        const auto attr = (s.prmodecont & 1u) ? s.prim : s.prmode;
@@ -982,7 +1130,26 @@ index 9392958..a198638 100644
          }
          ++g_primitives;
      }
-@@ -1921,7 +2018,7 @@ double gpu_busy_ms() {
+@@ -967,7 +1071,7 @@ void write(std::uint32_t reg, std::uint64_t value) {
+     case 0x3D: s.fogcol = value; break;
+     case 0x3F:
+ #ifdef PS2_GPU
+-        if (gpu_on()) gpu::texflush();
++        if (gpu_on()) model::capture.transfer([] { gpu::texflush(); });
+ #endif
+         break;
+     case 0x40: case 0x41: s.ctx[reg - 0x40].scissor = value; break;
+@@ -998,7 +1102,8 @@ void write(std::uint32_t reg, std::uint64_t value) {
+         g_carried = 0;
+ #ifdef PS2_GPU
+         if (gpu_on()) {
+-            if ((value & 3u) == 0) gpu::image_begin(s);
++            if ((value & 3u) != 0) model::capture.flush();
++            if ((value & 3u) == 0) model::capture.begin(s);
+             else if ((value & 3u) == 2) gpu::local_copy(s);
+             else if ((value & 3u) == 1 && !cpu_raster()) download_source(s);
+         }
+@@ -1921,7 +2026,7 @@ double gpu_busy_ms() {
  #endif
  }
 
@@ -991,7 +1158,7 @@ index 9392958..a198638 100644
 
  bool present() { return present(display_regs()); }
 
-@@ -1931,11 +2028,12 @@ bool present(const DisplayRegs &r) {
+@@ -1931,11 +2036,12 @@ bool present(const DisplayRegs &r) {
      const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
      if (circuit < 0) return true;
      const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
@@ -1005,7 +1172,7 @@ index 9392958..a198638 100644
      return gpu::present(src);
  #else
      return false;
-@@ -1948,6 +2046,7 @@ bool display(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32
+@@ -1948,6 +2054,7 @@ bool display(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32
      const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
      if (circuit < 0) return false;
      const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
@@ -1013,7 +1180,7 @@ index 9392958..a198638 100644
      const std::uint32_t fbp = static_cast<std::uint32_t>(fb) & 0x1FFu, fbw = static_cast<std::uint32_t>(fb >> 9) & 0x3Fu;
      const std::uint32_t psm = static_cast<std::uint32_t>(fb >> 15) & 0x1Fu;
      const std::uint32_t dbx = static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, dby = static_cast<std::uint32_t>(fb >> 43) & 0x7FFu;
-@@ -2016,6 +2115,7 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+@@ -2016,6 +2123,7 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
          const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
          if (circuit < 0) return false;
          const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
@@ -1021,7 +1188,7 @@ index 9392958..a198638 100644
          const std::uint32_t magh = (static_cast<std::uint32_t>(disp >> 23) & 0xFu) + 1;
          const std::uint32_t w = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, h = display_height(disp, r.smode2);
          if (!w || !h || w > 2048 || h > 2048) return false;
-@@ -2302,6 +2402,7 @@ void render_state(ps2::state::Stream &s) {
+@@ -2302,6 +2410,7 @@ void render_state(ps2::state::Stream &s) {
      s.pod(g_siglblid);
      if (s.version() >= 9) s.pod(g_finish_pending);
      else g_finish_pending = 0;
@@ -1029,6 +1196,16 @@ index 9392958..a198638 100644
      if (s.loading()) g_finish_queued = 0;   // a state keeps the event that is on its way, not the ones queued behind it
      s.pod(g_primitives);
      s.pod(g_odd_field);
+@@ -2348,6 +2457,9 @@ void serve_state(const void *payload) {
+ }
+
+ void state(ps2::state::Stream &s) {
++#ifdef PS2_GPU
++    model::capture.flush();
++#endif
+     s.tag("gs");
+     if (!queue::active()) {
+         render_state(s);
 diff --git a/runtime/src/gs/gs.hpp b/runtime/src/gs/gs.hpp
 index b394800..30658ed 100644
 --- a/runtime/src/gs/gs.hpp
@@ -1090,7 +1267,7 @@ index 1c0a74c..7d0b3c6 100644
      state::Writer before;
      std::string why;
 diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
-index d6274f7..9e9b088 100644
+index d6274f7..b0151e3 100644
 --- a/runtime/src/system.cpp
 +++ b/runtime/src/system.cpp
 @@ -304,6 +304,30 @@ std::uint64_t read_patch_word(std::uint32_t address, std::uint8_t bytes) {
@@ -1141,7 +1318,7 @@ index d6274f7..9e9b088 100644
      if (boot && g_wide_original.size() != g_options.wide_patches.size()) {
          g_wide_original.clear();
          for (const Patch &p : g_options.wide_patches) g_wide_original.push_back(read_patch_word(p.address, p.bytes));
-@@ -1817,3 +1851,41 @@ void test_here(const char *where) {
+@@ -1817,3 +1851,49 @@ void test_here(const char *where) {
 
 
  }
@@ -1152,6 +1329,14 @@ index d6274f7..9e9b088 100644
 +    if (!ps2::g_options.widescreen || !camera || ps2::dq5_camera() != camera) return x;
 +    if (camera == 0x81a9a0) return x == 0x3f89fbe7 ? 0x3f4ef9da : x;
 +    return x == 0x3f800000 ? 0x3f400000 : x;
++}
++
++extern "C" bool dq5_field_projection(float *out) {
++    const unsigned address = ps2::dq5_camera(true);
++    if (address != 0x81b480) return false;
++    std::memcpy(out, ps2::g_ram + address, 80 * sizeof(float));
++    if (ps2::g_options.widescreen && ps2::dq5_camera() == address) out[32] *= .75f;
++    return true;
 +}
 +
 +extern "C" bool dq5_in_battle() {

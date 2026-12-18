@@ -14,6 +14,8 @@ FILES = """
 src/disc.cpp src/disc.hpp src/main.cpp
 tools/build.py tools/dq5.py.in tools/mods.py tools/projection.py tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py
+models/pack.hpp models/pose.hpp models/adult.hpp models/field.hpp
+tools/model_pack.py tools/test_model_pack.py tools/test_model_loader.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl shaders/chain.hpp tools/crt.py
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
 shaders/upstream/GPL-2.0.txt shaders/upstream/README.md
