@@ -4,6 +4,7 @@
 #include <openssl/evp.h>
 #include <sys/file.h>
 #include <sys/wait.h>
+#include <signal.h>
 #include <unistd.h>
 #endif
 #include <filesystem>
@@ -86,11 +87,64 @@ void execute(vector<string> args) {
     execv(ptr[0], ptr.data());
     throw runtime_error("Cannot run " + args[0]);
 }
-int run(const vector<string> &args) {
+// Steam can interrupt both the launcher and SDL. Keep the launcher and
+// session lock alive until the player has flushed its card and closed the
+// window. Only the game uses this path, never preparation or compilers.
+struct StopSignals {
+    sigset_t watched{}, saved{};
+    bool active;
+
+    explicit StopSignals(bool watch) : active(watch) {
+        if (!active) return;
+        sigemptyset(&watched);
+        for (int sig : {SIGINT, SIGTERM, SIGCHLD})
+            sigaddset(&watched, sig);
+        if (sigprocmask(SIG_BLOCK, &watched, &saved))
+            throw runtime_error("Cannot monitor game shutdown");
+    }
+    void restore() {
+        if (active) sigprocmask(SIG_SETMASK, &saved, nullptr);
+        active = false;
+    }
+    ~StopSignals() { restore(); }
+
+    bool wait(pid_t pid, int &status) {
+        bool stopping = false;
+        for (;;) {
+            pid_t done = waitpid(pid, &status, WNOHANG);
+            if (done == pid) return stopping;
+            if (done < 0 && errno != EINTR) throw runtime_error("Cannot wait for the game");
+            // Keep a bounded poll in case an inherited SIGCHLD disposition
+            // suppresses the notification. Do not perform I/O in a handler.
+            const timespec timeout{1, 0};
+            int sig = sigtimedwait(&watched, nullptr, &timeout);
+            if (sig < 0 && errno != EINTR && errno != EAGAIN) throw runtime_error("Cannot monitor game signals");
+            if (!stopping && (sig == SIGINT || sig == SIGTERM)) {
+                stopping = true;
+                kill(pid, sig);
+                cerr << "[exit] Steam stop requested, waiting for player" << endl;
+            }
+        }
+    }
+};
+int run(const vector<string> &args, bool watch = false) {
+    StopSignals signals(watch);
     auto pid = fork();
     if (pid < 0)
         throw runtime_error("Could not create worker");
     if (!pid) {
+        if (watch) {
+            // A launcher started by a background shell can inherit SIG_IGN.
+            // SDL only installs its graceful quit handler for default signals.
+            struct sigaction defaults{};
+            defaults.sa_handler = SIG_DFL;
+            sigemptyset(&defaults.sa_mask);
+            if (sigaction(SIGINT, &defaults, nullptr) || sigaction(SIGTERM, &defaults, nullptr))
+                _exit(127);
+            sigdelset(&signals.saved, SIGINT);
+            sigdelset(&signals.saved, SIGTERM);
+        }
+        signals.restore();
         try {
             execute(args);
         } catch (exception &e) {
@@ -99,6 +153,12 @@ int run(const vector<string> &args) {
         _exit(127);
     }
     int status;
+    if (watch) {
+        const bool stopping = signals.wait(pid, status);
+        const int code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+        cerr << "[exit] player closed, status " << code << endl;
+        return stopping && code == 86 ? 0 : code;
+    }
     while (waitpid(pid, &status, 0) < 0)
         if (errno != EINTR)
             throw runtime_error("Worker failed");
@@ -157,7 +217,7 @@ int main(int argc, char **argv) try {
                     "dq5 --language TARGET --import-card-from SOURCE (experimental, empty target only)\n"
                     "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
-                    "[--fullscreen] [--r3-speed]\n"
+                    "[--fps 60|30] [--fullscreen] [--r3-speed]\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
                  << "    [--models | --model SLUG] [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
@@ -290,7 +350,7 @@ int main(int argc, char **argv) try {
         return 5;
     }
     auto disc = library.slot(ed) / "disc.iso", player = library.slot(ed) / playName;
-    string mode = "native", crtPreset, layout;
+    string mode = "native", crtPreset, layout, fps;
     const vector<string> filters{"hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced"};
     bool wide = true, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
     bool kana = false;
@@ -312,7 +372,13 @@ int main(int argc, char **argv) try {
             wide = true;
         else if (arg == "--compat")
             wide = false;
-        else if (arg == "--ui-layout") {
+        else if (arg == "--fps") {
+            if (!fps.empty() || i+1 == options.size())
+                throw invalid_argument("Choose one render rate, 60 or 30.");
+            fps = options[++i];
+            if (fps != "60" && fps != "30")
+                throw invalid_argument("Render rate must be 60 or 30.");
+        } else if (arg == "--ui-layout") {
             if (!layout.empty() || i + 1 >= options.size())
                 throw invalid_argument("Choose one UI layout: wide or compat.");
             layout = options[++i];
@@ -419,6 +485,21 @@ int main(int argc, char **argv) try {
     if (!importFrom.empty()) {
         importCard(data / "saves" / importFrom / "card.ps2", card);
         return 0;
+    }
+    // A deletion can follow several saves in one session. Index its exact
+    // pre-delete image by digest alongside the ordinary startup backups.
+    auto pending = save / "before-delete";
+    if (!fs::is_symlink(pending) && fs::is_directory(pending)) {
+        for (const auto &file : fs::directory_iterator(pending)) {
+            if (file.is_symlink() || !file.is_regular_file() || file.path().extension() != ".ps2" ||
+                file.file_size() != 0x840000 || fs::hard_link_count(file.path()) != 1) continue;
+            fs::create_directories(backups);
+            auto sum = hashFile(file.path());
+            auto dest = backups / (sum + ".ps2");
+            if (fs::is_symlink(dest)) continue;
+            if (!fs::exists(dest)) fs::rename(file.path(), dest);
+            else if (fs::is_regular_file(dest) && hashFile(dest) == sum) fs::remove(file.path());
+        }
     }
     if (listing) {
         cout << "Profile " << save << endl;
@@ -541,6 +622,7 @@ int main(int argc, char **argv) try {
     put("PS2_VU_LIVE", profile / "vu");
     put("PS2_SPU2_KON_LATE", "1");
     put("PS2_WINDOW_TITLE", "Dragon Quest V [" + language + "]");
+    put("DQ5_FPS", fps.empty() ? "60" : fps);
     put("DQ5_EXP_MULTIPLIER", expRate);
     put("DQ5_GOLD_MULTIPLIER", goldRate);
     put("DQ5_GAME_SPEED", speed);
@@ -598,6 +680,8 @@ int main(int argc, char **argv) try {
         put("BIANCA_FONT_DISC", library.slot(ed) / "disc.iso");
         put("BIANCA_FONT_LANGUAGE", language);
     }
+    put("DQ5_PC_MENU", "1");
+    put("BIANCA_COMMAND_FONT", root / "fonts.bft");
     put("DQ5_LANGUAGE", language);
     put("DQ5_LANGUAGES", menu);
     put("DQ5_LANGUAGE_FILE", library.choice());
@@ -644,10 +728,29 @@ int main(int argc, char **argv) try {
 #ifdef _WIN32
     // The runtime takes its own card lock. The session lock remains held throughout play.
     CloseHandle(cardLock);
-    return run(args);
 #else
-    execute(args);
+    close(cardLock);
 #endif
+    // Only the confirmed Return to main menu command requests a fresh boot.
+    // Keep the session lock, but never load a snapshot again on restart.
+#ifndef _WIN32
+    const bool steam = !env("SteamGameId").empty() &&
+                       (env("SteamDeck") == "1" || !env("GAMESCOPE_WAYLAND_DISPLAY").empty());
+    if (steam) put("BIANCA_STEAM_HANDOFF", "1");
+    else unsetenv("BIANCA_STEAM_HANDOFF");
+#endif
+    for (;;) {
+#ifdef _WIN32
+        int status = run(args);
+#else
+        int status = run(args, steam);
+#endif
+        if (status != 86) return status;
+        if (resume) {
+            args.resize(args.size()-2);
+            resume = false;
+        }
+    }
 } catch (const invalid_argument &e) {
     cout << "wrong-input game " << e.what() << endl;
 #ifdef _WIN32

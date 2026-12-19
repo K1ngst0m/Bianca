@@ -4,11 +4,11 @@ root=$(cd -- "$(dirname -- "$0")" && pwd -P)
 build="$root/.local/run/build"
 
 usage() {
-    printf '%s\n' 'Bianca · v0.1.1-preview (Linux x86-64)' \
+    printf '%s\n' 'Bianca · v0.1.2-preview (Linux x86-64)' \
         '  ./dq5 doctor                       Check local build requirements' \
         '  ./dq5 prepare "/path/to/disc.iso"  Build from your ISO or CHD' \
         '  ./dq5 list                         Show registered editions' \
-        '  ./dq5 [--language ja|zh|en] [--mode hd|240p|240i] [--wide] [--crt]' \
+        '  ./dq5 [--language ja|zh|en] [--mode hd|240p|240i] [--wide] [--crt] [--fps 60|30]' \
         '  ./dq5 [--exp 1..8] [--gold 1..8] [--game-speed 1..8]' \
         '  F1 boosts and CRT presets   F3 CRT   hold F4 battle speed   F5 save   F8 load'
 }

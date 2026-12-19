@@ -18,13 +18,13 @@
   }],
   "prepare": {
     "label": "Verify the disc and build Bianca offline",
-    "program": ["DQ5-v0.1.1-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.1.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-15", "{data}/game/library-15", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-24", "{data}/game/library-24", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.1.1-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.1.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--data={data}"]
   },
   "settings": [
@@ -50,6 +50,11 @@
         {"label": "Wide layout", "args": ["--ui-layout", "wide"]},
         {"label": "Compatibility layout", "args": ["--ui-layout", "compat"]}
       ]
+    },
+    {
+      "id": "fps", "label": "Rendering frame rate", "in": "args",
+      "help": "Render an extra pose between game updates. Music, input and battle timing stay at the original speed.",
+      "choices": [{"label": "60 FPS", "args": ["--fps", "60"]}, {"label": "30 FPS (original)", "args": ["--fps", "30"]}]
     },
     {
       "id": "crt", "label": "CRT filter (F3)", "in": "args",

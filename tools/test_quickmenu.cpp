@@ -1,7 +1,10 @@
 // Build against the patched host. No disc, window or physical controller required.
-// c++ -std=c++20 -I "$host" tools/test_quickmenu.cpp "$host/quickmenu.cpp" -o test_quickmenu
+// c++ -std=c++20 -I "$host" -I "$host/../runtime/include" tools/test_quickmenu.cpp "$host/quickmenu.cpp" -o
+// test_quickmenu
 #include "quickmenu.hpp"
 #include "stick_map.hpp"
+#include "../pc/title.hpp"
+#include "../pc/music.hpp"
 #include <cassert>
 #include <tuple>
 
@@ -44,55 +47,231 @@ static void resume_controls() {
 }
 
 static void panel_bounds(int w, int h) {
+    using C = quickmenu::Command;
+    using S = quickmenu::Values::LanguageState;
     quickmenu::Menu menu;
     quickmenu::Picture picture;
     quickmenu::Values v;
-    v.language = "Language: < Chinese >  Playing";
+    v.language = "Chinese";
     v.crt = "CRT-Guest-Advanced";
+    v.at_title = true;
     auto bounds = [&] {
         menu.draw(w, h, v, picture);
+        assert(picture.x >= 0 && picture.x + picture.width <= w);
+        assert(picture.y >= 0 && picture.y + picture.height <= h);
         return std::tuple(picture.x, picture.y, picture.width, picture.height);
     };
-    for (const auto hint : {"Enter/A: set next start (separate card)   Esc: cancel",
-                            "Use Last used in Game Settings to enable F1.",
-                            "Game Settings > Change > Set Up with this disc"}) {
-        v.language_hint = hint;
-        menu.open();
-        auto expected = bounds();
-        for (int n = 0; n < 18; ++n) {
-            if (menu.side() == quickmenu::Command::language) break;
-            menu.move(1);
+    menu.open(true);
+    auto expected = bounds();
+    assert(menu.choose() == C::none);
+    for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen, C::ui_layout, C::fullscreen}) {
+        assert(menu.side() == cmd && menu.choose() == cmd);
+        assert(bounds() == expected);
+        if (cmd == C::scale) {
+            auto previous = picture.rgba;
+            for (int scale : {2, 3, 4, 1}) {
+                v.scale_next = scale;
+                assert(bounds() == expected && previous == picture.rgba);
+                v.scale_now = scale;
+                assert(bounds() == expected && previous != picture.rgba);
+                previous = picture.rgba;
+            }
         }
-        assert(menu.side() == quickmenu::Command::language);
-        assert(bounds() == expected);
-        menu.move(1);
-        assert(menu.side() == quickmenu::Command::scale);
-        // Live scale changes must redraw the row without resizing the panel.
-        // Changing just the next-start setting must leave the label alone.
-        v.scale_now = v.scale_next = 1;
-        assert(bounds() == expected);
-        auto previous = picture.rgba;
-        for (int scale : {2, 3, 4, 1}) {
-            v.scale_next = scale;
-            assert(bounds() == expected && previous == picture.rgba);
-            v.scale_now = scale;
+        if (cmd == C::ui_layout) {
+            auto previous = picture.rgba;
+            v.wide_ui = false;
             assert(bounds() == expected && previous != picture.rgba);
-            previous = picture.rgba;
         }
-        menu.move(3);
-        assert(menu.side() == quickmenu::Command::widescreen);
         menu.move(1);
-        assert(menu.side() == quickmenu::Command::ui_layout);
-        assert(menu.choose() == quickmenu::Command::ui_layout);
+    }
+    assert(menu.back());
+    menu.move(1);
+    menu.choose();
+    assert(menu.side() == C::language && menu.choose() == C::set_language);
+    for (auto state : {S::locked, S::missing, S::current, S::saved, S::importable, S::failed}) {
+        v.language_state = state;
         assert(bounds() == expected);
-        previous = picture.rgba;
-        v.wide_ui = !v.wide_ui;
-        assert(bounds() == expected && previous != picture.rgba);
-        menu.close();
+    }
+    v.key_rows.resize(26, {"L3", "Shift"});
+    menu.move(1);
+    for (bool edit : {false, true}) {
+        assert(menu.choose() == C::change_keys && menu.on_keys_page());
+        assert(bounds() == expected);
+        assert(menu.choose() == (edit ? C::key_edit : C::none));
+        assert(menu.capturing() == edit);
+        menu.stop_capture();
+        menu.move(25);
+        assert(bounds() == expected && menu.key_row() == 25);
+        if (edit) {
+            menu.move(1);
+            assert(menu.choose() == C::none);
+            assert(menu.choose() == C::key_defaults);
+        }
+        assert(menu.back());
+        menu.move(1);
+    }
+    assert(menu.back());
+    menu.move(1);
+    menu.choose();
+    for (auto cmd : {C::exp, C::gold, C::speed}) {
+        assert(menu.side() == cmd);
+        menu.move(1);
+    }
+    assert(menu.back());
+    menu.move(1);
+    menu.choose();
+    for (auto cmd : {C::sound, C::music, C::effects, C::text_speed}) {
+        assert(menu.side() == cmd && menu.choose() == cmd);
+        menu.move(1);
+    }
+    assert(menu.back());
+    menu.move(1);
+    assert(menu.choose() == C::resume);
+    menu.open();
+    assert(menu.choose() == C::resume);
+    menu.move(1);
+    assert(menu.choose() == C::save);
+    menu.move(1);
+    assert(menu.choose() == C::load);
+    menu.move(-4);
+    assert(menu.choose() == C::none && menu.quit_armed());
+    menu.move(-1);
+    assert(!menu.quit_armed());
+    menu.move(1);
+    assert(menu.choose() == C::none && menu.choose() == C::title);
+    menu.move(1);
+    assert(menu.choose() == C::none && menu.choose() == C::quit);
+    for (bool wide : {false, true}) {
+        for (bool retro : {false, true}) {
+            v.wide_ui = true;
+            v.widescreen = wide;
+            v.retro = retro;
+            menu.open(true);
+            bounds();
+            books::Commands title;
+            title.loaded = true;
+            books::display = books::View{books::home, books::settings, 1, 2, 0}.pack();
+            quickmenu::Picture home;
+            title.draw(w, h, home, wide, 0, retro);
+            assert(home.x == picture.x && home.y == picture.y);
+            // The same four rows, padding and split must land on the same pixels.
+            int x = title.left + title.width / 2;
+            for (int i = 0; i < 5; ++i) {
+                int y = title.rowY(i);
+                assert(menu.select_at(x, y));
+                assert(menu.select_at(x, y + title.step - 1));
+            }
+            assert(!menu.select_at(x, title.rowY(4) - title.gap / 2));
+            assert(menu.select_at(x, title.rowY(2) + title.step / 2));
+            menu.choose();
+            assert(menu.side() == C::exp);
+            bounds();
+            assert(menu.select_at(w / 2, title.rowY(1) + title.step / 2));
+            assert(menu.side() == C::gold);
+            assert(!menu.select_at(0, 0));
+            books::display = 0;
+        }
     }
 }
 
+// At each boost the guest generates several batches for every batch consumed.
+// Check the exact sequence and phase, not just its pitch or average loudness.
+static void music_clock() {
+    music::Stream stream;
+    constexpr int volume[4] = {16384, 0, 0, 16384};
+    for (int speed = 1; speed <= 8; ++speed) {
+        stream.begin();
+        int phase = 0;
+        for (int n = 0; n < 64; ++n) {
+            for (int k = 0; k < speed; ++k) {
+                int16_t l[32], r[32];
+                for (int i = 0; i < 32; ++i) {
+                    l[i] = 2 * (++phase % 10000);
+                    r[i] = -l[i];
+                }
+                stream.feed(l, r, 32, volume);
+            }
+            int16_t mix[64] = {};
+            stream.paused = true;
+            stream.mix(mix, 32);
+            assert(mix[0] == 0 && mix[63] == 0);
+            stream.paused = false;
+            stream.mix(mix, 32);
+            if (n > 32)
+                for (int i = 0; i < 32; ++i) {
+                    assert(std::abs(mix[2 * i] - (32 * n + i + 1)) <= 1);
+                    assert(mix[2 * i + 1] == -mix[2 * i]);
+                }
+        }
+        stream.reset();
+        int16_t tail[64]{};
+        stream.mix(tail, 32);
+        for (auto i : tail)
+            assert(!i);
+    }
+}
+
+// No font bank is required. The same geometry is used for every language.
+static void adventure_books(int w, int h, bool wide) {
+    using namespace books;
+    static_assert(Layout::x16(16 * 16) == Layout::split * 16);
+    static_assert(Layout::x16(496 * 16) == Layout::end * 16);
+    static_assert(Layout::left + Layout::width < Layout::split);
+    static_assert(Layout::rowCenter(6) < Layout::top + 200);
+    Commands c;
+    c.loaded = true;
+    quickmenu::Picture frame;
+    auto draw = [&](View v, unsigned ticks) {
+        display = v.pack();
+        assert(view().pack() == v.pack());
+        c.draw(w, h, frame, wide, ticks);
+        assert(frame.x >= 0 && frame.y >= 0 && frame.x + frame.width <= w && frame.y + frame.height <= h);
+    };
+    const View title{home, books::select, 42, 0, 0};
+    draw(title, 250);
+    const auto first = frame.rgba;
+    const int x = c.left + c.width / 2;
+    for (int i = 0; i < 6; ++i)
+        assert(c.hit(x, c.rowY(i) + c.step / 2) == unsigned(i + 1));
+    assert(!c.hit(x, c.rowY(4) - c.gap / 2));
+    assert(!c.hit(c.left - 1, c.top));
+    assert(!selectable(create, title));
+    assert(!selectable(resume, {home, create, 0, 1, 0}));
+    draw(title, 750);
+    assert(first != frame.rgba);
+    auto origin = std::make_pair(c.left, c.top);
+    draw({list, books::select, 42, 0, 1, 7}, 750);
+    assert(view().parent() && view().journal());
+    assert(std::make_pair(c.left, c.top) == origin);
+    auto last = frame.rgba;
+    // The 222 active lines of Retro occupy 222/240 of the output.
+    c.draw(w, h, frame, wide, 750, true);
+    assert(c.left > origin.first && c.top > origin.second);
+    assert(c.hit(c.left + c.width / 2, c.rowY(5) + c.step / 2) == 6);
+    draw({list, books::select, 42, 0, 1, 1}, 750);
+    assert(last != frame.rgba);
+    draw({list, manage, 42, 0, 8, 7, 2}, 750);
+    assert(view().row == 7 && view().choice == 2);
+    draw({list, resume, 42, 0, 12}, 750);
+    assert(!view().parent() && !view().journal());
+    display = 0;
+}
+
 int main() {
+    books::Cursor cursor;
+    assert(cursor.move(0, 100, 40, 0) == 100);
+    assert(cursor.move(0, 140, 40, 16) == 100);
+    assert(cursor.move(0, 140, 40, 32) > 100 && cursor.at(32) < 140);
+    assert(cursor.move(0, 140, 40, 88) == 140);
+    assert(cursor.move(1, 120, 40, 96) == 120);
+    assert(cursor.move(1, 280, 40, 112) == 280);
+    for (bool wide : {false, true}) {
+        adventure_books(1280, 800, wide);
+        adventure_books(1920, 1080, wide);
+        adventure_books(640, 480, wide);
+    }
+    music_clock();
+    panel_bounds(640, 480);
     resume_controls();
     panel_bounds(1280, 800);
     panel_bounds(1920, 1080);

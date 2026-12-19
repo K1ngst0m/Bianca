@@ -10,7 +10,7 @@ Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Se
 
 ## Download the player
 
-Get [v0.1.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.1-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.1.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.2-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.1.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.1-prev
 **Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.1.1-preview-Linux-x64.AppImage
-./DQ5-v0.1.1-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.1.2-preview-Linux-x64.AppImage
+./DQ5-v0.1.2-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -83,9 +83,19 @@ For a small translation, create `languages/x-example/` in the player data folder
 
 Select the pack through F1 or `./dq5 --language x-example`. Keep mods and the kana option off. Each pack version gets its own card and cache. Select the original language to return. This format cannot replace an executable or resize resources. Use the corresponding full disc for the supported Chinese and English translations.
 
+## Main menu
+
+Select an adventure log directly. Bianca handles the memory card slot for you.
+
+- **Resume adventure** opens the most recently written adventure log in the current profile. **Choose a log** starts on that same page and row. Use Left and Right to turn pages.
+- **New adventure** is selected on an empty card. Finish naming the hero to save in the first unused book. **Settings → New adventures** lets you set stereo or mono, music, effects and text speed for new adventures. Existing logs keep their own settings.
+- **Manage logs** lets you delete a book. Confirm in the game. Bianca backs up the whole card before deletion and cancels if that fails. See **Protect your progress** below to restore it.
+- At a church, choose the book directly and confirm any overwrite. Card slots are automatic.
+- **F1 → Main menu** asks before discarding unsaved progress. **Quit game** closes the player. The opening plays normally. Press Start or Tab to skip when available.
+
 ## Controls
 
-Press Tab to skip skippable intros and F11 to toggle full screen. In the **F1 menu**, Enter or A/Cross selects an item and Esc or B/Circle goes back. The game itself uses Circle to confirm.
+Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or Select + Start takes you to the same window when the field menu is available. Use the regular game buttons here. Enter or B/Circle confirms, Esc or A/Cross goes back, and Left or Right changes a value. The title screen has its own Settings command.
 
 | In game | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -98,22 +108,22 @@ Press Tab to skip skippable intros and F11 to toggle full screen. In the **F1 me
 | L1 and R1 | Z and C | Left and right bumpers |
 | Toggle the selected CRT filter | F3 | — |
 | Speed up battles | Hold F4 | Hold R3 with `--r3-speed` |
-| Open runtime menu | F1 | Hold Select and press Start |
+| Open field settings | F1 | Hold Select and press Start |
 
-Use F1 to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
+Use **F1 → Controls** to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
 
-F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Audio speeds up and rises in pitch. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. Effects follow the action. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
 
 ## Boosts
 
-In **F1**, use Left and Right on the three **Boosts** rows. Each defaults to 1×. Choose any whole number through 8×. The game page in RecompLauncher remembers your settings. F1 changes apply until you quit.
+Open **F1 → Boosts**, then use Left and Right. Each defaults to 1×. Choose any whole number through 8×. The game page in RecompLauncher remembers your settings. F1 changes apply until you quit.
 
 - **EXP** (`--exp 2`) and **Gold** (`--gold 3`) multiply rewards from won battles before the game awards them. Change these before the final hit. Turning boosts off keeps rewards you already earned.
-- **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Sound also speeds up. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
+- **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Streamed music stays at normal speed. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
 
 ## Protect your progress
 
-Use the in-game adventure log at a church for lasting progress. Older snapshots are build-specific. Start this update from a normal save. Format a new card in the game when prompted. Before moving your data, exit the game and copy the entire `saves/` folder.
+Use the in-game adventure log at a church for lasting progress. Older snapshots are build-specific. Start this update from a normal save. A new, blank card is initialized automatically. Before moving your data, exit the game and copy the entire `saves/` folder.
 
 The player checks these locations in order. The first one set wins.
 
@@ -133,17 +143,18 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
+- **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Game speed, combat and music are independent of this setting.
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
 - **CRT** defaults to off. The default filter is [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
-- **F1 → Aspect** switches between Widescreen (default, `--wide`) and Compatibility 4:3 (`--compat`). Movies, the world atlas and unsupported scenes stay at 4:3.
+- **F1 → Picture → Aspect** switches between Widescreen (default, `--wide`) and Compatibility 4:3 (`--compat`). Movies, the world atlas and unsupported scenes stay at 4:3.
 - **[HD game text](docs/hd-ui.md)** is on by default. Chinese dialogue uses rounded lettering and proportional spacing. Status numbers keep their columns.
-- **F1 → UI layout** changes the HUD without changing the camera. Wide layout (default) keeps the opening commands at the top left throughout slot selection, naming and sound setup. During play it spreads the battle cards, anchors menus to the sides and widens dialogue boxes without stretching text. Compatibility layout keeps the HUD centered. Unrecognized panels use their original positions.
+- **F1 → Picture → Menu** changes the HUD without changing the camera. Wide layout (default) keeps the opening commands at the top left while choosing a book or naming a hero. During play it spreads the battle cards, anchors menus to the sides and widens dialogue boxes without stretching text. Compatibility layout keeps the HUD centered. Unrecognized panels use their original positions.
 - Change either setting while playing with Left or Right. The layout is remembered per profile. To override it at launch, use `--ui-layout wide` or `--ui-layout compat`. In RecompLauncher, choose **Last used** to follow F1.
 
 ### CRT presets
 
-Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In-game changes last until you quit.
+Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In-game changes last until you quit.
 
 | Filter | Start with |
 | --- | --- |

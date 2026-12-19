@@ -21,7 +21,7 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 15 checks `ready-15`, `library-15`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-15` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 24 checks `ready-24`, `library-24`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-24` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
 
 ## Check CRT filters
 
@@ -52,7 +52,7 @@ See [NOTICE](NOTICE) for credits and [component sources](SOURCES.md) for the exa
 
 ## Existing Steam Deck shortcut
 
-For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then falls back to `recomplauncher/DQ5-v0.1.1-preview-Linux-x64.AppImage`. Both use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
+For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then falls back to `recomplauncher/DQ5-v0.1.2-preview-Linux-x64.AppImage`. Both use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
 
 Keep the complete AppImage. Its mounted `version`, executable, shaders, libraries and offline compiler must stay together. Copying a single `dq5` executable over a different extracted package produces a player/toolchain mismatch. After updating the package, use `bin/recomplauncher --prepare` while the game is closed to rebuild retained editions and regenerate their verified completion markers. Preserve the existing saves and caches. Avoid editing a marker to claim another build is installed.
 

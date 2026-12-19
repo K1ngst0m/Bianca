@@ -71,6 +71,43 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
     battle.insert(header.size(), "#include \"rewards.hpp\"\n");
     writeText(rewards, battle);
     fs::copy_file(tools / "rewards.hpp", gen / "rewards.hpp");
+    // Keep the binding identical to tools/projection.py. The two list
+    // builders initialize the page and cursor after the final row (42).
+    auto books = [&](const char *unit, const char *entry, const char *a, const char *b, bool list) {
+        Path path = gen / unit;
+        string text = readText(path);
+        text.erase(remove(text.begin(), text.end(), '\r'), text.end());
+        for (auto pc : {entry, a, b}) {
+            if (!pc) continue;
+            string mark = string("L_00") + pc + ":\n";
+            auto pos = text.find(mark);
+            if (pos == string::npos || text.find(mark, pos+1) != string::npos)
+                throw runtime_error("Adventure log binding mismatch");
+            string prefix = list && pc != entry ? "if (c.r[17].w[0] == 41) " : "";
+            text.insert(pos + mark.size(), "    " + prefix + "dq5_books(0x" + pc +
+                        ", c.r[" + (pc == entry ? "4" : "16") + "].w[0]);\n");
+        }
+        writeText(path, "extern \"C\" void dq5_books(unsigned,unsigned);\n" + text);
+    };
+    books("unit_0071.cpp", "644010", "644470", "644DB0", true);
+    books("unit_0072.cpp", "648220", "6482B8", nullptr, false);
+    auto tactics = [&](const char *unit, std::initializer_list<const char *> sites, const string &action) {
+        Path path = gen / unit;
+        string text = readText(path);
+        text.erase(remove(text.begin(), text.end(), '\r'), text.end());
+        for (auto pc : sites) {
+            string mark = string("L_00") + pc + ":\n";
+            auto pos = text.find(mark);
+            if (pos == string::npos || text.find(mark, pos+1) != string::npos)
+                throw runtime_error("Field command binding mismatch");
+            string call = string("dq5_tactics(0x") + pc + ")";
+            text.insert(pos + mark.size(), "    " + (string(pc) == "4E11B0" ? call + ";" : "if (" + call + ") " + action) + "\n");
+        }
+        writeText(path, "extern \"C\" bool dq5_tactics(unsigned);\n" + text);
+    };
+    tactics("unit_0017.cpp", {"4DD4EC", "4DD638"}, "c.r[2].d[0] = 1;");
+    tactics("unit_0018.cpp", {"4E10D4", "4E11B0"}, "{ c.r[17].d[0] = 6; c.r[2].d[0] = 1; }");
+    tactics("unit_0019.cpp", {"4E69C8", "4E6A04"}, "goto L_004E6C48;");
     const Path unit = gen / "unit_0085.cpp";
     auto code = readText(unit);
 #ifdef _WIN32

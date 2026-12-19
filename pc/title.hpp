@@ -1,0 +1,357 @@
+#pragma once
+#include "menu.hpp"
+#include "ps2/os.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <fstream>
+#include <string_view>
+#include <vector>
+
+namespace books {
+// Native-resolution DQ-style windows. These use dedicated open-font masks,
+// so no translated disc strings or raster captures are needed for the host.
+namespace labels {
+enum Id : unsigned {
+    none = 22, ascii,
+#define BIANCA_LABEL(key, ...) key,
+#include "words.hpp"
+#undef BIANCA_LABEL
+    count
+};
+inline const char *english(unsigned id) {
+    static constexpr const char *words[] = {
+#define BIANCA_LABEL(key, en, ...) en,
+#include "words.hpp"
+#undef BIANCA_LABEL
+    };
+    return id > ascii && id < count ? words[id-ascii-1] : "";
+}
+}
+// Shared title, settings and book geometry. Round the row pitch once,
+// then use that same integer for text, cursor, borders and mouse targets.
+struct Grid {
+    int w, h, canvas, tall;
+    float scale;
+    int cap, step, gap, left, top, width, pad, font;
+    int x(int pos) const { return (w - canvas) / 2 + (pos * canvas + 256) / 512; }
+    int y(int pos) const { return (h - tall) / 2 + (pos * tall + 224) / 448; }
+    int px(int n) const { return std::max(1, int(n * scale + .5f)); }
+    Grid(int w, int h, bool wide, bool retro) : w(w), h(h) {
+        // Match the 222 active lines of the 240-line Retro viewport.
+        int viewport = std::min(w, h * (wide ? 16 : 12) / 9);
+        canvas = std::max(1, retro ? (viewport * 222 + 120) / 240 : viewport);
+        tall = canvas * 9 / 16;
+        scale = canvas / 1280.f;
+        cap = px(11);
+        step = px(41);
+        gap = 2 * cap + px(3);
+        left = x(Layout::left);
+        top = y(Layout::top) + cap;
+        width = x(Layout::left + Layout::width) - left;
+        pad = px(44);
+        font = px(34);
+    }
+};
+// Only animate a single step in the same list. Input, hit testing and the
+// selected item change immediately. Page changes and wrapping snap to place.
+struct Cursor {
+    int panel = -1, target = 0;
+    unsigned start = 0, last = 0;
+    float from = 0;
+    float at(unsigned now) const {
+        const float t = std::min(1.f, (now - start) / 72.f);
+        return target + (from - target) * (1 - t) * (1 - t);
+    }
+    float move(int id, int y, int pitch, unsigned now) {
+        if (panel != id || now - last > 100 || std::abs(y - target) > pitch + 1) {
+            from = float(y);
+            start = now;
+        } else if (y != target) {
+            from = at(now);
+            start = now;
+        }
+        last = now;
+        target = y;
+        panel = id;
+        return at(now);
+    }
+};
+struct Commands {
+    Cursor cursor;
+    struct Glyph {
+        float advance;
+        std::array<unsigned char, 16384> mask;
+    };
+    std::vector<Glyph> line[labels::count];
+    int left = 0, top = 0, width = 0, step = 0, gap = 0;
+    bool loaded = false;
+    void read() {
+        loaded = true;
+        auto path = ps2::os::env("BIANCA_COMMAND_FONT");
+        if (path.empty())
+            path = ps2::os::env("BIANCA_HD_UI");
+        std::ifstream f(ps2::os::path(path), std::ios::binary);
+        struct Entry {
+            unsigned id, offset;
+            float advance;
+            unsigned flags;
+        };
+        unsigned header[3];
+        if (!f.read((char *)header, 12) || header[0] != 0x31544642 || header[1] > 32768 || header[2] > 65536)
+            return;
+        std::vector<Entry> rows(header[2]);
+        if (!f.seekg(12 + 16384ull * header[1]).read((char *)rows.data(), rows.size() * 16))
+            return;
+        auto l = ps2::os::env("DQ5_LANGUAGE");
+        unsigned group = l == "zh" ? 5 : l == "ja" ? 6 : 4;
+        for (auto r : rows) {
+            if ((r.id >> 16) != group)
+                continue;
+            unsigned i = (r.id & 65535) / 128;
+            if (i >= labels::count || (r.id & 127) != line[i].size() || r.offset >= header[1] ||
+                !(r.advance >= 2 && r.advance <= 18))
+                break;
+            Glyph g;
+            g.advance = r.advance / 16;
+            if (!f.seekg(12 + 16384ull * r.offset).read((char *)g.mask.data(), 16384))
+                break;
+            line[i].push_back(g);
+        }
+        for (int i = 0; i < 19; ++i)
+            if (line[i].empty()) {
+                for (auto &v : line)
+                    v.clear();
+                break;
+            }
+    }
+    int rowY(int i) const { return top + i * step + (i >= 4 ? gap : 0); }
+    unsigned hit(int x, int y) const {
+        if (x >= left && x < left + width)
+            for (int i = 0; i < 6; ++i)
+                if (y >= rowY(i) && y < rowY(i) + step)
+                    return i + 1;
+        return 0;
+    }
+    float measure(unsigned id) const {
+        if (line[id].empty())
+            return id >= 21 ? 19.f : id < 6 ? 9.f : 13.f;
+        float sum = 0;
+        for (const auto &g : line[id])
+            sum += g.advance;
+        return sum + .15f;
+    }
+
+    int commandFont(const Grid &grid) const {
+        int unit = grid.font;
+        int width = grid.width - grid.pad - grid.px(12);
+        for (unsigned i = 0; i < 6; ++i)
+            unit = std::min(unit, int(width / measure(i)));
+        return std::max(1, unit);
+    }
+
+    struct Ink {
+        quickmenu::Picture &p;
+        // All drawing coordinates are in physical window pixels.
+        void dot(int x, int y, int r, int g, int b, int a = 255) {
+            x -= p.x;
+            y -= p.y;
+            if (unsigned(x) < unsigned(p.width) && unsigned(y) < unsigned(p.height))
+                p.rgba[y * p.width + x] = r | (g << 8) | (b << 16) | (unsigned(a) << 24);
+        }
+        void gray(int x, int y, int value) { dot(x, y, value, value, value); }
+        // A rounded silver lip with a dark outside keyline and an inset shadow.
+        void frame(int x0, int y0, int w, int h, float scale, bool dim = false) {
+            const float r = std::max(3.f, 8.f * scale);
+            const float stroke = std::max(2.f, 5.75f * scale);
+            for (int y = 0; y < h; ++y) {
+                float dy = std::max(0.f, r - std::min(y, h - 1 - y));
+                for (int x = 0; x < w; ++x) {
+                    float dx = std::max(0.f, r - std::min(x, w - 1 - x));
+                    float d = r - (dx && dy ? std::sqrt(dx * dx + dy * dy) : dx + dy);
+                    if (d < -.5f)
+                        continue;
+                    float edge = std::min(d - .75f * scale, stroke - d);
+                    float coverage = std::clamp(edge / std::max(1.f, 1.35f * scale) + .38f, 0.f, 1.f);
+                    // Catch the light at the outer rim and shade the inner wall.
+                    float bevel = std::clamp((d / stroke - .39f) * 2.3f, 0.f, 1.f);
+                    int value = int(coverage * (1.f - bevel * .27f) * (dim ? 164.f : 239.f));
+                    gray(x0 + x, y0 + y, value);
+                }
+            }
+        }
+
+        // A horizontal, faceted blade. Sample the silhouette at subpixel
+        // positions so the hilt and bevel survive a small Deck viewport.
+        void pointer(float tip, float cy, float scale, bool active, unsigned ticks) {
+            scale = std::max(.36f, scale);
+            if (active)
+                tip += scale * 2.5f * std::sin(ticks * .0062831853f);
+            constexpr unsigned outline = 0x4a270c;
+            auto shade = [](float x, float y) -> unsigned {
+                const float a = std::abs(y);
+                if (x < -45 || x > 0 || a > 12)
+                    return 0;
+                if (x >= -26 && a <= std::min(5.f, -x * .49f)) {
+                    if (a > std::min(4.f, -x * .49f - 1.f))
+                        return outline;
+                    if (a < .8f)
+                        return 0xfffee4;
+                    if (a > 3.f)
+                        return y < 0 ? 0xffef9c : 0xb36b16;
+                    return y < 0 ? 0xffd456 : 0xe59619;
+                }
+                float guard = x + 27.f - a * a * .026f;
+                if (std::abs(guard) <= 3.f) {
+                    if (a > 10.7f || std::abs(guard) > 2.f)
+                        return outline;
+                    if (a < 3.f)
+                        return y < 0 ? 0xffef98 : 0xe89110;
+                    return guard < 0 ? 0xffda58 : 0xd38221;
+                }
+                if (x < -38 && a + std::abs(x + 41.5f) < 5.f)
+                    return a > 3 || x < -44 ? outline : y < 0 ? 0xffe488 : 0xce7f16;
+                if (x >= -39 && x < -27 && a < 3)
+                    return a > 2 ? outline : y < 0 ? 0xf5b942 : 0x99521c;
+                return 0;
+            };
+            for (int y = int(cy - 13 * scale); y <= cy + 13 * scale; ++y)
+                for (int x = int(tip - 46 * scale); x <= tip; ++x) {
+                    int r = 0, g = 0, b = 0, n = 0;
+                    for (int j = 0; j < 4; ++j)
+                        for (int i = 0; i < 4; ++i) {
+                            auto c = shade((x + (i + .5f) / 4 - tip) / scale, (y + (j + .5f) / 4 - cy) / scale);
+                            if (!c)
+                                continue;
+                            r += c >> 16;
+                            g += c >> 8 & 255;
+                            b += c & 255;
+                            ++n;
+                        }
+                    if (!n)
+                        continue;
+                    int a = n * 255 / 16;
+                    if (active)
+                        dot(x, y, r / n, g / n, b / n, a);
+                    else {
+                        int v = (r + 2 * g + b) / (6 * n);
+                        dot(x, y, v, v, v, a);
+                    }
+                }
+        }
+    };
+
+    void text(Ink ink, unsigned id, int x, int center, int unit, int tone, std::string_view dynamic = {}) const {
+        int y = center - unit / 2;
+        if (line[id].empty()) {
+            quickmenu::Menu::fallback(ink.p, x - ink.p.x, y - ink.p.y, unit, tone, id);
+            return;
+        }
+        float pen = float(x);
+        const bool ascii = id == labels::ascii;
+        for (size_t i = 0; i < (ascii ? dynamic.size() : line[id].size()); ++i) {
+            const unsigned code = ascii ? unsigned((unsigned char)dynamic[i]) - 32u : 0u;
+            const auto &glyph = line[id][ascii ? (code < 95 ? code : '?' - 32) : i];
+            int start = int(pen + .5f);
+            for (int j = 0; j < unit; ++j)
+                for (int k = 0; k < unit; ++k) {
+                    int sum = 0;
+                    for (int v = 0; v < 4; ++v)
+                        for (int u = 0; u < 4; ++u)
+                            sum += glyph.mask[((j * 128 + v * 32 + 16) / unit) * 128 + (k * 128 + u * 32 + 16) / unit];
+                    if (sum) {
+                        const int px = start + k - ink.p.x, py = y + j - ink.p.y;
+                        if (unsigned(px) >= unsigned(ink.p.width) || unsigned(py) >= unsigned(ink.p.height))
+                            continue;
+                        auto &dst = ink.p.rgba[py * ink.p.width + px];
+                        int c = std::max(int(dst & 255), sum * tone / (255 * 16));
+                        dst = 0xff000000u | (c * 0x10101u);
+                    }
+                }
+            pen += unit * glyph.advance;
+        }
+    }
+
+    void draw(int w, int h, quickmenu::Picture &out, bool wide, unsigned ticks, bool retro = false) {
+        if (!loaded)
+            read();
+        const auto v = view();
+        const bool main = v.page == home, parent = v.parent();
+        const Grid grid(w, h, wide, retro);
+        const auto scale = grid.scale;
+        const int canvas = grid.canvas, cap = grid.cap;
+        auto x = [&](int pos) { return grid.x(pos); };
+        auto y = [&](int pos) { return grid.y(pos); };
+        auto px = [&](int n) { return grid.px(n); };
+        left = grid.left;
+        top = grid.top;
+        step = grid.step;
+        gap = grid.gap;
+        width = grid.width;
+        int unit = grid.font;
+        auto begin = [&](int l, int t, int r, int b) {
+            out.x = std::clamp(l, 0, std::max(0, w - 1));
+            out.y = std::clamp(t, 0, std::max(0, h - 1));
+            out.width = std::max(1, std::min(w, r) - out.x);
+            out.height = std::max(1, std::min(h, b) - out.y);
+            out.rgba.assign(size_t(out.width) * out.height, 0);
+        };
+        Ink ink{out};
+        if (main || parent) {
+            const int pad = grid.pad;
+            const int bottom = rowY(5) + step + cap;
+            const int hint = v.page == scan ? 13 : v.item == manage ? 22 : 21;
+            const int hintWidth = std::min(px(1100), std::max(px(574), int(measure(hint) * unit) + px(80)));
+            const bool explain = parent && ((v.row && !v.choice) || v.page == scan);
+            const int hintY = y(355);
+            begin(left - px(19), top - cap,
+                  parent ? std::max(w / 2 + hintWidth / 2 + 1, x(v.choice ? 328 : Layout::split) + px(52))
+                         : left + width,
+                  explain    ? hintY + px(84)
+                  : v.choice ? y(297)
+                             : bottom);
+            ink.frame(left, top - cap, width, 4 * step + cap * 2, scale, parent);
+            ink.frame(left, rowY(4) - cap, width, 2 * step + cap * 2, scale, parent);
+            unit = commandFont(grid);
+            for (unsigned i = 0; i < 6; ++i) {
+                int cy = rowY(i) + step / 2;
+                int tone = selectable(i, v) ? (parent ? (v.item == i ? 209 : 149) : 255) : (parent ? 66 : 107);
+                text(ink, i, left + pad, cy, std::max(1, unit), tone);
+                if (v.item == i)
+                    ink.pointer(left + pad - px(6), main ? cursor.move(0, cy, step, ticks) : float(cy), scale, main, ticks);
+            }
+            if (v.journal() && v.choice)
+                ink.pointer(x(318), y(v.choice == 1 ? 248 : 271), scale * .9f, true, ticks);
+            if (v.journal() && v.row) {
+                int cy = y(Layout::rowCenter(v.row - 1));
+                int pitch = y(Layout::rowCenter(1)) - y(Layout::rowCenter(0));
+                ink.pointer(x(Layout::split) + px(32), v.choice ? float(cy) : cursor.move(1, cy, pitch, ticks),
+                            scale * .88f, !v.choice, ticks);
+            }
+            if (explain) {
+                ink.frame((w - hintWidth) / 2, hintY, hintWidth, px(84), scale);
+                const int font = std::max(1, std::min(px(33), int((hintWidth - px(48)) / measure(hint))));
+                text(ink, hint, (w - int(measure(hint) * font)) / 2, hintY + px(42), font, 255);
+            }
+            return;
+        }
+        const bool title = v.page == name || v.page == list;
+        unsigned id = v.page == name                      ? 11
+                      : v.page == list || v.page == error ? v.message
+                      : v.page == load                    ? 6
+                      : v.page == save                    ? 7
+                      : v.page == erase                   ? 16
+                      : v.page == saved                   ? 17
+                      : v.page == deleted                 ? 18
+                                                          : 13;
+        unit = std::max(1, std::min(unit, int((canvas - px(210)) / measure(id))));
+        const int boxWidth = int(measure(id) * unit) + px(52);
+        const int x0 = title ? left : (w - boxWidth) / 2;
+        const int y0 = title ? top - cap : (h - step) / 2 - cap;
+        begin(x0, y0, x0 + boxWidth, y0 + step + 2 * cap);
+        ink.frame(x0, y0, boxWidth, step + cap * 2, scale);
+        text(ink, id, x0 + px(26), y0 + cap + step / 2, unit, 255);
+    }
+};
+inline Commands commands;
+} // namespace books

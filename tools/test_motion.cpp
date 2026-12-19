@@ -1,0 +1,139 @@
+// c++ -std=c++20 -I "$runtime/include" -I "$runtime/src" tools/test_motion.cpp -o test_motion
+// The renderer uses the real GS triangle setup. No game data or GPU required.
+#include "gs/gpu/setup.hpp"
+#include "ps2/os.hpp"
+#include "../pc/motion.hpp"
+#include <cassert>
+
+using namespace ps2::gs;
+namespace m = ps2::gs::gpu::motion;
+using U = std::uint32_t;
+
+static Vertex point(U x, U y, U z = 100) {
+    Vertex p{};
+    p.x = x * 16;
+    p.y = y * 16;
+    p.z = z;
+    p.q = 1;
+    return p;
+}
+
+static void draw(U bp, U x) {
+    U setup[40]{}, rec[28]{}, sample[28]{};
+    setup[1] = bp;
+    setup[2] = 8;
+    setup[10] = 511u << 16;
+    setup[11] = 447u << 16;
+    rec[1] = 1;
+    rec[3] = 511u | (447u << 16);
+    Vertex clear[] = {point(0, 0, 1), point(512, 448, 1)};
+    assert(m::sample(sample, rec, setup, clear, 0, 0, 2, false, false));
+    assert(sample[2] == 2048 && sample[3] == rec[3] + 2048);
+    Vertex p[] = {point(x, 0), point(x + 7, 0), point(x, 10)};
+    rec[1] = 0;
+    rec[2] = x;
+    rec[3] = x + 7 + (10 << 16);
+    assert(m::sample(sample, rec, setup, p, 0, 0, 2, false, false));
+    assert(rec[2] == x && p[0].x == x * 16);
+    if (x == 16) assert(std::bit_cast<float>(sample[4]) == 13.f);
+}
+
+int main() {
+    // A 1/4096-grid UV can straddle a half step on the old 512 grid.
+    const float u = 451.f / 1024;
+    assert(m::uv(u - 1e-7f) == m::uv(u + 1e-7f));
+    assert(m::uv(u) != m::uv(u + 1.f / 4096));
+
+    // A camera pan must not drag a stationary-on-screen party member.
+    m::Pose pose;
+    Vertex actor[] = {point(10, 12), point(14, 12), point(10, 18)};
+    Vertex wall[] = {point(50, 12), point(54, 12), point(50, 18)};
+    pose.add(10, actor, 3);
+    pose.add(20, wall, 3);
+    assert(pose.match(10, actor, 3, wall)->x == actor[0].x);
+    assert(pose.match(20, actor, 3, wall)->x == wall[0].x);
+    assert(!pose.match(20, actor, 3, nullptr));
+    // The nearer limb in depth wins even if the other projects closer.
+    Vertex step[] = {point(11, 12), point(15, 12), point(11, 18)};
+    pose.add(30, step, 3);
+    for (auto &v : actor) v.z = 105;
+    pose.add(30, actor, 3);
+    for (auto &v : actor) v.z = 100;
+    assert(pose.match(30, actor, 3, nullptr)->x == step[0].x);
+
+    // A static surface swings by 40 pixels, well outside the local UV
+    // search. Reconstruct its previous position even with no old triangle.
+    float camera[80]{};
+    camera[0] = camera[5] = camera[10] = camera[15] = 1;
+    camera[16] = camera[21] = camera[27] = camera[32] = camera[37] = 1;
+    camera[64] = 40;
+    camera[69] = -40;
+    camera[74] = 1;
+    camera[30] = 100;
+    m::Camera view;
+    view.read(1, camera);
+    m::Orbit orbit;
+    orbit.advance(view);
+    assert(!orbit.active);
+    camera[12] = 1;
+    view.read(1, camera);
+    orbit.advance(view);
+    assert(orbit.active);
+    auto current = point(100, 80);
+    Vertex old{};
+    assert(orbit.project(current, old) && old.x == 60 * 16 && old.y == current.y);
+    m::between(current, old, true);
+    assert(current.x == 80 * 16);
+    current.z = 10;
+    assert(!orbit.project(current, old)); // unrelated depth pass
+    camera[12] = 0;
+    view.read(2, camera);
+    orbit.advance(view);
+    assert(!orbit.active); // scene cut
+    camera[0] = -1;
+    view.read(2, camera);
+    orbit.advance(view);
+    assert(!orbit.active); // abrupt turn
+    camera[27] = 0;
+    view.read(2, camera);
+    assert(!view.id);
+
+    m::reset();
+    draw(0, 10);
+    m::select(0);
+    assert(!m::secondary(0));
+    m::finish(0, 1);
+    draw(4096, 16);
+    m::select(4096);
+    assert(m::secondary(4096) && !m::secondary(0));
+    m::select(4096); // repaint
+    assert(m::secondary(4096));
+    m::finish(4096, 2);
+    m::select(4096);
+    assert(!m::secondary(4096));
+    draw(0, 18);
+    m::finish(0, 4); // sparse capture
+    m::select(0);
+    assert(!m::secondary(0));
+    draw(4096, 66); // same material, different actor
+    m::select(4096);
+    assert(!m::secondary(4096));
+    auto a = point(30, 30), b = point(0, 0);
+    a.q = 2;
+    a.s = 1;
+    m::between(a, b, true);
+    assert(a.x == 160 && a.y == 160 && a.s / a.q == .5f);
+    // A clipped sliver may have nonzero area but cover no sample.
+    m::reset();
+    draw(0, 10);
+    draw(4096, 11);
+    U setup[40]{}, rec[28]{}, out[28]{};
+    setup[1] = 4096;
+    setup[2] = 8;
+    setup[10] = (511u << 16) | 18u;
+    setup[11] = 447u << 16;
+    Vertex p[] = {point(11, 0), point(18, 0), point(11, 10)};
+    assert(!m::sample(out, rec, setup, p, 0, 0, 1, false, false));
+    m::reset();
+    assert(!m::secondary(4096));
+}

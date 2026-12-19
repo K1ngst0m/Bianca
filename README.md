@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/4b23fe80-2c1f-421a-80ec-0c2410d80816
 
-**[Download v0.1.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.1-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Linux-x64.AppImage)
+**[Download v0.1.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.2-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.2-preview/DQ5-v0.1.2-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.2-preview/DQ5-v0.1.2-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.2-preview/DQ5-v0.1.2-preview-Linux-x64.AppImage)
 
 ## Play
 
@@ -14,16 +14,19 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 - **Linux** · Extract the tar.zst, run `./dq5 --prepare --game="disc.iso"`, then `./dq5`.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Games**, then choose **Set Up** and **Play**.
 
-Add each disc once (Japanese, English v1.2 DQ or Chinese patch). Use **F1** or RecompLauncher to switch languages on restart. Each has its own saves.
+Add each disc once (Japanese, English v1.2 DQ or Chinese patch). Choose the language for your next launch in Settings or RecompLauncher. Each has its own saves.
 
 ## Features
 
+- Resume your latest save or pick an adventure log directly.
+- Play at 60 FPS or choose the original 30 FPS.
+
 - Play in 2× HD, Retro 240p or 240i.
-- Choose from five CRT filters in **F1**. Toggle with **F3**.
+- Choose from five CRT filters in Settings. Toggle with **F3**.
 - Switch between widescreen and 4:3. Adjust the HUD separately.
 - Read sharper text in all three languages, with rounded Chinese lettering.
 - Remap keyboard, mouse and controller inputs.
-- Set EXP, gold and game speed separately from 1× to 8× in **F1**.
+- Set EXP, gold and game speed separately from 1× to 8× in Settings.
 - Hold **F4** for faster battles.
 - Swap adult Bianca’s [field model](docs/model-mods.md) without changing your save.
 

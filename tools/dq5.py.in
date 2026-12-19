@@ -96,6 +96,20 @@ def cards(profile, listing, restore):
         if not card.is_file() or card.stat().st_size != 0x840000:
             raise ValueError("unexpected memory card size, preserving it unchanged")
         current = sha(card)
+    pending = profile / "before-delete"
+    if not pending.is_symlink() and pending.is_dir():
+        for copy in pending.glob("*.ps2"):
+            if (copy.is_symlink() or not copy.is_file() or copy.stat().st_size != 0x840000
+                    or copy.stat().st_nlink != 1):
+                continue
+            backups.mkdir(exist_ok=True)
+            dest = backups / (sha(copy) + ".ps2")
+            if dest.is_symlink():
+                continue
+            if not dest.exists():
+                copy.rename(dest)
+            elif dest.is_file() and sha(dest) == dest.stem:
+                copy.unlink()
     if listing:
         event("card", profile=str(profile), current=current)
         for path in sorted(backups.glob("*.ps2")):
@@ -147,6 +161,7 @@ CRT_PRESETS = ("hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "c
 
 
 def video(a, profile, env):
+    env["DQ5_FPS"] = a.fps
     if a.mode != "native":
         env["PS2_SCALE"] = "2" if a.mode == "hd" else "1"
     env.pop("DQ5_CRT_SHADER", None)
@@ -207,6 +222,7 @@ def main():
     p.add_argument("--keep-current-card", action="store_true",
                    help="allow --resume when the saved card differs or cannot be verified")
     p.add_argument("--mode", choices=["native", "hd", "240p", "240i"], default="native")
+    p.add_argument("--fps", choices=("60", "30"), default="60", help="WebGPU scene render rate (default 60, original 30)")
     p.add_argument("--ui-layout", choices=("wide", "compat"), help="position menus independently of the scene camera")
     aspect = p.add_mutually_exclusive_group()
     aspect.add_argument("--compat", action="store_true", help="start in original 4:3")
@@ -408,7 +424,18 @@ def main():
             env["DQ5_IMPORT_HINT"] = "Quit and use ./dq5 prepare DISC"
             save(choice, lang + "\n")
         os.chdir(profile)
-        os.execve(runner, cmd, env)
+        if lang not in DIGESTS:
+            os.execve(runner, cmd, env)
+        env["DQ5_LANGUAGE"] = lang
+        env["DQ5_PC_MENU"] = "1"
+        env["BIANCA_COMMAND_FONT"] = str(WORK / "hd-ui/fonts.bft")
+        while True:
+            status = subprocess.call(cmd, env=env, pass_fds=(lock.fileno(),))
+            if status != 86:
+                sys.exit(status)
+            if "--load-state" in cmd:
+                index = cmd.index("--load-state")
+                del cmd[index:index + 2]
     with tempfile.TemporaryDirectory(dir=profile) as tmp:
         if a.capture:
             cmd += ["--frames-dir", tmp, "--frame-every", "0", "--frame-at", str(end)]

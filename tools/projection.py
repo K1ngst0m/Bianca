@@ -20,7 +20,45 @@ def bind_rewards(gen: Path):
     (gen / "rewards.hpp").write_bytes(Path(__file__).with_name("rewards.hpp").read_bytes())
 
 
+def bind_books(gen: Path):
+    for unit, hooks in (
+        ("0017", (("4DD4EC", "c.r[2].d[0] = 1;"), ("4DD638", "c.r[2].d[0] = 1;"))),
+        ("0018", (("4E10D4", "{ c.r[17].d[0] = 6; c.r[2].d[0] = 1; }"), ("4E11B0", ""))),
+        ("0019", (("4E69C8", "goto L_004E6C48;"), ("4E6A04", "goto L_004E6C48;"))),
+    ):
+        path = gen / f"unit_{unit}.cpp"
+        text = path.read_text()
+        if 'extern "C" bool dq5_tactics' in text:
+            continue
+        for pc, action in hooks:
+            mark = f"L_00{pc}:\n"
+            if text.count(mark) != 1:
+                raise ValueError(f"Missing field command hook {pc}")
+            call = f"dq5_tactics(0x{pc})"
+            text = text.replace(mark, mark + "    " + (f"if ({call}) {action}" if action else call + ";") + "\n")
+        path.write_text('extern "C" bool dq5_tactics(unsigned);\n' + text)
+
+    # Use the original task instances, including the church and ending.
+    for unit, hooks in (
+        ("0071", ((0x644010, 4), (0x644470, 16), (0x644DB0, 16))),
+        ("0072", ((0x648220, 4), (0x6482B8, 16))),
+    ):
+        path = gen / f"unit_{unit}.cpp"
+        text = path.read_text()
+        if 'extern "C" void dq5_books' in text:
+            continue
+        for pc, reg in hooks:
+            label = f"L_{pc:08X}:\n"
+            if text.count(label) != 1:
+                raise ValueError(f"Missing adventure log hook {pc:X}")
+            condition = "if (c.r[17].w[0] == 41) " if pc in (0x644470, 0x644DB0) else ""
+            call = f"    {condition}dq5_books(0x{pc:X}, c.r[{reg}].w[0]);\n"
+            text = text.replace(label, label + call)
+        path.write_text('extern "C" void dq5_books(unsigned,unsigned);\n' + text)
+
+
 def bind(elf: Path, gen: Path):
+    bind_books(gen)
     bind_rewards(gen)
     image = elf.read_bytes()
     ph = struct.unpack_from("<I", image, 28)[0]

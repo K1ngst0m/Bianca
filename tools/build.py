@@ -93,6 +93,12 @@ def build(args):
     if subprocess.check_output(["git", "-C", SRC, "rev-parse", "HEAD"], text=True).strip() != REV:
         raise ValueError("unexpected native runtime revision")
     runtime_patch()
+    pc_dir = SRC / "runtime/src/pc"
+    pc_dir.mkdir(exist_ok=True)
+    for src in (ROOT / "pc").glob("*.hpp"):
+        dest = pc_dir / src.name
+        if not dest.exists() or digest(src) != digest(dest):
+            shutil.copyfile(src, dest)
     shaders = ROOT / "shaders"
     for header in ("chain.hpp", "skin.hpp"):
         target = SRC / "runtime/src/gs/gpu" / header

@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.1.1-preview
+Bianca   /   Linux x64   /   v0.1.2-preview
 
 A Japanese PC playthrough reached the ending with boosts. This candidate
 has not been played end to end. Back up your saves before updating.
@@ -35,25 +35,36 @@ syncs progress or snapshots. Save to a new slot. Names may be unreadable or
 truncated. Use --kana with English and Japanese installed to fill missing kana
 in English. Turn off mods first. Allow room for one extra ISO.
 
-Open F1 and use Left or Right on the Boosts rows. EXP and Gold apply to battle
+Open F1 > Boosts, then use Left or Right. EXP and Gold apply to battle
 rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
 never stacks. Set each from 1x (default) to 8x, or launch with --exp 2 --gold 3
 --game-speed 2. The launcher remembers its choices. F1 boosts reset on exit.
 Turning boosts off keeps any rewards already earned.
 
+Resume adventure opens your most recent save. Choose a log
+starts on that book. At a church, pick a book and confirm any overwrite.
+New adventure uses the first empty book after naming. Set new game sound,
+volume and text speed in Settings > New adventures. Manage logs asks before deleting
+a book and backs up the whole card. Press Start or Tab to skip the opening when available.
+F1 > Main menu asks before leaving unsaved progress behind.
+
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
 or Circle/B. Cancel with Esc, Backspace, right mouse or Cross/A. Tab is Start.
-R examines. F1 opens the runtime menu. In this menu use Enter or Cross/A to select
-and Esc or Circle/B to go back. F11 toggles full screen. F3 toggles CRT.
-Select CRT in F1 and press Left or Right to switch for this session. To remember
+R examines. Open Plan > Settings in the field. F1 or Select + Start goes there
+when the field menu is available. Use Enter or Circle/B to select and Esc or
+Cross/A to go back. Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
+Select F1 > Picture > CRT and press Left or Right to switch for this session. To remember
 the filter, choose it in RecompLauncher. --crt starts with CRT-Hyllian. For
 --crt-preset use zfast-crt, crt-beans-fast-rgb, crt-beans-rgb or crt-guest-advanced.
-Hold F4 for faster battles with higher audio pitch. With --r3-speed R3 is reserved
+Hold F4 for faster battles. Streamed music stays at normal speed.
+Effects follow the action. With --r3-speed R3 is reserved
 for this too. A Vulkan presentation surface is required for Retro or CRT. Look
 for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
 fields on your current display. Widescreen and Wide layout are the defaults.
-F1 > Aspect switches the scene between widescreen and 4:3 (--wide or --compat).
-F1 > UI layout changes the menus without moving the camera. Wide layout keeps
+WebGPU defaults to 60 FPS. Use --fps 30 for the original motion or lower GPU load.
+This only changes rendering. Movies and scene cuts keep their original cadence.
+F1 > Picture > Aspect switches the scene between widescreen and 4:3 (--wide or --compat).
+F1 > Picture > Menu changes the menus without moving the camera. Wide layout keeps
 the opening menu at the top left and moves the HUD towards the sides.
 Use --ui-layout wide or --ui-layout compat. Movies, the world atlas and
 unrecognized scenes keep their proportions.

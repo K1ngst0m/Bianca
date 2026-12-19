@@ -15,6 +15,8 @@ git -C native fetch --depth=1 https://github.com/exoteric33/ps2-native-recomp.gi
 git -C native checkout -q --detach FETCH_HEAD
 git -C native apply "$root/tools/runtime.patch"
 cp "$root/shaders/chain.hpp" "$root/shaders/skin.hpp" native/runtime/src/gs/gpu/
+mkdir -p native/runtime/src/pc
+cp "$root"/pc/*.hpp native/runtime/src/pc/
 mkdir -p native/runtime/src/gs/models
 cp "$root"/models/*.hpp native/runtime/src/gs/models/
 # Never embed the developer's absolute path as a compiler fallback.

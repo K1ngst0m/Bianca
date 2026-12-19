@@ -3,6 +3,7 @@
 import argparse
 import functools
 import hashlib
+import json
 from pathlib import Path
 import struct
 import unicodedata
@@ -187,6 +188,63 @@ def characters(lang):
             yield key, text
 
 
+# Localized PC commands use the same faces as the game. Separate BFT
+# ranges keep these labels independent of the original disc encodings.
+COMMANDS = (
+    ('Resume adventure', '\u7ee7\u7eed\u5192\u9669', '\u524d\u56de\u306e\u7d9a\u304d\u304b\u3089'),
+    ('Choose a log', '\u9009\u62e9\u5192\u9669\u4e4b\u4e66', '\u5192\u967a\u306e\u66f8\u3092\u9078\u3076'),
+    ('New adventure', '\u5236\u4f5c\u5192\u9669\u4e4b\u4e66', '\u5192\u967a\u306e\u66f8\u3092\u3064\u304f\u308b'),
+    ('Manage logs', '\u6574\u7406\u5192\u9669\u4e4b\u4e66', '\u5192\u967a\u306e\u66f8\u3092\u6574\u7406\u3059\u308b'),
+    ('Settings', '\u6e38\u620f\u8bbe\u7f6e', '\u30b2\u30fc\u30e0\u306e\u8a2d\u5b9a'),
+    ('Quit game', '\u7ed3\u675f\u6e38\u620f', '\u30b2\u30fc\u30e0\u3092\u304a\u308f\u308b'),
+    ('Loading...', '\u6b63\u5728\u8bfb\u53d6\u2026', '\u30ed\u30fc\u30c9\u4e2d\u2026'),
+    ('Saving...', '\u6b63\u5728\u4fdd\u5b58\u2026', '\u30bb\u30fc\u30d6\u4e2d\u2026'),
+    ('Delete an adventure log', '\u5220\u9664\u5192\u9669\u4e4b\u4e66', '\u5192\u967a\u306e\u66f8\u3092\u6d88\u3059'),
+    ('No free space', '\u6ca1\u6709\u7a7a\u4f4d', '\u7a7a\u304d\u304c\u3042\u308a\u307e\u305b\u3093'),
+    ('Backup failed. Nothing deleted.', '\u5907\u4efd\u5931\u8d25\uff0c\u672a\u5220\u9664\u3002', '\u30d0\u30c3\u30af\u30a2\u30c3\u30d7\u5931\u6557\u3002\u524a\u9664\u3092\u4e2d\u6b62\u3057\u307e\u3057\u305f\u3002'),
+    ('Name your hero', '\u4e3a\u4e3b\u89d2\u8d77\u540d', '\u4e3b\u4eba\u516c\u306e\u540d\u524d'),
+    ('Select a save destination', '\u9009\u62e9\u4fdd\u5b58\u4f4d\u7f6e', '\u30bb\u30fc\u30d6\u5148\u3092\u9078\u3076'),
+    ('Reading adventure logs...', '\u6b63\u5728\u8bfb\u53d6\u5192\u9669\u4e4b\u4e66\u2026', '\u5192\u967a\u306e\u66f8\u3092\u78ba\u8a8d\u4e2d\u2026'),
+    ('No adventure logs', '\u5c1a\u65e0\u5192\u9669\u4e4b\u4e66', '\u5192\u967a\u306e\u66f8\u304c\u3042\u308a\u307e\u305b\u3093'),
+    ('Cannot read save data', '\u65e0\u6cd5\u8bfb\u53d6\u5b58\u6863', '\u30bb\u30fc\u30d6\u30c7\u30fc\u30bf\u3092\u8aad\u307f\u8fbc\u3081\u307e\u305b\u3093'),
+    ('Deleting...', '\u6b63\u5728\u5220\u9664\u2026', '\u524a\u9664\u4e2d\u2026'),
+    ('Adventure log saved', '\u5192\u9669\u4e4b\u4e66\u5df2\u4fdd\u5b58', '\u30bb\u30fc\u30d6\u3057\u307e\u3057\u305f'),
+    ('Adventure log deleted', '\u5df2\u5220\u9664\u5192\u9669\u4e4b\u4e66', '\u5192\u967a\u306e\u66f8\u3092\u6d88\u3057\u307e\u3057\u305f'),
+    ('Continue from log ', '\u7ee7\u7eed\u5192\u9669\u4e4b\u4e66 ', '\u5192\u967a\u306e\u66f8 '),
+    ('0123456789', '0123456789', '0123456789'),
+    ('Which adventure will you continue?', '\u8981\u4ece\u54ea\u672c\u5192\u9669\u4e4b\u4e66\u7ee7\u7eed\u5462\uff1f', '\u3069\u306e\u5192\u967a\u306e\u66f8\u3067\u3000\u5192\u967a\u3092\u3057\u307e\u3059\u304b\uff1f'),
+    ('Which adventure log will you erase?', '\u8981\u5220\u9664\u54ea\u672c\u5192\u9669\u4e4b\u4e66\u5462\uff1f', '\u3069\u306e\u5192\u967a\u306e\u66f8\u3092\u3000\u6d88\u3057\u307e\u3059\u304b\uff1f'),
+)
+
+
+def menu_labels():
+    yield from COMMANDS
+    alphabet = "".join(map(chr, range(32, 127)))
+    yield (alphabet,) * 3
+    path = Path(__file__).resolve().parents[1] / "pc/words.hpp"
+    for line in path.read_text(encoding="ascii").splitlines():
+        if line.startswith("BIANCA_LABEL("):
+            row = json.loads("[" + line.split(",", 1)[1][:-1] + "]")
+            if len(row) != 3 or not all(0 < len(s) < 128 for s in row):
+                raise ValueError(line)
+            yield row
+
+
+def command_glyphs():
+    for language in range(3):
+        font = (face("NotoSans", "Medium"), rounded, face("NotoSansCJK", "Regular"))[language]
+        height = int(font.size * 1.12)
+        middle = font.getbbox("H" if language == 0 else chr(0x56FD))
+        y = (height - middle[1] - middle[3]) // 2
+        for row, texts in enumerate(menu_labels()):
+            for i, char in enumerate(texts[language]):
+                ink = Image.new("L", (height, height))
+                ImageDraw.Draw(ink).text((0, y), char, font=font, fill=255)
+                advance = min(18, max(2, 16 * font.getlength(char) / height))
+                key = ((4 + language) << 16) | (128 * row + i)
+                yield key, ink.resize((128, 128), Image.Resampling.LANCZOS), advance
+
+
 def build(output, font):
     global rounded, base, cen
     if (
@@ -229,6 +287,13 @@ def build(output, font):
                 rows.append(
                     struct.pack("<IIfI", code + (style << 16), ids[key], step, flag)
                 )
+        for key, ink, advance in command_glyphs():
+            raw = ink.tobytes()
+            digest = hashlib.sha256(raw).digest()
+            if digest not in ids:
+                ids[digest] = len(ids)
+                f.write(raw)
+            rows.append(struct.pack("<IIfI", key, ids[digest], advance, 0))
         f.write(b"".join(rows))
         f.seek(4)
         f.write(struct.pack("<II", len(ids), len(rows)))
