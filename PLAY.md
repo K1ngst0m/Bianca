@@ -10,7 +10,7 @@ Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Se
 
 ## Download the player
 
-Get [v0.1.0-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.0-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.1.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.1-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.1.0-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.0-prev
 **Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.1.0-preview-Linux-x64.AppImage
-./DQ5-v0.1.0-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.1.1-preview-Linux-x64.AppImage
+./DQ5-v0.1.1-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -137,6 +137,7 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
 - **CRT** defaults to off. The default filter is [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
 - **F1 → Aspect** switches between Widescreen (default, `--wide`) and Compatibility 4:3 (`--compat`). Movies, the world atlas and unsupported scenes stay at 4:3.
+- **[HD game text](docs/hd-ui.md)** is on by default. Chinese dialogue uses rounded lettering and proportional spacing. Status numbers keep their columns.
 - **F1 → UI layout** changes the HUD without changing the camera. Wide layout (default) keeps the opening commands at the top left throughout slot selection, naming and sound setup. During play it spreads the battle cards, anchors menus to the sides and widens dialogue boxes without stretching text. Compatibility layout keeps the HUD centered. Unrecognized panels use their original positions.
 - Change either setting while playing with Left or Right. The layout is remembered per profile. To override it at launch, use `--ui-layout wide` or `--ui-layout compat`. In RecompLauncher, choose **Last used** to follow F1.
 

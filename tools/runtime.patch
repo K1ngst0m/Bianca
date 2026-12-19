@@ -869,16 +869,18 @@ index e45bb27..4b97d7d 100644
  void browser_yield();
  std::uint64_t frames_run();
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..32fa63d 100644
+index 432d5a2..5abf200 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,7 @@
++#include "../gs.hpp"
  #include "gpu.hpp"
++#include "skin.hpp"
 +#include "../models/pack.hpp"
  #include "hwdraw.hpp"
  #include "overlay.hpp"
  #include "setup.hpp"
-@@ -88,6 +89,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
+@@ -88,6 +91,10 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
  std::uint32_t g_frame_latency = 0;  // pictures the swap chain may keep in flight; 0 = the library's default (2)
  std::uint32_t g_surface_width = 0, g_surface_height = 0;
  WGPURenderPipeline g_blit = nullptr;
@@ -889,7 +891,16 @@ index 432d5a2..32fa63d 100644
  // PS2_BLIT_CHECK=<file>: a second present pass from that WGSL file (the blit to compare with, e.g. blit.wgsl before a change), drawn
  // with g_blit into two textures of the window's size after every timed present of a PS2_GPU_PROFILE window run; the bytes are compared
  // and a line "[blit-check]" says how many window pixels differ (a measuring aid for changes to blit.wgsl: they must give the same pixels)
-@@ -3807,6 +3812,8 @@ void ensure_capacity() {
+@@ -3531,6 +3538,8 @@ std::uint64_t queue_upload(const std::uint8_t *bytes, std::size_t size, std::uin
+     if (!source) offset = arena_append(bytes, n);
+     const std::uint32_t rec[11] = {im.dbp, im.dbw, im.dpsm, im.dsax, im.dsay, im.rrw, im.done, pixels, offset, lead_bits, im.bpp | source};
+     std::memcpy(op.rec, rec, sizeof rec);
++    if (n == 1024 && pixels == 256 && im.dbp == 0 && im.dpsm == 0 && im.dbw == 8 && im.rrw == 16 && im.total == 256 && !im.done)
++        op.rec[10] |= skin::ui.title(im.dsax, im.dsay, bytes);
+     const std::uint32_t first = im.done / im.rrw, last = (im.done + pixels - 1) / im.rrw;
+     op.range = region(im.dbp, im.dbw, im.dpsm, static_cast<int>(im.dsax), static_cast<int>(im.dsay + first), static_cast<int>(im.dsax + im.rrw - 1),
+                       static_cast<int>(im.dsay + last));
+@@ -3807,6 +3816,8 @@ void ensure_capacity() {
      if (changed || !g_group) rebuild_group();
  }
 
@@ -898,7 +909,7 @@ index 432d5a2..32fa63d 100644
  // The picture onto the window's texture: the blit (blit.wgsl) and the overlay panel, one render pass. With `pipeline` (PS2_BLIT_CHECK)
  // that present pass instead of g_blit, and no overlay.
  void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPassTimestampWrites *timestamps, WGPURenderPipeline pipeline = nullptr) {
-@@ -3819,13 +3826,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+@@ -3819,13 +3830,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
      rd.colorAttachmentCount = 1;
      rd.colorAttachments = &color;
      rd.timestampWrites = timestamps;
@@ -918,7 +929,7 @@ index 432d5a2..32fa63d 100644
      wgpuRenderPassEncoderDraw(rp, 3, 1, 0, 0);
      if (!pipeline && g_overlay.on && g_overlay.group && g_surface_width && g_surface_height) {
          // the panel's own rectangle, cut to the window (a window made smaller than the panel shows its top left part)
-@@ -3855,7 +3864,7 @@ void blit_check() {
+@@ -3855,7 +3868,7 @@ void blit_check() {
      WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
      for (int i = 0; i < 2; ++i) {
          WGPUTextureView v = wgpuTextureCreateView(tex[i], nullptr);
@@ -927,7 +938,7 @@ index 432d5a2..32fa63d 100644
          wgpuTextureViewRelease(v);
          WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
          src.texture = tex[i];
-@@ -3894,6 +3903,30 @@ void blit_check() {
+@@ -3894,6 +3907,30 @@ void blit_check() {
                  if (d && !differ++) fx = x, fy = y;
              }
          }
@@ -958,10 +969,13 @@ index 432d5a2..32fa63d 100644
          std::fprintf(stderr, "[blit-check] frame %llu: %llu of %u window pixels differ (largest %d, first at %u %u), picture hash %016llx, look %u\n",
                       static_cast<unsigned long long>(frame_count()), static_cast<unsigned long long>(differ), w * h, most, fx, fy,
                       static_cast<unsigned long long>(hash), post::g_blit[7]);
-@@ -5346,6 +5379,11 @@ bool init(Mode m) {
+@@ -5346,6 +5383,14 @@ bool init(Mode m) {
      std::vector<std::uint32_t> tables;
      swizzle_tables(tables);
      g_swizzle = tables;
++    if (m == Mode::primary && !hw::enabled() && os::env("PS2_GS_SHADER").empty()) {
++        skin::ui.install(tables);
++    }
 +    if (auto path = os::env("BIANCA_MODEL"); !path.empty()) {
 +        if (m == Mode::primary && !hw::enabled() && os::env("PS2_GS_SHADER").empty())
 +            model::load(os::path(path), tables);
@@ -970,7 +984,7 @@ index 432d5a2..32fa63d 100644
      if (!os::env("PS2_EXACT_SELFTEST").empty()) exact_selftest();
      g_tables = make_buffer(tables.size() * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
      wgpuQueueWriteBuffer(g_queue, g_tables, 0, tables.data(), tables.size() * 4);
-@@ -5553,7 +5591,7 @@ static bool compile_pipelines() {
+@@ -5553,7 +5598,7 @@ static bool compile_pipelines() {
      return true;
  }
 
@@ -979,7 +993,7 @@ index 432d5a2..32fa63d 100644
      if (g_image.active && !g_image.pending.empty()) flush_image();
      std::uint64_t attr = st.prim;
      if (!(st.prmodecont & 1u)) attr = (st.prim & 7u) | (st.prmode & ~7ull);
-@@ -5605,6 +5643,7 @@ void draw(const State &st, const Vertex *v, int count) {
+@@ -5605,6 +5650,7 @@ void draw(const State &st, const Vertex *v, int count) {
          // the corners, the edge rule and the box as vectors (setup.hpp; tests/draw_setup.cpp checks it against the scalar arithmetic)
          int box[4];
          if (!prim_setup::triangle(rec, box, v, ofx, ofy, samples, setup[10], setup[11], fst, iip)) return;
@@ -987,7 +1001,41 @@ index 432d5a2..32fa63d 100644
          minx = box[0];
          miny = box[1];
          maxx = box[2];
-@@ -6543,6 +6582,22 @@ bool attach_surface(const SurfaceTarget &target) {
+@@ -5614,13 +5660,16 @@ void draw(const State &st, const Vertex *v, int count) {
+     }
+     case 6: {
+         std::memset(rec, 0, sizeof rec);
+-        const float x0 = sx(v[0]), y0 = sy(v[0]), x1 = sx(v[1]), y1 = sy(v[1]);
++        float x0 = sx(v[0]), y0 = sy(v[0]), x1 = sx(v[1]), y1 = sy(v[1]);
++        rec[1] = 1;
++        skin::ui.mark(rec, c.tex0, attr, v);
++        if ((rec[1] >> 16) == 32784u)
++            skin::ui.typeset(rec, v[1], ps2::gs::present_frame(), c.scissor, x0, x1, y0, y1 - y0);
+         minx = std::max(0, std::max(scax0, static_cast<int>(std::ceil(std::min(x0, x1)))));
+         maxx = std::min(2047, std::min(scax1, static_cast<int>(std::ceil(std::max(x0, x1))) - 1));
+         miny = std::max(0, std::max(scay0, static_cast<int>(std::ceil(std::min(y0, y1)))));
+         maxy = std::min(2047, std::min(scay1, static_cast<int>(std::ceil(std::max(y0, y1))) - 1));
+         if (minx > maxx || miny > maxy) return;
+-        rec[1] = 1;
+         rec[4] = f2u(x0);
+         rec[5] = f2u(y0);
+         rec[6] = f2u(x1 - x0);
+@@ -5947,12 +5996,14 @@ void image_begin(const State &s) {
+     im.bpp = bits_per_pixel(im.dpsm);
+     im.id = ++g_image_ids ? g_image_ids : ++g_image_ids;
+     im.active = im.total != 0;
++    skin::ui.begin(im.dbp, im.dpsm, im.dsax, im.dsay, im.rrw, im.total);
+     if (stat::g_on && im.active) stat::upload(im.dbp, im.dbw, im.dpsm, static_cast<int>(im.dsax), static_cast<int>(im.dsay), im.rrw, im.total / im.rrw, static_cast<std::uint64_t>(im.total) * im.bpp / 8);
+ }
+
+ void image_data(const std::uint8_t *data, std::size_t bytes) {
+     Image &im = g_image;
+     if (!im.active) return;
++    if (im.dbp == 0x3f6c) skin::ui.upload(data, bytes);
+     if (im.pending.empty() && !im.lead_bits) {
+         const std::uint64_t used = queue_upload(data, bytes, 0);
+         const std::size_t whole = static_cast<std::size_t>(used / 8);
+@@ -6543,6 +6594,22 @@ bool attach_surface(const SurfaceTarget &target) {
      rd.fragment = &fragment;
      g_blit = wgpuDeviceCreateRenderPipeline(g_device, &rd);
      wgpuShaderModuleRelease(module);
@@ -1010,7 +1058,7 @@ index 432d5a2..32fa63d 100644
      if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
          std::string ref_text;
          if (std::FILE *f = os::open(path.c_str(), "rb")) {
-@@ -6772,9 +6827,9 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6772,9 +6839,9 @@ void set_scale(std::uint32_t new_scale) {
          const std::uint32_t param = display_params(g_last_src, current);
          push_display(g_last_src, current, param);
          const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -1022,7 +1070,7 @@ index 432d5a2..32fa63d 100644
          wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
          ++g_field;
          g_have_previous = true;
-@@ -6817,7 +6872,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
+@@ -6817,7 +6884,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
      const DisplayOverlay &o = src.overlay;
      const std::uint32_t words[29] = {src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby,
                                       static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height, g_surface_width, g_surface_height,
@@ -1031,7 +1079,7 @@ index 432d5a2..32fa63d 100644
      std::memcpy(key, words, sizeof words);
  }
 
-@@ -6833,7 +6888,11 @@ bool present(const DisplaySource &src) {
+@@ -6833,7 +6900,11 @@ bool present(const DisplaySource &src) {
      static const std::string skip_asked = os::env("PS2_PRESENT_SKIP");
      static const bool check_same = skip_asked == "check";  // PS2_PRESENT_SKIP=check: present every picture, but prove each "unchanged" call by reading the picture back
      static const bool skip_same = check_same || (skip_asked.empty() ? kSkipSamePictures : skip_asked != "0");
@@ -1044,7 +1092,7 @@ index 432d5a2..32fa63d 100644
          std::uint32_t key[29];
          picture_key(src, key);
          const std::uint64_t work = picture_work();
-@@ -6872,9 +6931,9 @@ bool present(const DisplaySource &src) {
+@@ -6872,9 +6943,9 @@ bool present(const DisplaySource &src) {
      const std::uint32_t param = display_params(src, current);
      push_display(src, current, param);
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -1056,7 +1104,7 @@ index 432d5a2..32fa63d 100644
      post::drain();  // the last picture is presented before this one's acquire
      std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
      post::g_blit_pending = true;
-@@ -7072,9 +7131,9 @@ bool present_again() {
+@@ -7072,9 +7143,9 @@ bool present_again() {
      // the same picture as the last present (its fields are still in the scratch buffer: the game draws nothing while it waits), with the
      // window's size and the picture look of now
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -1090,10 +1138,30 @@ index 336b5b7..8fb19f6 100644
  void image_data(const std::uint8_t *data, std::size_t bytes);
  void local_copy(const State &s);
 diff --git a/runtime/src/gs/gpu/gs.wgsl b/runtime/src/gs/gpu/gs.wgsl
-index a39071c..fdac48e 100644
+index a39071c..f24eea6 100644
 --- a/runtime/src/gs/gpu/gs.wgsl
 +++ b/runtime/src/gs/gpu/gs.wgsl
-@@ -891,6 +891,7 @@ override SHARP: u32 = 0u;
+@@ -378,6 +378,19 @@ fn upload(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(workgroup_id)
+             return;
+         }
+     }
++    let titleBlock=(data[r+10u]>>8u)&0x7fffffu;
++    if (titleBlock!=0u && psm==0u && SCALE>1u) {
++        let loc=locate(psm,data[r],data[r+1u],x,y);
++        for(var j=0u;j<SCALE;j++){
++            let ty=(y&15u)*4u+(4u*j+2u)/SCALE;
++            let row=tables[titleBlock*1024u+ty*16u+(x&15u)];
++            for(var i=0u;i<SCALE;i++){
++                let value=(row>>(((4u*i+2u)/SCALE)*8u))&255u;
++                atomicStore(&vram[loc.word*SCALE*SCALE+j*SCALE+i],(v&0xff000000u)|value*0x010101u);
++            }
++        }
++        return;
++    }
+     write_pixel(psm, data[r], data[r + 1u], x, y, v);
+ }
+
+@@ -891,6 +904,7 @@ override SHARP: u32 = 0u;
  override EDGE_CLAMP: bool = true;
  var<private> sharp_sprite: bool = false;
  var<private> upscaled_source: bool = false;
@@ -1101,10 +1169,21 @@ index a39071c..fdac48e 100644
 
  fn sharpen(f: f32) -> f32 {
      return clamp((f - 0.5) * f32(SCALE) * 0.5 * f32(SHARP) + 0.5, 0.0, 1.0);
-@@ -1231,6 +1232,34 @@ fn plot(s: Setup, x: i32, y: i32, k: u32, at: Attr) {
+@@ -916,6 +930,9 @@ fn sample_upscaled(s: Setup, uin: f32, vin: f32) -> u32 {
+ }
+
+ fn sample(s: Setup, uin: f32, vin: f32, k: u32) -> u32 {
++    if (material==16384u && SCALE>1u) {
++        return sample_upscaled(s,uin,vin);
++    }
+     if (rt_copy) {
+         return sample_scaled(s, uin, vin);
+     }
+@@ -1231,7 +1248,41 @@ fn plot(s: Setup, x: i32, y: i32, k: u32, at: Attr) {
      var g = i32(at.g);
      var b = i32(at.b);
      var a = i32(at.a);
+-    if (has(s, F_TME)) {
 +    // The host marks only validated replacement triangles. Material slots
 +    // are one-based. The last 12 table words describe four RGBA8 pages.
 +    if (material != 0u && material <= 4u && at.q > 0.0) {
@@ -1133,10 +1212,104 @@ index a39071c..fdac48e 100644
 +        b = clamp255(i32(rgb.b * 255.0));
 +        a = 128;
 +    }
-     if (has(s, F_TME)) {
++    if (material>=32768u){
++        let shade=select(1.9921875,1.28,(material==32784u || material==32785u) && max(at.r,max(at.b,at.g))<=40.);
++        r=clamp255(i32(at.r*shade*at.s));
++        g=clamp255(i32(at.g*shade*at.s));
++        b=clamp255(i32(at.b*shade*at.s));
++        a=i32(at.a*at.t+0.5);
++    } else if (has(s, F_TME)) {
          var u: f32;
          var v: f32;
-@@ -1509,6 +1538,7 @@ fn shade_at(p: u32, s: Setup, x: i32, y: i32, k: u32, px: f32, py: f32) {
+         var q = 1.0;
+@@ -1504,11 +1555,94 @@ fn edge_at(ax: f32, ay: f32, bx: f32, by: f32, qx: f32, qy: f32) -> f32 {
+     return select(w, -w, swap);
+ }
+
++// Resolve DQ window geometry in subpixel space. This runs before the GS
++// depth, transparency and colour tests, retaining fades and stack order.
++fn uiTex(base: u32, xy: vec2<i32>) -> f32 {
++    let pt=vec2<u32>(clamp(xy,vec2<i32>(0),vec2<i32>(127)));
++    let index=pt.x+128u*pt.y;
++    return f32((tables[base+index/4u]>>((index&3u)*8u))&255u)/255.0;
++}
++fn uiMask(base: u32, st: vec2<f32>) -> f32 {
++    let v=st*128.0-0.5;
++    let a=vec2<i32>(floor(v));
++    let t=fract(v);
++    let r=mix(uiTex(base,a),uiTex(base,a+vec2<i32>(1,0)),t.x);
++    let b=mix(uiTex(base,a+vec2<i32>(0,1)),uiTex(base,a+vec2<i32>(1,1)),t.x);
++    return mix(r,b,t.y);
++}
++// Local DQ page-turn icon. The silver face sits above a short dark edge.
++fn uiPageDistance(p: vec2<f32>) -> f32 {
++    let head = max(6.0 - p.x, (abs(p.y - 7.25) + 0.92 * (p.x - 13.55)) * 0.736);
++    let stem = max(abs(p.y - 7.25) - 2.60, abs(p.x - 5.00) - 3.55);
++    return min(head, stem);
++}
++fn uiPageArrow(p: vec2<f32>, aa: f32) -> vec2<f32> {
++    let light = vec2<f32>(0.55, 0.83);
++    let edge = uiPageDistance(p);
++    let tilt = clamp((uiPageDistance(p + light * 0.16) -
++                      uiPageDistance(p - light * 0.16)) / 0.32, -1., 1.);
++    let bevel = smoothstep(-0.76, -0.06, edge);
++    let face = mix(0.91, 0.79 - 0.21 * tilt, bevel);
++    let front = 1.0 - smoothstep(-aa, aa, edge);
++    // Composite in sprite space. The game still modulates the entire icon
++    // as one unit, including while it flashes above a transparent window.
++    let stepBack = vec2<f32>(1.22, 1.62);
++    let side = min(edge, uiPageDistance(p - stepBack * 0.44));
++    let shade = uiPageDistance(p - stepBack);
++    let wall = (1.0 - smoothstep(-aa, aa, side)) * (1.0 - front);
++    let drop = (1.0 - smoothstep(-0.38-aa, 0.26+aa, shade)) * 0.83 * (1.0 - front - wall);
++    let opacity = front + wall + drop;
++    let color = front * face + wall * 0.39 + drop * 0.215;
++    return vec2<f32>(color / max(0.0001, opacity), opacity);
++}
++fn uiPaint(kind: u32, base: u32, local: vec2<f32>, extent: vec2<f32>) -> vec2<f32> {
++    let unit=local/extent;
++    if(kind==16u || kind==17u){
++        let ratio=select(vec2<f32>(1.),vec2<f32>(120./126.,124./113.),kind==17u);
++        let point=(unit-0.5)*ratio+0.5;
++
++        // Integrate a small sample footprint. No filtering of console ink.
++        let d=ratio*vec2<f32>(0.25/f32(SCALE))/extent;
++        let o=vec2<f32>(d.x,-d.y);
++        let coverage=(uiMask(base,point-d)+uiMask(base,point+d)+uiMask(base,point-o)+uiMask(base,point+o))*.25;
++        return vec2<f32>(1.,coverage);
++    }
++    if(kind==14u){return vec2<f32>(0.,1.);}
++    let aa=0.65/f32(SCALE);
++    if(kind==13u){
++        return vec2<f32>(0.73,1.0-smoothstep(0.8-aa,0.8+aa,abs(local.y-8.0)));
++    }
++    if(kind>=10u) {
++        // Menu triangle, page arrow and the small downward continuation.
++        let p=unit*16.0;
++        var sd=max(3.6-p.x,abs(p.y-8.0)+0.75*(p.x-12.7));
++        if(kind==11u){return uiPageArrow(p, aa);}
++        if(kind==12u){sd=max(5.0-p.y,0.86*abs(p.x-8.0)+p.y-12.0);}
++        return vec2<f32>(1.,1.0-smoothstep(-aa,aa,sd));
++    }
++    // Nine-slice window. Work in original corner units, with straight
++    // edges independent of the length of the lists and animated clips.
++    let col=(kind-1u)%3u;
++    let row=(kind-1u)/3u;
++    var q=unit*16.;
++    if(col==2u){q.x=16.-q.x;}
++    if(row==2u){q.y=16.-q.y;}
++    if(col==1u){q.x=16.;}
++    if(row==1u){q.y=16.;}
++    let corner=vec2<f32>(6.0)-q;
++    let rim=length(max(corner,vec2<f32>(0.)))+min(max(corner.x,corner.y),0.)-3.20;
++    let fg=1.0-smoothstep(1.28-aa,1.28+aa,abs(rim));
++    let key=1.0-smoothstep(2.27-aa,2.27+aa,abs(rim));
++    let paint=mix(0.17,0.79 - 0.125 * smoothstep(0.,1.5,abs(rim)),fg);
++    return vec2<f32>(paint,key);
++}
++
+ fn shade_at(p: u32, s: Setup, x: i32, y: i32, k: u32, px: f32, py: f32) {
+     rt_copy = false;
      // word 1: the kind of shape in the low byte, bit 8 when the texture is an upscaled picture the GS drew (gpu.cpp, kUpscaledSource)
      let kind = data[p + 1u] & 0xFFu;
      upscaled_source = (data[p + 1u] & 0x100u) != 0u;
@@ -1144,6 +1317,33 @@ index a39071c..fdac48e 100644
      var at: Attr;
      sharp_sprite = false;
      switch kind {
+@@ -1677,6 +1811,11 @@ fn shade_at(p: u32, s: Setup, x: i32, y: i32, k: u32, px: f32, py: f32) {
+                 ux = clamp(ux, ax, max(ax, ceil(max(x0, x0 + dx)) - 1.0));
+                 uy = clamp(uy, ay, max(ay, ceil(max(y0, y0 + dy)) - 1.0));
+             }
++            if (material==16384u && SCALE>1u){
++                // Bound the footprint to this shard, not to the last
++                // low-resolution texel. Keep all subpixels of the copy.
++                ux=px+0.5/f32(SCALE);uy=py+0.5/f32(SCALE);
++            }
+             var tx = 0.0;
+             var ty = 0.0;
+             if (dx != 0.0) {
+@@ -1686,7 +1825,13 @@ fn shade_at(p: u32, s: Setup, x: i32, y: i32, k: u32, px: f32, py: f32) {
+                 ty = (uy - y0) / dy;
+             }
+             let c = vertex_attr(p, 1u);
+-            at = Attr(c.x, c.y, c.z, c.w, lerp1(a.x, b.x, tx), lerp1(a.y, b.y, ty), b.z, b.w, data[p + 24u]);
++            if(material>=32768u){
++                let pos=vec2<f32>(px-x0,py-y0)+vec2<f32>(0.5/f32(SCALE));
++                let ink=uiPaint(material-32768u,data[p+25u],pos,vec2<f32>(dx,dy));
++                at=Attr(c.x,c.y,c.z,c.w,ink.x,ink.y,b.z,b.w,data[p+24u]);
++            } else {
++                at = Attr(c.x, c.y, c.z, c.w, lerp1(a.x, b.x, tx), lerp1(a.y, b.y, ty), b.z, b.w, data[p + 24u]);
++            }
+         }
+         case 2u {
+             let x0 = fat(p + 4u);
 diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
 index 9392958..ce092e1 100644
 --- a/runtime/src/gs/gs.cpp

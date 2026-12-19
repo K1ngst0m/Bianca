@@ -19,7 +19,7 @@ class DeckLaunch(unittest.TestCase):
             (base / 'recomplauncher').mkdir()
             entry = base / 'bin/recomplauncher'
             shutil.copy2(SOURCE, entry)
-            image = base / 'recomplauncher/DQ5-v0.1.0-preview-Linux-x64.AppImage'
+            image = base / 'recomplauncher/DQ5-v0.1.1-preview-Linux-x64.AppImage'
             image.write_text('#!/usr/bin/env python3\nimport json,os,sys\n'
                              'print(json.dumps({"args":sys.argv[1:],"cwd":os.getcwd(),'
                              '"data_env":os.getenv("RECOMPLAUNCHER_DATA"),'

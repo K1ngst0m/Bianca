@@ -179,7 +179,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.1.0-preview-Linux-x64"
+    stem = "DQ5-v0.1.1-preview-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()
@@ -196,7 +196,7 @@ def verify(folder, previous=None):
         subprocess.run([image, "--appimage-extract"], cwd=base, check=True, stdout=subprocess.DEVNULL)
         unpacked = base / "squashfs-root"
         subprocess.run(["diff", "-qr", tree, unpacked], check=True)
-        prohibited = {".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
+        prohibited = {".bhd", ".credits", ".msf", ".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
                       ".py", ".jpg", ".bmp", ".ppm", ".png", ".sav", ".log"}
         files = 0
         for f in tree.rglob("*"):
@@ -217,7 +217,7 @@ def verify(folder, previous=None):
         verify_compiler(tree, base)
         if (tree/"AppRun").read_bytes() != (tree/"dq5").read_bytes():
             raise ValueError("AppRun and dq5 differ")
-        for entry in ("NOTICE", "PLAY.txt", "licenses/ubuntu/packages.txt",
+        for entry in ("fonts.bft", "licenses/ui-fonts.txt", "NOTICE", "PLAY.txt", "licenses/ubuntu/packages.txt",
                       "licenses/ps2-native-recomp.txt", "licenses/SDL2.txt",
                       "licenses/fmt.txt", "licenses/runtime.txt", "licenses/wgpu-Cargo.lock"):
             if not (tree/entry).stat().st_size:

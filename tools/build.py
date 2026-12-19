@@ -94,9 +94,10 @@ def build(args):
         raise ValueError("unexpected native runtime revision")
     runtime_patch()
     shaders = ROOT / "shaders"
-    target = SRC / "runtime/src/gs/gpu/chain.hpp"
-    if not target.exists() or digest(target) != digest(shaders / "chain.hpp"):
-        shutil.copyfile(shaders / "chain.hpp", target)
+    for header in ("chain.hpp", "skin.hpp"):
+        target = SRC / "runtime/src/gs/gpu" / header
+        if not target.exists() or digest(target) != digest(shaders / header):
+            shutil.copyfile(shaders / header, target)
     model_dir = SRC / "runtime/src/gs/models"
     model_dir.mkdir(exist_ok=True)
     for src in (ROOT / "models").glob("*.hpp"):

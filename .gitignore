@@ -20,6 +20,10 @@ __pycache__/
 *.dat
 *.pak
 *.bmodel
+*.bhd
+*.bft
+*.bhd.credits
+*.msf
 *.img
 *.png
 *.jpg

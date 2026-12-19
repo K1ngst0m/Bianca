@@ -1,0 +1,303 @@
+#pragma once
+#include "gpu.hpp"
+#include "ps2/os.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <unordered_map>
+namespace ps2::gs::gpu::skin {
+// Match uploads by their ink. All bank keys and outlines come from the local player.
+// 128x128 coverage per outline. The first 14 identifiers are vector primitives.
+struct Ui {
+    std::unordered_map<std::string, unsigned> ink;
+    unsigned char tile[288]{};
+    size_t want = 0, used = 0;
+    unsigned cached = 0;
+    unsigned glyphs = 0, edges = 0, misses = 0;
+    // Match an authored title block only when every decoded byte agrees.
+    // Other video, cuts, and artwork are left in the standard upload.
+    std::unordered_map<std::string, unsigned> credits;
+    unsigned titleSamples = 0;
+    void titles(const std::string &path, std::vector<uint32_t> &words) {
+        std::ifstream movie(os::path(path + ".credits"), std::ios::binary);
+        char magic[4];
+        uint32_t count = 0;
+        if (!movie.read(magic, 4) || std::memcmp(magic, "BCR1", 4) ||
+            !movie.read(reinterpret_cast<char *>(&count), 4) || count > 4096)
+            return;
+        std::unordered_map<std::string, unsigned> out;
+        std::vector<uint32_t> data(count * 1024);
+        for (unsigned i = 0; i < count; i++) {
+            std::string key(1028, 0);
+            if (!movie.read(key.data(), 1028) ||
+                !movie.read(reinterpret_cast<char *>(data.data() + 1024 * i), 4096))
+                return;
+            out.emplace(std::move(key), unsigned(words.size() / 1024) + i);
+        }
+        if (out.size() != count || movie.peek() != EOF || words.size() % 1024) return;
+        credits.swap(out);
+        words.insert(words.end(), data.begin(), data.end());
+    }
+    unsigned title(unsigned x, unsigned y, const void *data) {
+        if (credits.empty()) return 0;
+        uint32_t xy = x | ((y % 512) << 16);
+        std::string k(reinterpret_cast<const char *>(&xy), 4);
+        k.append(reinterpret_cast<const char *>(data), 1024);
+        const auto hit = credits.find(k);
+        if (hit == credits.end()) return 0;
+        ++titleSamples;
+        return hit->second << 8;
+    }
+    struct Metric {
+        float advance;
+        uint32_t menu;
+    };
+    struct Row {
+        uint64_t frame, clip;
+        unsigned z;
+        float x, y, next;
+    };
+    Row rows[2]{};
+    unsigned firstMask = 0;
+    std::vector<Metric> metrics;
+    // A message has a distinct cell height. Leave menu columns, HP, MP
+    // and save timers in the fixed grid. Keep a separate pen for shadows.
+    void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y,
+                 float h) {
+        if (metrics.empty() || (r[1] >> 16) != 32784u) return;
+        const unsigned idx = (r[25] - firstMask) / 4096;
+        if (idx >= metrics.size()) return;
+        const float width = end - x;
+        const bool dialog = width == 15.625f && h == 22.75f;
+        const bool battle = width == 11.375f && h == 19.f;
+        const auto m = metrics[idx];
+        if (!dialog && m.menu) r[1] += 1u << 16;
+        if (!dialog && !battle) return;
+        const float step = dialog ? 18.f : 12.75f;
+        const float advance = dialog ? m.advance : m.advance * (12.5f / 15.25f);
+        Row &prev = rows[v.r == 32 && v.g == 32 && v.b == 32];
+        const bool adjacent =
+            prev.frame == frame && prev.z == v.z && prev.clip == clip && prev.y == y && prev.x + step == x;
+        // The game centers short narration runs itself. Preserve their origin.
+        float pen = adjacent ? prev.next : x;
+        if (!adjacent && dialog && x > 128.f && x < 256.f && y < 300.f) pen += (256.f - x) * (1.f - 15.25f / 18.f);
+        prev = {frame, clip, v.z, x, y, pen + advance};
+        x = pen + (advance - width) * .5f;
+        end = x + width;
+    }
+    // BFT1 contains coverage from open fonts only. Build the upload dictionary in memory
+    // from the selected disc. Never serialize the lookup keys or copy them to a package.
+    bool catalog(std::ifstream &in, std::vector<uint32_t> &words) {
+        const auto lang = os::env("BIANCA_FONT_LANGUAGE");
+        const bool zh = lang == "zh";
+        if (!zh && lang != "ja" && lang != "en") return false;
+        std::ifstream disc(os::path(os::env("BIANCA_FONT_DISC")), std::ios::binary);
+        const size_t bytes = zh ? 714376 : (lang == "en" ? 649216 : 647584);
+        std::string msf(bytes, 0);
+        if (!disc.seekg(zh ? 512720896 : 1291960320).read(msf.data(), bytes)) return false;
+        auto word = [&](size_t i) {
+            uint32_t v;
+            std::memcpy(&v, msf.data() + i, 4);
+            return v;
+        };
+        struct Entry {
+            uint32_t id, mask;
+            float advance;
+            uint32_t flags;
+        };
+        static_assert(sizeof(Entry) == 16);
+        uint32_t count[2];
+        if (!in.read(reinterpret_cast<char *>(count), 8) || count[0] > 32768 || count[1] > 65536) return false;
+        std::vector<Entry> records(count[1]);
+        if (!in.seekg(12 + 16384ULL * count[0]).read(reinterpret_cast<char *>(records.data()), 16 * count[1]) ||
+            in.peek() != EOF)
+            return false;
+        in.clear();
+        std::unordered_map<unsigned, Entry> lookup;
+        for (auto e : records) {
+            if (e.mask >= count[0] || !(e.advance >= 2 && e.advance <= 18) || e.flags > 3 ||
+                !lookup.emplace(e.id, e).second)
+                return false;
+        }
+        struct Glyph {
+            Entry entry;
+            unsigned group;
+        };
+        std::unordered_map<std::string, Glyph> glyph;
+        const int size = zh ? 20 : 24;
+        size_t cursor = 0x330;
+        for (unsigned group : {16u, 32u, 48u}) {
+            auto n = word(group);
+            if (n > 4096 || n > (bytes - cursor) / 8) return false;
+            for (unsigned i = 0; i < n; i++, cursor += 8) {
+                unsigned code = word(cursor) & 65535, off = word(cursor + 4);
+                if (off > bytes - size * size / 2) return false;
+                const unsigned style = zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
+                auto it = lookup.find((style << 16) | code);
+                if (it != lookup.end()) glyph[msf.substr(off, size * size / 2)] = {it->second, group};
+            }
+        }
+        if (glyph.empty() || glyph.size() > 4096) return false;
+        std::vector<uint32_t> masks(glyph.size() * 4096);
+        std::unordered_map<std::string, unsigned> keys;
+        std::vector<Metric> pen;
+        for (const auto &[raw, g] : glyph) {
+            const auto &e = g.entry;
+            unsigned char src[16384];
+            if (!in.seekg(12 + 16384ULL * e.mask).read(reinterpret_cast<char *>(src), sizeof(src))) return false;
+            auto *dst = reinterpret_cast<unsigned char *>(masks.data() + 4096 * keys.size());
+            if (e.flags & 2)
+                std::memcpy(dst, src, sizeof(src));
+            else {
+                // Retain side bearings, alignment and baseline of the local cell.
+                const bool small = g.group == 48 && !zh;
+                const int w = small ? 16 : size, h = small ? 20 : size;
+                int x0 = w, x1 = 0, y0 = h, y1 = 0;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++) {
+                        unsigned v = static_cast<unsigned char>(raw[(y * size + x) / 2]);
+                        if (((v >> ((x & 1) * 4)) & 15) < 4) continue;
+                        x0 = std::min(x0, x);
+                        x1 = std::max(x1, x + 1);
+                        y0 = std::min(y0, y);
+                        y1 = std::max(y1, y + 1);
+                    }
+                if (x1 <= x0 || y1 <= y0) continue;
+                auto edge = [](int x, int dim) {
+                    return std::clamp((128 * x - 64 + (dim - 1) / 2) / (dim - 1), 2, 126);
+                };
+                x0 = edge(x0, w);
+                x1 = edge(x1, w);
+                y0 = edge(y0, h);
+                y1 = edge(y1, h);
+                for (int y = y0; y < y1; y++)
+                    for (int x = x0; x < x1; x++) {
+                        const int u = ((x - x0) * 128 + 64) / (x1 - x0), v = ((y - y0) * 128 + 64) / (y1 - y0);
+                        dst[128 * y + x] = src[128 * v + u];
+                    }
+            }
+            if (zh) pen.push_back({e.advance, e.flags & 1});
+            keys.emplace(raw, unsigned(words.size() + keys.size() * 4096));
+        }
+        if (keys.empty()) return false;
+        firstMask = unsigned(words.size());
+        words.insert(words.end(), masks.begin(), masks.begin() + keys.size() * 4096);
+        ink.swap(keys);
+        metrics.swap(pen);
+        verbose = std::getenv("BIANCA_HD_STATS") != nullptr;
+        std::fprintf(stderr, "[ui-hd] %s: %zu open-font masks, %zu proportional advances\n", lang.c_str(),
+                     ink.size(), metrics.size());
+        return true;
+    }
+    bool verbose = false;
+    void install(std::vector<uint32_t> &words) {
+        *this = Ui{};
+        const auto path = os::env("BIANCA_HD_UI");
+        if (path.empty()) return;
+        std::ifstream in(os::path(path), std::ios::binary);
+        if (!in) {
+            std::fprintf(stderr, "[ui-hd] cannot open font bank, using original UI\n");
+            return;
+        }
+        auto read = [&](void *dst, size_t len) { return bool(in.read(reinterpret_cast<char *>(dst), len)); };
+        char magic[4];
+        uint32_t count;
+        if (!read(magic, 4)) return;
+        if (!std::memcmp(magic, "BFT1", 4)) {
+            if (!catalog(in, words)) std::fprintf(stderr, "[ui-hd] invalid font data; keeping original UI\n");
+            return;
+        }
+        if ((std::memcmp(magic, "BHD1", 4) && std::memcmp(magic, "BHD2", 4)) || !read(&count, 4) || !count ||
+            count > 4096)
+            return;
+        std::unordered_map<std::string, unsigned> map;
+        std::vector<uint32_t> masks(count * 4096);
+        for (uint32_t i = 0; i < count; i++) {
+            uint32_t n;
+            if (!read(&n, 4) || (n != 200 && n != 288)) return;
+            std::string k(n, 0);
+            if (!read(k.data(), n) || !read(masks.data() + 4096 * i, 16384)) return;
+            map.emplace(std::move(k), unsigned(words.size()) + 4096 * i);
+        }
+        if (map.size() != count) return;
+        if (magic[3] == '2') {
+            static_assert(sizeof(Metric) == 8);
+            std::vector<Metric> m(count);
+            if (!read(m.data(), count * sizeof(Metric))) return;
+            for (const auto &a : m)
+                if (!(a.advance >= 2.f && a.advance <= 18.f) || a.menu > 1) return;
+            if (in.peek() != EOF) return;
+            firstMask = unsigned(words.size());
+            metrics.swap(m);
+            std::fprintf(stderr, "[ui-hd] proportional text, %u advances\n", count);
+        }
+        if (in.peek() != EOF) return;
+        words.insert(words.end(), masks.begin(), masks.end());
+        ink.swap(map);
+        titles(path, words);
+        verbose = std::getenv("BIANCA_HD_STATS") != nullptr;
+        fprintf(stderr, "[ui-hd] enabled %u outline masks and vector windows\n", count);
+    }
+    void begin(unsigned bp, unsigned psm, unsigned x, unsigned y, unsigned w, unsigned total) {
+        if (bp != 0x3f6c || ink.empty()) return;
+        used = cached = want = 0;
+        if (psm == 20 && !x && !y && (w == 20 || w == 24) && total == w * w) want = total / 2;
+    }
+    void upload(const uint8_t *data, size_t bytes) {
+        if (used >= want) return;
+        auto part = std::min(want - used, bytes);
+        std::memcpy(tile + used, data, part);
+        used += part;
+        if (used == want) {
+            auto it = ink.find(std::string(reinterpret_cast<const char *>(tile), want));
+            if (it != ink.end()) cached = it->second;
+        }
+    }
+    void mark(uint32_t *r, uint64_t tex, uint64_t attr, const Vertex *v) {
+        // The battle wipe is made of 8x8 moving tiles from the last field.
+        if (!ink.empty() && tex == 0x2000010664023000ULL && (attr & 0x7ff) == 0x156 && v[0].z >= 0xffff00 &&
+            v[0].z <= 0xffffff && v[1].x == v[0].x + 128 && v[1].y == v[0].y + 128) {
+            r[1] |= 0x4000u << 16;
+            return;
+        }
+        if (ink.empty() || (attr & 0x350) != 0x150 || v[0].z < 0xffff00 || v[0].z > 0xffffbd || v[1].z != v[0].z ||
+            v[1].x <= v[0].x || v[1].y <= v[0].y)
+            return;
+        const unsigned bp = tex & 16383, fmt = tex >> 20 & 63, size = tex >> 26 & 255;
+        unsigned u = v[0].u, y = v[0].v;
+        unsigned id = 0;
+        if (bp == 0x3f6c && fmt == 20 && size == 0x55 && u == 8 && y == 8) {
+            if (!cached) {
+                ++misses;
+                return;
+            }
+            id = 16;
+            r[25] = cached;
+            glyphs++;
+        } else if (bp == 0x3f38 && fmt == 20 && size == 0x67 && u % 256 == 8 && y % 256 == 8 && v[1].u == u + 240 &&
+                   v[1].v == y + 240) {
+            unsigned i = u / 256, j = y / 256;
+            if (i < 3 && j < 3 && !(i == 1 && j == 1)) id = 1 + i + j * 3;
+            if (i == 3 && j < 3) id = 10 + j;
+            if (i == 0 && j == 3) id = 13;
+            edges += !!id;
+        } else if (bp == 0x3f48 && fmt == 19 && size == 0x57 && u == 264 && y == 8 && v[1].u == 504 &&
+                   v[1].v == 504) {
+            id = 14;
+        }
+        if (id) r[1] |= (0x8000u + id) << 16;
+    }
+    ~Ui() {
+        if (verbose && titleSamples) fprintf(stderr, "[ui-hd] %d title blocks\n", titleSamples);
+        if (verbose)
+            fprintf(stderr, "[ui-hd] glyph passes %u frame/cursor pieces %u glyph fallback %u\n", glyphs, edges,
+                    misses);
+    }
+};
+inline Ui ui;
+} // namespace ps2::gs::gpu::skin

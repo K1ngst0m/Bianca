@@ -1,8 +1,10 @@
 # Build the Windows x64 player
 
-Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
+Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
 
 ## Developer build
+
+See [HD interface build requirements](../docs/hd-ui.md) for the fonts and the optional offline build.
 
 Start from a full checkout on Linux x86-64. Use Bash, Git, curl, unzip, GNU tar and coreutils, CMake, Ninja, Python 3.11+ with Pillow, glslangValidator with SPIR-V optimization, rsvg-convert, ImageMagick 7 and the Debian or Ubuntu common license texts in `/usr/share/common-licenses`. Use a fresh build directory on a drive with at least 6 GB free. No game or BIOS is needed.
 
@@ -26,6 +28,6 @@ Extract to an empty local folder. From PowerShell, test a data path containing s
 .\dq5.exe --data="D:\Bianca Data" --mode 240p --wide --crt-preset crt-beans-rgb --exp 2 --gold 3 --game-speed 2
 ```
 
-The second setup should report **Already built**. Check `logs/run0.log` for Vulkan and WebGPU. Verify F1, CRT switching, ordinary saves and a cold restart. RecompLauncher uses the same arguments and data contract. The Windows manifest checks `game/play.exe` alongside the retained ISO, `game/ready-14` and `game/library-14`. The Linux manifest checks `game/play`. Both use the shared [compatibility version](../linux/version).
+The second setup should report **Already built**. Check `logs/run0.log` for Vulkan and WebGPU. Verify F1, CRT switching, ordinary saves and a cold restart. RecompLauncher uses the same arguments and data contract. The Windows manifest checks `game/play.exe` alongside the retained ISO, `game/ready-15` and `game/library-15`. The Linux manifest checks `game/play`. Both use the shared [compatibility version](../linux/version).
 
 The Windows build was tested with Wine 11.23 and Vulkan on Linux. The Windows player loaded a Japanese clear save and resumed gameplay under Wine. Native Windows testing is pending.

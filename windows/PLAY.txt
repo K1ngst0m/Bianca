@@ -1,4 +1,4 @@
-Bianca   /   Windows x64   /   v0.1.0-preview
+Bianca   /   Windows x64   /   v0.1.1-preview
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
@@ -88,3 +88,8 @@ Enable Character model in RecompLauncher or pass --models. For a named file
 like summer.bmodel use --model summer. This changes adult Bianca's regular
 field outfit. Switch off and relaunch to restore it. Your card stays the same.
 No model is included.
+
+This build includes sharper game text, windows and cursors. Chinese messages
+use proportional spacing. F1 lets you switch the camera aspect and UI layout
+independently. Compatibility keeps the original layout. When upgrading, keep
+your data directory and run setup once to rebuild the installed languages.

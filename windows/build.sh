@@ -14,7 +14,7 @@ git init -q native
 git -C native fetch --depth=1 https://github.com/exoteric33/ps2-native-recomp.git 041bc897304148e6a39578b00655781008d6cdef
 git -C native checkout -q --detach FETCH_HEAD
 git -C native apply "$root/tools/runtime.patch"
-cp "$root/shaders/chain.hpp" native/runtime/src/gs/gpu/
+cp "$root/shaders/chain.hpp" "$root/shaders/skin.hpp" native/runtime/src/gs/gpu/
 mkdir -p native/runtime/src/gs/models
 cp "$root"/models/*.hpp native/runtime/src/gs/models/
 # Never embed the developer's absolute path as a compiler fallback.
@@ -43,5 +43,6 @@ fetch https://raw.githubusercontent.com/libsdl-org/SDL/release-2.32.10/LICENSE.t
 cp -rL /usr/share/common-licenses Bianca/licenses/
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang Bianca/crt --notices Bianca/licenses/crt
+bash "$root/tools/ui-fonts.sh" Bianca
 bash "$src/assemble.sh" "$root"
 python3 -B "$src/pack.py"

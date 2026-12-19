@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Developer build only. No disc, translated executable or local profile is needed.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+dest=${1:?expected output directory}
+mkdir -p "$dest/licenses"
+font=${BIANCA_ROUNDED_FACE:-}
+if [[ -z $font ]]; then
+    scratch=$(mktemp -d)
+    trap 'rm -rf -- "$scratch"' EXIT
+    curl -fLsS --retry 3 https://github.com/CyanoHao/Resource-Han-Rounded/releases/download/v0.990/RHR-CN-0.990.7z -o "$scratch/font.7z"
+    7z e -y "-o$scratch" "$scratch/font.7z" -r ResourceHanRoundedCN-Medium.ttf
+    font=$scratch/ResourceHanRoundedCN-Medium.ttf
+fi
+python3 -B "$src/hd_ui.py" "$font" "$dest/fonts.bft.new"
+mv "$dest/fonts.bft.new" "$dest/fonts.bft"
+cp "$src/ui-fonts.txt" "$dest/licenses/"

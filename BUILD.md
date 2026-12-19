@@ -10,6 +10,8 @@ To build player packages from a full checkout, follow the [Windows cross-build g
 
 Use Linux x86-64 with a Vulkan driver. Install Bash, Git, curl, unzip, GNU coreutils, CMake, Ninja, a recent Clang with a C++20 standard library, Python 3.11+ with Pillow, glslangValidator with SPIR-V optimization, pkg-config and development packages for zlib, zstd, libavutil and SDL2.
 
+See [HD interface build requirements](docs/hd-ui.md) for the fonts and the optional offline build.
+
 ## First run
 
 Extract the source kit into a writable folder you plan to keep. Replace the example path with your PS2 ISO or CHD.

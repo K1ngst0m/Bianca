@@ -389,6 +389,14 @@ def main():
         env["DQ5_COMPAT"] = "1"
     env["PS2_WINDOW_TITLE"] = f"Dragon Quest V [{lang.upper()}]"
     video(a, profile, env)
+    if not a.headless and lang in DIGESTS:
+        bank = WORK / "hd-ui" / (lang + ".bhd")
+        if bank.is_file():
+            env.setdefault("BIANCA_HD_UI", str(bank))
+        elif (WORK / "hd-ui/fonts.bft").is_file():
+            env.setdefault("BIANCA_HD_UI", str(WORK / "hd-ui/fonts.bft"))
+            env["BIANCA_FONT_LANGUAGE"] = lang
+            env["BIANCA_FONT_DISC"] = str(disc)
     if not a.headless:
         for key in ("DQ5_PICK_DISC", "DQ5_LANGUAGE_PINNED", "DQ5_LANGUAGES", "DQ5_LANGUAGE_FILE"):
             env.pop(key, None)

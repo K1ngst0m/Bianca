@@ -583,6 +583,21 @@ int main(int argc, char **argv) try {
     if (custom.empty()) put("DQ5_CRT_DIR", root / "crt");
     else unsetenv("DQ5_CRT_DIR");
     const bool launcher = !env("RECOMPLAUNCHER_DATA").empty();
+    const auto ui = game / "hd-ui";
+    const auto bank = ui / (language + ".bhd");
+    if (env("BIANCA_HD_UI").empty() && fs::is_regular_file(bank)) {
+        put("BIANCA_HD_UI", bank);
+        if (env("PS2_TEX_OVERRIDE_DIR").empty() && env("PS2_TEX_OVERRIDES").empty() &&
+            fs::is_regular_file(ui / "motifs" / "textures_index.tsv")) {
+            put("PS2_TEX_OVERRIDE_DIR", ui / "motifs");
+            put("PS2_TEX_OVERRIDE_ALL", "1");
+        }
+    }
+    if (env("BIANCA_HD_UI").empty() && fs::is_regular_file(root / "fonts.bft")) {
+        put("BIANCA_HD_UI", root / "fonts.bft");
+        put("BIANCA_FONT_DISC", library.slot(ed) / "disc.iso");
+        put("BIANCA_FONT_LANGUAGE", language);
+    }
     put("DQ5_LANGUAGE", language);
     put("DQ5_LANGUAGES", menu);
     put("DQ5_LANGUAGE_FILE", library.choice());

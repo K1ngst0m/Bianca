@@ -8,7 +8,7 @@ import re
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.1.0-preview-source"
+NAME = "Bianca-v0.1.1-preview-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5
 src/disc.cpp src/disc.hpp src/main.cpp
@@ -17,6 +17,7 @@ tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.p
 models/pack.hpp models/pose.hpp models/adult.hpp models/field.hpp
 tools/model_pack.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_quickmenu.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl shaders/chain.hpp tools/crt.py
+shaders/skin.hpp tools/hd_ui.py tools/han_codec.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
 shaders/upstream/GPL-2.0.txt shaders/upstream/README.md
 shaders/upstream/fetch.py shaders/upstream/sources.lock.json
@@ -24,15 +25,15 @@ shaders/upstream/fetch.py shaders/upstream/sources.lock.json
 
 # Only these exact window captures can exceed the source file size limit.
 SHOWCASE = {
-    "docs/showcase/B010.png": (3052936, "4777604d2d2f630d83cdd13ae5a54c041a6daac7e01ead0d264d28d28de67ff9"),
-    "docs/showcase/B016.png": (2975850, "96c823a2fc508c14374373db66122eae0a1cd9c52fe41e0a1101362cf2ae5a42"),
-    "docs/showcase/B038.png": (2659270, "832b80cf91223cb4a40f89aa3b55ca0c8855e5b315fd3bfaad7fa9e8336e63a6"),
-    "docs/showcase/B064.png": (3370858, "ca92f91d7c5ff08456a808eae9c43331b881dc802aafba3dbdc23765bb4889e9"),
-    "docs/showcase/B070.png": (2041061, "2473443aedc40af728fe97d5dc4b325faa870ad284410913cbc7beb734ecef0f"),
-    "docs/showcase/B072.png": (2268985, "e77ba889fadfd8c3fdbd90386292b1803dcddf05e1b66550068de2b213e313e8"),
-    "docs/showcase/B008.png": (3150551, "bc2220e2cd68663acf288043e02651026149be34e939067c01a6d428e6933d45"),
-    "docs/showcase/B078.png": (2913466, "4c466e9c482f1c05cdb0ca949779dc627b052b76c212ae1daeaef50d4e9fa948"),
-    "docs/showcase/B080.png": (2583844, "d927fa6c32c9630f9522a318ebf7a5855f490b2c6ef20d03dcfb38e061501626"),
+    "docs/showcase/B010.png": (3008660, "52b117ee2ffb39872f66e92b9bb442ea21910c3ff60e73add9a1ff5fdb2acedc"),
+    "docs/showcase/B016.png": (2906941, "815f8c641b904afc749594ca365d7c27f28812b96a3823c8ee4c127b0e3295f8"),
+    "docs/showcase/B038.png": (2571618, "39362e3f3f9fa9c4ebd4cb414814913893cebf4eba171c19d1f09493767d43bd"),
+    "docs/showcase/B064.png": (3318407, "4d8d39e7ccdd4b7c055ed0d1ba62e685972396154ca466357500bfecbc312a1c"),
+    "docs/showcase/B070.png": (2022987, "5057cf83bbcdb74a95038f6585d91e25d77e3b4f27b257b4ee30d9aad2508503"),
+    "docs/showcase/B072.png": (2193502, "99f81ed3811cb3a5d011d8d661d2c652efa743fc8c0095dbcc4844012aa8b667"),
+    "docs/showcase/B008.png": (3084451, "6012f1af8be7630e3cb6f201b9534f54161af0415c69e5d054595dd41b39c555"),
+    "docs/showcase/B078.png": (2899076, "908c73b2c672733cb726ca4155f0ca9a80374d8d84e6500745d9b9765cd6fbdb"),
+    "docs/showcase/B080.png": (2521732, "6ea10301b00bbde19b7859957479e4e6aeba5162f0d7e657f12d33bbcca90425"),
 }
 
 

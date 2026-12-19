@@ -2,9 +2,9 @@
 
 Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
-https://github.com/user-attachments/assets/19cf64f0-4840-4b20-9b0e-beb2d77d6eba
+https://github.com/user-attachments/assets/4b23fe80-2c1f-421a-80ec-0c2410d80816
 
-**[Download v0.1.0-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.0-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.0-preview/DQ5-v0.1.0-preview-Linux-x64.AppImage)
+**[Download v0.1.1-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.1-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.1-preview/DQ5-v0.1.1-preview-Linux-x64.AppImage)
 
 ## Play
 
@@ -20,13 +20,14 @@ Add each disc once (Japanese, English v1.2 DQ or Chinese patch). Use **F1** or R
 
 - Play in 2× HD, Retro 240p or 240i.
 - Choose from five CRT filters in **F1**. Toggle with **F3**.
-- Expand supported scenes to 16:9.
+- Switch between widescreen and 4:3. Adjust the HUD separately.
+- Read sharper text in all three languages, with rounded Chinese lettering.
 - Remap keyboard, mouse and controller inputs.
 - Set EXP, gold and game speed separately from 1× to 8× in **F1**.
 - Hold **F4** for faster battles.
 - Swap adult Bianca’s [field model](docs/model-mods.md) without changing your save.
 
-*We completed the Japanese version with boosts. Both builds loaded the clear save. Windows testing used Wine only.*
+*We reached the Japanese ending with boosts. This update was spot-checked on Linux and under Wine.*
 
 [Player guide](PLAY.md) · [Build from source](BUILD.md)
 

@@ -33,11 +33,12 @@ git init -q native
 git -C native fetch --depth=1 https://github.com/exoteric33/ps2-native-recomp.git 041bc897304148e6a39578b00655781008d6cdef
 git -C native checkout -q --detach FETCH_HEAD
 git -C native apply "$root/tools/runtime.patch"
-cp "$root/shaders/chain.hpp" native/runtime/src/gs/gpu/
+cp "$root/shaders/chain.hpp" "$root/shaders/skin.hpp" native/runtime/src/gs/gpu/
 mkdir -p native/runtime/src/gs/models
 cp "$root"/models/*.hpp native/runtime/src/gs/models/
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang AppDir/crt --notices AppDir/licenses/crt
+bash "$root/tools/ui-fonts.sh" AppDir
 mkdir -p AppDir/libexec
 cp "$root/tools/rewards.hpp" AppDir/libexec/
 bash native/scripts/fetch_wgpu.sh
