@@ -1145,7 +1145,7 @@ index a39071c..fdac48e 100644
      sharp_sprite = false;
      switch kind {
 diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
-index 9392958..a64c07c 100644
+index 9392958..ce092e1 100644
 --- a/runtime/src/gs/gs.cpp
 +++ b/runtime/src/gs/gs.cpp
 @@ -7,6 +7,7 @@
@@ -1239,7 +1239,7 @@ index 9392958..a64c07c 100644
      if (spec()) flush();
      g_frame = frame;
      g_number = 0;
-@@ -849,6 +887,208 @@ void transfer(const State &s, std::uint64_t dir) {
+@@ -849,6 +887,222 @@ void transfer(const State &s, std::uint64_t dir) {
 
  }
 
@@ -1329,14 +1329,16 @@ index 9392958..a64c07c 100644
 +        return {};
 +    }
 +    if (camera != 0x81b480 && camera != 0x81a770) return {};
-+    if (x == 32 && y == 16 && w == 192 && h == 82) return {-60};
++    // On cancel, the lower clip edge sweeps past the resting height.
++    // The command and MP panels keep their origin and width throughout.
++    if (x == 32 && y == 16 && w == 192) return {-60};
 +    // The party summary grows to the left in steps of one character.
 +    if (x + w == 496 && y == 328 && h == 104 && w >= 96 && w <= 336 && (w - 96) % 80 == 0)
 +        return {48};
 +    if (x == 16 && y == 308 && w == 480 && h == 124) return {0, 44};
 +    // Spell/party list and its cost and choice panels. The middle list stays centered.
 +    if (x == 64 && y == 16 && w == 128 && h == 192) return {-60};
-+    if (x == 352 && y == 16 && w == 144 && (h == 60 || h == 126)) return {48};
++    if (x == 352 && y == 16 && w == 144) return {48};
 +    return {};
 +}
 +
@@ -1347,6 +1349,18 @@ index 9392958..a64c07c 100644
 +static_assert(dq5_placement(0x81b480, 8, 316, 496, 132, true).expand == 44);
 +static_assert(dq5_placement(0x81a9a0, 192, 64, 128, 32, false).shift == 0);
 +static_assert(dq5_placement(0x81b480, 32, 16, 160, 82, false).shift == 0);
++static_assert([] {
++    for (unsigned camera : {0x81b480u, 0x81a770u}) {
++        for (int bottom : {98, 439, 214}) {
++            for (int top : {16, 22}) {
++                if (dq5_placement(camera, 32, top, 192, bottom - top, top == 22).shift != -60 ||
++                    dq5_placement(camera, 352, top, 144, bottom - top, top == 22).shift != 48)
++                    return false;
++            }
++        }
++    }
++    return true;
++}());
 +
 +static std::atomic<bool> wide_ui{true};
 +bool dq5_ui_wide() { return wide_ui.load(std::memory_order_relaxed); }
@@ -1448,7 +1462,7 @@ index 9392958..a64c07c 100644
  // Inlined into the PACKED run (write_packed_run): as a call of its own it cost the ship about 0.15 ms of the drawing thread a frame.
  [[gnu::always_inline]] static inline void kick(bool draw) {
      State &s = g_state;
-@@ -856,11 +1096,62 @@ void transfer(const State &s, std::uint64_t dir) {
+@@ -856,11 +1110,62 @@ void transfer(const State &s, std::uint64_t dir) {
      const int needed = prim == 0 ? 1 : (prim == 1 || prim == 2 || prim == 6) ? 2 : prim == 7 ? 1 : 3;
      if (s.count < needed) return;
      if (draw) {
@@ -1514,7 +1528,7 @@ index 9392958..a64c07c 100644
          }
          ++g_primitives;
      }
-@@ -967,7 +1258,7 @@ void write(std::uint32_t reg, std::uint64_t value) {
+@@ -967,7 +1272,7 @@ void write(std::uint32_t reg, std::uint64_t value) {
      case 0x3D: s.fogcol = value; break;
      case 0x3F:
  #ifdef PS2_GPU
@@ -1523,7 +1537,7 @@ index 9392958..a64c07c 100644
  #endif
          break;
      case 0x40: case 0x41: s.ctx[reg - 0x40].scissor = value; break;
-@@ -998,7 +1289,8 @@ void write(std::uint32_t reg, std::uint64_t value) {
+@@ -998,7 +1303,8 @@ void write(std::uint32_t reg, std::uint64_t value) {
          g_carried = 0;
  #ifdef PS2_GPU
          if (gpu_on()) {
@@ -1533,7 +1547,7 @@ index 9392958..a64c07c 100644
              else if ((value & 3u) == 2) gpu::local_copy(s);
              else if ((value & 3u) == 1 && !cpu_raster()) download_source(s);
          }
-@@ -1921,7 +2213,7 @@ double gpu_busy_ms() {
+@@ -1921,7 +2227,7 @@ double gpu_busy_ms() {
  #endif
  }
 
@@ -1542,7 +1556,7 @@ index 9392958..a64c07c 100644
 
  bool present() { return present(display_regs()); }
 
-@@ -1931,11 +2223,12 @@ bool present(const DisplayRegs &r) {
+@@ -1931,11 +2237,12 @@ bool present(const DisplayRegs &r) {
      const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
      if (circuit < 0) return true;
      const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
@@ -1556,7 +1570,7 @@ index 9392958..a64c07c 100644
      return gpu::present(src);
  #else
      return false;
-@@ -1948,6 +2241,7 @@ bool display(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32
+@@ -1948,6 +2255,7 @@ bool display(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uint32
      const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
      if (circuit < 0) return false;
      const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
@@ -1564,7 +1578,7 @@ index 9392958..a64c07c 100644
      const std::uint32_t fbp = static_cast<std::uint32_t>(fb) & 0x1FFu, fbw = static_cast<std::uint32_t>(fb >> 9) & 0x3Fu;
      const std::uint32_t psm = static_cast<std::uint32_t>(fb >> 15) & 0x1Fu;
      const std::uint32_t dbx = static_cast<std::uint32_t>(fb >> 32) & 0x7FFu, dby = static_cast<std::uint32_t>(fb >> 43) & 0x7FFu;
-@@ -2016,6 +2310,7 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
+@@ -2016,6 +2324,7 @@ bool copy_frame(const DisplayRegs &r, std::vector<std::uint32_t> &rgba, std::uin
          const int circuit = (r.pmode & 2u) ? 1 : (r.pmode & 1u) ? 0 : -1;
          if (circuit < 0) return false;
          const std::uint64_t fb = r.dispfb[circuit], disp = r.display[circuit];
@@ -1572,7 +1586,7 @@ index 9392958..a64c07c 100644
          const std::uint32_t magh = (static_cast<std::uint32_t>(disp >> 23) & 0xFu) + 1;
          const std::uint32_t w = ((static_cast<std::uint32_t>(disp >> 32) & 0xFFFu) + 1) / magh, h = display_height(disp, r.smode2);
          if (!w || !h || w > 2048 || h > 2048) return false;
-@@ -2302,6 +2597,7 @@ void render_state(ps2::state::Stream &s) {
+@@ -2302,6 +2611,7 @@ void render_state(ps2::state::Stream &s) {
      s.pod(g_siglblid);
      if (s.version() >= 9) s.pod(g_finish_pending);
      else g_finish_pending = 0;
@@ -1580,7 +1594,7 @@ index 9392958..a64c07c 100644
      if (s.loading()) g_finish_queued = 0;   // a state keeps the event that is on its way, not the ones queued behind it
      s.pod(g_primitives);
      s.pod(g_odd_field);
-@@ -2348,6 +2644,9 @@ void serve_state(const void *payload) {
+@@ -2348,6 +2658,9 @@ void serve_state(const void *payload) {
  }
 
  void state(ps2::state::Stream &s) {
