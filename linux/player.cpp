@@ -156,7 +156,7 @@ int main(int argc, char **argv) try {
                     "dq5 --language ja|zh|en|x-ID [--kana] (remember language for next launch)\n"
                     "dq5 --language TARGET --import-card-from SOURCE (experimental, empty target only)\n"
                     "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
-                    "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide] "
+                    "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
                     "[--fullscreen] [--r3-speed]\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
@@ -290,9 +290,9 @@ int main(int argc, char **argv) try {
         return 5;
     }
     auto disc = library.slot(ed) / "disc.iso", player = library.slot(ed) / playName;
-    string mode = "native", crtPreset;
+    string mode = "native", crtPreset, layout;
     const vector<string> filters{"hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced"};
-    bool wide = false, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
+    bool wide = true, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
     bool kana = false;
     string importFrom, restore, scan = "0.72", mask = "0.5";
     Path keys, custom, mod;
@@ -310,7 +310,15 @@ int main(int argc, char **argv) try {
             mode = options[++i];
         else if (arg == "--wide")
             wide = true;
-        else if (arg == "--crt")
+        else if (arg == "--compat")
+            wide = false;
+        else if (arg == "--ui-layout") {
+            if (!layout.empty() || i + 1 >= options.size())
+                throw invalid_argument("Choose one UI layout: wide or compat.");
+            layout = options[++i];
+            if (layout != "wide" && layout != "compat")
+                throw invalid_argument("UI layout must be wide or compat.");
+        } else if (arg == "--crt")
             crt = true;
         else if (arg == "--crt-preset" && i + 1 < options.size()) {
             crtPreset = options[++i];
@@ -533,16 +541,16 @@ int main(int argc, char **argv) try {
     put("PS2_VU_LIVE", profile / "vu");
     put("PS2_SPU2_KON_LATE", "1");
     put("PS2_WINDOW_TITLE", "Dragon Quest V [" + language + "]");
-    put("DQ5_ASPECT_LOCK", "1");
     put("DQ5_EXP_MULTIPLIER", expRate);
     put("DQ5_GOLD_MULTIPLIER", goldRate);
     put("DQ5_GAME_SPEED", speed);
     put("DQ5_BATTLE_SPEED", "1");
     put("DQ5_R3_SPEED", r3 ? "1" : "0");
-    if (wide)
-        put("DQ5_EXPERIMENTAL_WIDE", "1");
-    else
-        unsetenv("DQ5_EXPERIMENTAL_WIDE");
+    if (layout.empty()) unsetenv("DQ5_UI_LAYOUT");
+    else put("DQ5_UI_LAYOUT", layout);
+    put("DQ5_EXPERIMENTAL_WIDE", "1");
+    if (wide) unsetenv("DQ5_COMPAT");
+    else put("DQ5_COMPAT", "1");
     if (mode != "native")
         put("PS2_SCALE", mode == "hd" ? "2" : "1");
     const bool retro = mode.starts_with("240");

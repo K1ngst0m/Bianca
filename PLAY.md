@@ -136,7 +136,9 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
 - **CRT** defaults to off. The default filter is [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
-- **Widescreen** is experimental. `--wide` expands the horizontal view and keeps menus and dialogue centered. The opening credits and unrecognized cameras stay at 4:3. Some effects may still have aspect issues.
+- **F1 → Aspect** switches between Widescreen (default, `--wide`) and Compatibility 4:3 (`--compat`). Movies, the world atlas and unsupported scenes stay at 4:3.
+- **F1 → UI layout** changes the HUD without changing the camera. Wide layout (default) keeps the opening commands at the top left throughout slot selection, naming and sound setup. During play it spreads the battle cards, anchors menus to the sides and widens dialogue boxes without stretching text. Compatibility layout keeps the HUD centered. Unrecognized panels use their original positions.
+- Change either setting while playing with Left or Right. The layout is remembered per profile. To override it at launch, use `--ui-layout wide` or `--ui-layout compat`. In RecompLauncher, choose **Last used** to follow F1.
 
 ### CRT presets
 

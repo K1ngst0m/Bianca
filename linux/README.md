@@ -19,7 +19,7 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 9 checks `ready-9`, `library-9`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-9` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 14 checks `ready-14`, `library-14`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-14` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
 
 ## Check CRT filters
 
@@ -29,7 +29,7 @@ Run `./dq5 --mode 240p --crt-preset crt-guest-advanced` in a prepared installati
 
 ## Check the world map
 
-In a 1920×1080 window, enable 16:9 and open the world map with Square (Q by default) while travelling outdoors. The map and feather cursor should match the 4:3 view, with 240 black pixels on each side. Close the map and check that the scenery fills the window again. Repeat with Retro 240p and CRT enabled.
+In a 1920×1080 window, start with Widescreen and open the world map with Square (Q by default) while travelling outdoors. The map and feather cursor should match the 4:3 view, with 240 black pixels on each side. Close the map and check that the scenery fills the window again. Use F1 → Aspect → Compatibility 4:3 to compare the fallback. Repeat with Retro 240p and CRT enabled.
 
 For a frame comparison, use the [Japanese replay](../qa/README.md) at 1126668 (outdoors) and 1127019 (map). Compare the actual window, since the internal frame buffer does not include the presentation viewport.
 
@@ -47,3 +47,11 @@ The manifest lists measured file sizes and CRC32 values for the client's disc pi
 Keep `.chd` in the input label. RecompLauncher 0.95.0-beta.2 checks that text before accepting a compressed disc. See the [SDK guide](https://recomplauncher.com/sdk-files/guide.md), [ADD-SUPPORT](https://github.com/elripalda/RecompLauncher/blob/main/docs/ADD-SUPPORT.md) and [format 1 schema](https://recomplauncher.com/schema/recomplauncher.json).
 
 See [NOTICE](NOTICE) for credits and [component sources](SOURCES.md) for the exact preview dependencies. The player includes Ubuntu source package versions in `licenses/ubuntu/packages.txt`. For Retro and CRT checks, confirm that the game log reports WebGPU presentation. SDL fallback does not run the display filter.
+
+## Existing Steam Deck shortcut
+
+For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then falls back to `recomplauncher/DQ5-v0.1.0-preview-Linux-x64.AppImage`. Both use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
+
+Keep the complete AppImage. Its mounted `version`, executable, shaders, libraries and offline compiler must stay together. Copying a single `dq5` executable over a different extracted package produces a player/toolchain mismatch. After updating the package, use `bin/recomplauncher --prepare` while the game is closed to rebuild retained editions and regenerate their verified completion markers. Preserve the existing saves and caches. Avoid editing a marker to claim another build is installed.
+
+Run `python3 -B tools/test_deck_launch.py` from the repository root to test the shortcut with a substitute executable. Device acceptance also requires starting the existing Bianca Steam shortcut, checking the live window owner and capturing the physical display with `gamescopectl screenshot`.

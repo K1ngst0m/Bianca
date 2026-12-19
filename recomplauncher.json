@@ -20,7 +20,7 @@
     "label": "Verify the disc and build Bianca offline",
     "program": ["DQ5-v0.1.0-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-9", "{data}/game/library-9", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-14", "{data}/game/library-14", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -39,8 +39,17 @@
     },
     {
       "id": "aspect", "label": "Aspect ratio", "in": "args",
-      "help": "Wide expands verified scene cameras. Other scenes use the original ratio.",
-      "choices": [{"label": "4:3", "args": []}, {"label": "16:9 experimental", "args": ["--wide"]}]
+      "help": "Widescreen is the default. F1 can switch to Compatibility 4:3 while playing.",
+      "choices": [{"label": "Widescreen", "args": ["--wide"]}, {"label": "Compatibility 4:3", "args": ["--compat"]}]
+    },
+    {
+      "id": "layout", "label": "UI layout", "in": "args",
+      "help": "Move supported panels to the sides or keep the original centered layout. F1 changes the layout during play.",
+      "choices": [
+        {"label": "Last used (default Wide layout)", "args": []},
+        {"label": "Wide layout", "args": ["--ui-layout", "wide"]},
+        {"label": "Compatibility layout", "args": ["--ui-layout", "compat"]}
+      ]
     },
     {
       "id": "crt", "label": "CRT filter (F3)", "in": "args",

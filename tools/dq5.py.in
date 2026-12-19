@@ -207,7 +207,10 @@ def main():
     p.add_argument("--keep-current-card", action="store_true",
                    help="allow --resume when the saved card differs or cannot be verified")
     p.add_argument("--mode", choices=["native", "hd", "240p", "240i"], default="native")
-    p.add_argument("--experimental-wide", "--wide", action="store_true",
+    p.add_argument("--ui-layout", choices=("wide", "compat"), help="position menus independently of the scene camera")
+    aspect = p.add_mutually_exclusive_group()
+    aspect.add_argument("--compat", action="store_true", help="start in original 4:3")
+    aspect.add_argument("--experimental-wide", "--wide", action="store_true",
                    help="widen verified cameras (field, overworld and battle in ja, zh and en)")
     p.add_argument("--fullscreen", action="store_true")
     filters = p.add_mutually_exclusive_group()
@@ -248,7 +251,7 @@ def main():
     if a.model is not None and not re.fullmatch("[a-z0-9-]{1,32}", a.model):
         p.error("model names must use 1-32 lowercase letters, digits or hyphens")
     if (a.probe or manage) and (a.model or a.keys or a.r3_speed or a.crt_template or a.shader or a.crt
-                                or a.experimental_wide or a.mode != "native" or a.trace):
+                                or a.experimental_wide or a.compat or a.ui_layout or a.mode != "native" or a.trace):
         p.error("gameplay options cannot be used for probing or card management")
     if a.probe and (a.headless or a.mod or a.profile or a.resume or a.fullscreen or a.frames
                     or a.offset or a.capture or a.replay):
@@ -369,14 +372,21 @@ def main():
     env["DQ5_EXP_MULTIPLIER"] = a.exp
     env["DQ5_GOLD_MULTIPLIER"] = a.gold
     env["DQ5_GAME_SPEED"] = a.game_speed
-    env["DQ5_ASPECT_LOCK"] = "1"
     if not a.headless:
         env["DQ5_CARD_GUARD"] = "1"
     env["DQ5_BATTLE_SPEED"] = "1" if lang in DIGESTS and not a.headless else "0"
     env["DQ5_R3_SPEED"] = "1" if a.r3_speed and lang in DIGESTS else "0"
+    # Keep the verified DQ5 camera capability available so F1 can switch
+    # from Compatibility 4:3 to Widescreen during the same run.
+    env.pop("DQ5_UI_LAYOUT", None)
+    if a.ui_layout:
+        env["DQ5_UI_LAYOUT"] = a.ui_layout
+    env.pop("DQ5_COMPAT", None)
     env.pop("DQ5_EXPERIMENTAL_WIDE", None)
-    if a.experimental_wide:
+    if lang in DIGESTS and (not a.headless or a.experimental_wide):
         env["DQ5_EXPERIMENTAL_WIDE"] = "1"
+    if a.compat:
+        env["DQ5_COMPAT"] = "1"
     env["PS2_WINDOW_TITLE"] = f"Dragon Quest V [{lang.upper()}]"
     video(a, profile, env)
     if not a.headless:

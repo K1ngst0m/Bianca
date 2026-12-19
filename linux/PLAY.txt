@@ -51,7 +51,12 @@ the filter, choose it in RecompLauncher. --crt starts with CRT-Hyllian. For
 Hold F4 for faster battles with higher audio pitch. With --r3-speed R3 is reserved
 for this too. A Vulkan presentation surface is required for Retro or CRT. Look
 for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
-fields on your current display. Some camera views intentionally remain 4:3.
+fields on your current display. Widescreen and Wide layout are the defaults.
+F1 > Aspect switches the scene between widescreen and 4:3 (--wide or --compat).
+F1 > UI layout changes the menus without moving the camera. Wide layout keeps
+the opening menu at the top left and moves the HUD towards the sides.
+Use --ui-layout wide or --ui-layout compat. Movies, the world atlas and
+unrecognized scenes keep their proportions.
 
 Keep normal progress in the game's own save menu. Back up saves/ before moving or
 deleting data. Each launch backs up the previous memory card. Once the game exits

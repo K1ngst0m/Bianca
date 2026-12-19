@@ -1,4 +1,4 @@
-"""Compare two short native runs from one trusted, edition-specific idle snapshot."""
+"""Compare native scene, HUD and optional panel placement from a trusted idle snapshot."""
 import argparse
 import hashlib
 import json
@@ -72,6 +72,37 @@ def compare(label, before, after):
     return error
 
 
+def check_layout(reference, placed):
+    x, y, hud, fx, clips = reference
+    nx, ny, moved, nfx, new_clips = placed
+    if (x, y) != (nx, ny) or fx != nfx:
+        raise ValueError("UI layout changed the camera or effects")
+    if len(hud) != len(moved) or len(clips) != len(new_clips) or len(hud) != 2 * len(clips):
+        raise ValueError("UI sprite count changed")
+    shifts = set()
+    for i, (old, new) in enumerate(zip(clips, new_clips)):
+        left, top, right, bottom = (b - a for a, b in zip(old, new))
+        if not (0 <= new[0] <= new[2] < 512 and 0 <= new[1] <= new[3] < 448):
+            raise ValueError(f"panel outside the framebuffer: {new}")
+        if top != bottom or (left != right and left != -right):
+            raise ValueError(f"unexpected resizing: {old} -> {new}")
+        shifts.add((left, top, right))
+        offsets = []
+        for j in (2*i, 2*i+1):
+            a, b = hud[j], moved[j]
+            dx, dy = float(b[0])-float(a[0]), float(b[1])-float(a[1])
+            if a[2:] != b[2:] or abs(dy-top) > .12:
+                raise ValueError("texture, depth, color or vertical alignment changed")
+            if min(abs(dx-shift) for shift in (left, right, (left+right)/2)) > .12:
+                raise ValueError("sprite moved independently of its panel")
+            offsets.append(dx)
+        if int(hud[2*i][2], 16) & 1 and abs(offsets[0]-offsets[1]) > .21:
+            raise ValueError("stretched text or cursor")
+    if not shifts - {(0, 0, 0)}:
+        raise ValueError("use a snapshot containing a supported panel")
+    return sorted(shifts)
+
+
 def check(args):
     state = args.state.resolve(strict=True)
     frame, camera, checksum = snapshot(state, args.language, args.scene)
@@ -93,17 +124,23 @@ def check(args):
         raise ValueError("registered disc changed")
     print(out, flush=True)
     results = []
-    for mode in ("normal", "wide"):
+    modes = ["normal", "wide"]
+    if args.layout:
+        modes.append("layout")
+    for mode in modes:
         folder = out / mode
         folder.mkdir()
         env = dict(os.environ, PS2_EE_LIVE=str(out / "ee"), PS2_SPU2_KON_LATE="1", PS2_TRACK=f"{camera+128:x},18",
-                   PS2_TRACE_DRAWS=f"{frame},8", PS2_VU_LIVE=str(out / "vu"), DQ5_ASPECT_LOCK="1")
+                   PS2_TRACE_DRAWS=f"{frame},8", PS2_VU_LIVE=str(out / "vu"), DQ5_UI_LAYOUT="compat")
         if args.player:
             env.update(PS2_VU_CXX=str(root/"libexec/cxx"), LD_LIBRARY_PATH=str(root/"usr/lib"),
                        XDG_CACHE_HOME=str(out/"cache"), TMPDIR=str(out))
         env.pop("DQ5_EXPERIMENTAL_WIDE", None)
-        if mode == "wide":
+        env.pop("DQ5_COMPAT", None)
+        if mode != "normal":
             env["DQ5_EXPERIMENTAL_WIDE"] = "1"
+        if mode == "layout":
+            env["DQ5_UI_LAYOUT"] = "wide"
         log = folder / "trace"
         end = frame + 9
         with log.open("wb") as fp:
@@ -115,7 +152,7 @@ def check(args):
         if f"stopped after {end} frames" not in text or "frame limit reached" not in text:
             raise ValueError("runner did not reach the specified frame")
         results.append(inspect(text, camera))
-    (x, y, hud, fx, clips), (wx, wy, wide, wfx, wide_clips) = results
+    (x, y, hud, fx, clips), (wx, wy, wide, wfx, wide_clips) = results[:2]
     if not x or not wx or not y or wy != y or abs(wx/x - .75) > 1e-5:
         raise ValueError(f"projection mismatch {(x, y)} -> {(wx, wy)}")
     error = compare("HUD", hud, wide)
@@ -131,6 +168,8 @@ def check(args):
                   state=checksum, frame=frame, camera=hex(camera), x=x, wide_x=wx, y=y,
                   effect_vertices=len(fx), max_effect_x_error=fx_error,
                   hud_vertices=len(hud), hud_scissors=len(clips), max_hud_x_error=error)
+    if args.layout:
+        report["layout_offsets"] = check_layout(results[1], results[2])
     (out / "result.json").write_text(json.dumps(report, indent=2)+"\n")
     print(json.dumps(report))
 
@@ -140,6 +179,7 @@ if __name__ == "__main__":
     p.add_argument("language", choices=MARKERS)
     p.add_argument("scene", choices=CAMERAS)
     p.add_argument("--effects", action="store_true", help="require and check first-hit sprites")
+    p.add_argument("--layout", action="store_true", help="also check Wide layout on a supported panel")
     p.add_argument("--player", type=Path, help="unpacked Linux player directory")
     p.add_argument("--data", type=Path, help="prepared data folder for --player")
     p.add_argument("--scratch", type=Path, default=WORK, help="existing private output directory")
