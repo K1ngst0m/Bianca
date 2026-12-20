@@ -27,15 +27,15 @@ shaders/upstream/fetch.py shaders/upstream/sources.lock.json
 
 # Only these exact window captures can exceed the source file size limit.
 SHOWCASE = {
-    "docs/showcase/B010.png": (3008660, "52b117ee2ffb39872f66e92b9bb442ea21910c3ff60e73add9a1ff5fdb2acedc"),
-    "docs/showcase/B016.png": (2906941, "815f8c641b904afc749594ca365d7c27f28812b96a3823c8ee4c127b0e3295f8"),
+    "docs/showcase/slimes-en.png": (3015718, "13a7e9a17eaac88f8122242ab9be5a4660b6f8b92e102c45f2921076f876a64e"),
+    "docs/showcase/sabrecub-zh.png": (2892127, "31f1aae28e6b12ce4f0e174f5d9cabb2ca75e1e8006562cf85e130a5b4d98903"),
     "docs/showcase/B038.png": (2571618, "39362e3f3f9fa9c4ebd4cb414814913893cebf4eba171c19d1f09493767d43bd"),
-    "docs/showcase/B064.png": (3318407, "4d8d39e7ccdd4b7c055ed0d1ba62e685972396154ca466357500bfecbc312a1c"),
-    "docs/showcase/B070.png": (2022987, "5057cf83bbcdb74a95038f6585d91e25d77e3b4f27b257b4ee30d9aad2508503"),
+    "docs/showcase/shop-zh.png": (2662280, "88019df989f0a17528f15cab155d86c718f7455581c8899a1480e6048333beca"),
     "docs/showcase/B072.png": (2193502, "99f81ed3811cb3a5d011d8d661d2c652efa743fc8c0095dbcc4844012aa8b667"),
+    "docs/showcase/town-en.png": (3136010, "954a9def63fd4d60e8f04a1b52f78ab3bdaf3a039d075f563ad87df30099d198"),
     "docs/showcase/B008.png": (3084451, "6012f1af8be7630e3cb6f201b9534f54161af0415c69e5d054595dd41b39c555"),
-    "docs/showcase/B078.png": (2899076, "908c73b2c672733cb726ca4155f0ca9a80374d8d84e6500745d9b9765cd6fbdb"),
-    "docs/showcase/B080.png": (2521732, "6ea10301b00bbde19b7859957479e4e6aeba5162f0d7e657f12d33bbcca90425"),
+    "docs/showcase/lancers-en.png": (1983369, "ceffbca2a4c7dbe32a72e19c85f7a459a4f98e3bcad05f6d190180cca90f0067"),
+    "docs/showcase/overworld-zh.png": (3093500, "a0c85be7418268e333e55cde37c59423a60aa0d0ab4823cb48792def535f858b"),
 }
 
 
