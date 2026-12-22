@@ -233,7 +233,43 @@ def menu_labels():
             yield (*row, arabic.SETTINGS[key])
 
 
+def button_masks():
+    # ASCII uses its own value. Extended labels are shared with the input mapper.
+    caps = {n: chr(n) for n in range(33, 127)}
+    header = Path(__file__).resolve().parents[1] / "pc/prompts.hpp"
+    for line in header.read_text(encoding="ascii").splitlines():
+        if line.startswith("PROMPT_KEY("):
+            index, _, label = json.loads("[" + line[11:-1] + "]")
+            caps[index] = label
+    for i in range(1, 25):
+        caps[200 + i] = f"F{i}"
+    caps.update(enumerate(["A", "B", "X", "Y", "LB", "RB"], 256))
+    font = face("NotoSans", "Medium")
+    for code, label in caps.items():
+        # An opaque light key face and cut-out legend use the message window's
+        # own tint, shadow and fade. Console face buttons have a round rim.
+        ink = Image.new("L", (512, 512))
+        draw = ImageDraw.Draw(ink)
+        if 256 <= code < 260:
+            draw.ellipse((7, 7, 505, 505), fill=166)
+            draw.ellipse((11, 7, 501, 471), fill=255)
+        else:
+            draw.rounded_rectangle((8, 38, 504, 474), radius=82, fill=166)
+            draw.rounded_rectangle((11, 38, 501, 440), radius=82, fill=255)
+        x0, y0, x1, y1 = font.getbbox(label)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        glyph = Image.new("L", (x1 - x0, y1 - y0))
+        ImageDraw.Draw(glyph).text((-x0, -y0), label, font=font, fill=255)
+        height = 274 if len(label) == 1 else 237
+        width = min(408, round(height * glyph.width / glyph.height))
+        ink.paste(0, ((512 - width) // 2, (478 - height) // 2),
+                  glyph.resize((width, height), Image.Resampling.LANCZOS))
+        yield (10 << 16) | code, ink.resize((128, 128), Image.Resampling.LANCZOS), 16
+
+
 def command_glyphs():
+    yield from button_masks()
     labels = list(menu_labels())
     yield from arabic.command_masks(texts[3] for texts in labels)
     yield from arabic.game_masks()

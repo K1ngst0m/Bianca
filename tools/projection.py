@@ -20,6 +20,22 @@ def bind_rewards(gen: Path):
     (gen / "rewards.hpp").write_bytes(Path(__file__).with_name("rewards.hpp").read_bytes())
 
 
+def bind_prompts(gen: Path):
+    unit = gen / "unit_006C.cpp"
+    text = unit.read_text()
+    label = "L_00630080:"
+    if "dq5_prompt(" in text:
+        return
+    if text.count(label) != 1:
+        raise ValueError("Text layout binding mismatch")
+    hook = """L_00630080:
+    if (c.r[19].w[0] == 0x81a2 || c.r[19].w[0] == 0x817e || c.r[19].w[0] == 0x81a0 ||
+        c.r[19].w[0] == 0x819b || c.r[19].w[0] == 0x826b || c.r[19].w[0] == 0x8271 ||
+        c.r[19].w[0] == 'L' || c.r[19].w[0] == 'R' || c.r[19].w[0] == 'o' || c.r[19].w[0] == 0x828f)
+        dq5_prompt(c.r[19].w[0], c.r[21].w[0]);"""
+    unit.write_text('extern "C" void dq5_prompt(unsigned,unsigned);\n' + text.replace(label, hook))
+
+
 def bind_rates(gen: Path):
     # Adjust only the existing random decisions after eligibility checks.
     path = gen / "unit_0022.cpp"
@@ -86,6 +102,7 @@ def bind(elf: Path, gen: Path):
     bind_books(gen)
     bind_rewards(gen)
     bind_rates(gen)
+    bind_prompts(gen)
     image = elf.read_bytes()
     ph = struct.unpack_from("<I", image, 28)[0]
     offset, base = struct.unpack_from("<II", image, ph + 4)

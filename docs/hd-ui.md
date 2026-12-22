@@ -22,3 +22,9 @@ The build generates a table of glyph masks from open fonts without reading a dis
 For the Arabic patch, the font builder shapes PC menus right to left before splitting them into tiles. Key names and numbers retain their own order. The disc already selects positional forms for game text. The renderer matches those forms directly and preserves the game's spacing and line order. It reads the active resource archive, skipping the unused Japanese copy on the same disc.
 
 Unrecognized glyphs use the original drawing. Rare characters and names imported from a different language may still display incorrectly. Movies, painted textures and the host overlay keep their own artwork. To compare with the original game lettering, close the game, move `fonts.bft` out of the extracted player folder or source build's `.local/run/hd-ui` folder, and restart. Restore the file to turn HD lettering back on. No save conversion or disc rebuild is needed.
+
+## Button hints
+
+The HD renderer adapts recognized button references in the original text. It shows the primary keyboard binding, mouse binding or controller button used for that action. Pressing a button switches the hints, while small stick movements are ignored. PlayStation controllers keep the original lettering. Xbox and Steam Deck use A/B/X/Y and LB/RB. The controls themselves stay the same.
+
+If Steam Input presents a PlayStation pad as an Xbox controller, set `DQ5_PROMPTS=ps`. The other overrides are `xbox` and `keyboard`. Leave it unset for automatic detection. Unknown keys and older font banks keep the original symbols. After updating a source checkout, rerun the font build above and prepare each installed language.

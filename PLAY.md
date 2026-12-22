@@ -97,6 +97,8 @@ Select an adventure log directly. Bianca handles the memory card slot for you.
 
 ## Controls
 
+Source builds adapt [in-game button hints](docs/hd-ui.md) to your keyboard, mouse or controller. Steam Deck uses Xbox button names.
+
 Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or Select + Start takes you to the same window when the field menu is available. Use the regular game buttons here. Enter or B/Circle confirms, Esc or A/Cross goes back, and Left or Right changes a value. The title screen has its own Settings command.
 
 | In game | Keyboard and mouse | Controller |

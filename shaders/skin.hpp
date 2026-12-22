@@ -1,5 +1,6 @@
 #pragma once
 #include "gpu.hpp"
+#include "../../pc/prompts.hpp"
 #include "ps2/os.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -117,7 +118,107 @@ struct Ui {
     }
     // A message has a distinct cell height. Leave menu columns, HP, MP
     // and save timers in the fixed grid. Keep a separate pen for shadows.
-    void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y,
+    std::vector<unsigned> codes;
+    unsigned caps[262]{};
+    struct Line {
+        uint64_t frame, clip;
+        float y, last, start, shift;
+        unsigned skip;
+        bool shoulder;
+        unsigned lastCode;
+    } promptsLine[2]{};
+    void button(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y, float h) {
+        const unsigned idx = (r[25] - firstMask) / 4096;
+        if (!caps[256] || idx >= codes.size()) return;
+        const unsigned c = codes[idx];
+        const auto style = prompts::current.load(std::memory_order_relaxed);
+        if (style == prompts::Device::playstation) return;
+        auto active = [&](unsigned i) { return prompts::active(i, frame); };
+        auto &line = promptsLine[v.r < 64 && v.g < 64 && v.b < 64];
+        const bool rtl = !figures.empty();
+        const float distance = rtl ? line.last - x : x - line.last;
+        if (line.frame != frame || line.clip != clip || line.y != y || distance <= 0 || distance > h * 2)
+            line = {frame, clip, y, x, 0, 0, 0, false, 0};
+        line.last = x;
+        const unsigned previous = line.lastCode;
+        line.lastCode = c;
+        // Only in the inspection lesson, collapse the adjective referring to
+        // the green PlayStation triangle. Keep the original text pacing.
+        if (rtl && active(prompts::inspectRTL) && prompts::cap(prompts::triangle)) {
+            // Arabic draws right to left. The color follows the button.
+            if (c == 0x81a2) {
+                line.start = x;
+                line.skip = 1;
+            } else if (line.skip) {
+                if (c == 0xe7bf || c == 0xe4bf) {
+                    line.shift = x - line.start + h * .56f;
+                    line.skip = 0;
+                } else {
+                    end = x;
+                    return;
+                }
+            }
+        } else if (active(prompts::inspect) && prompts::cap(prompts::triangle)) {
+            if (c == 0x8edf || c == 0x97ce) {
+                line.start = x;
+                line.skip = 3;
+            }
+            if (line.skip) {
+                --line.skip;
+                end = x;
+                return;
+            }
+            if (line.start && c == 0x81a2) {
+                line.shift = x - line.start;
+                line.start = 0;
+            }
+        }
+        if (line.shoulder && (c == 0x8250 || c == '1')) {
+            line.shoulder = false;
+            end = x;
+            return;
+        }
+        line.shoulder = false;
+        x -= line.shift;
+        end -= line.shift;
+        prompts::Action action;
+        const bool slotButton = (c == 'o' || c == 0x828f) && (previous == 's' || previous == 0x8293) &&
+                                active(prompts::slots);
+        switch (c) {
+        case 0x817e: action = prompts::cross; break;
+        case 'o': case 0x828f:
+            if (!slotButton) return;
+            action = prompts::circle;
+            break;
+        case 0x819b: action = prompts::circle; break;
+        case 0x81a0: action = prompts::square; break;
+        case 0x81a2: action = prompts::triangle; break;
+        case 0x826b: case 'L': action = prompts::left; break;
+        case 0x8271: case 'R': action = prompts::right; break;
+        default: return;
+        }
+        const unsigned id = prompts::cap(action);
+        if ((!active(action) && !slotButton) || !id || id >= std::size(caps) || !caps[id]) return;
+        auto width = end - x;
+        if (action == prompts::left || action == prompts::right) {
+            line.shoulder = true;
+            x += width * (rtl ? -.94f : .16f);
+            end += width * (rtl ? -.16f : .94f);
+        } else if (id >= 128 && id < 256) {
+            const float extra = width * (id == 128 ? .9f : .55f);
+            if (rtl) x -= extra;
+            else end += extra;
+            line.shift += rtl ? extra : -extra;
+        } else if (active(prompts::inspect) && c == 0x81a2) {
+            const float margin = width * .13f;
+            x += margin;
+            end += margin;
+            line.shift -= 2 * margin;
+        }
+        r[25] = caps[id];
+        r[1] = (r[1] & 0xffff) | (32784u << 16);
+    }
+    void place(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y,
                  float h) {
         if ((r[1] >> 16) != 32784u) return;
         const unsigned idx = (r[25] - firstMask) / 4096;
@@ -143,6 +244,10 @@ struct Ui {
         prev = {frame, clip, v.z, x, y, pen + advance};
         x = pen + (advance - width) * .5f;
         end = x + width;
+    }
+    void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y, float h) {
+        place(r, v, frame, clip, x, end, y, h);
+        button(r, v, frame, clip, x, end, y, h);
     }
     // BFT1 contains coverage from open fonts only. Build the upload dictionary in memory
     // from the selected disc. Never serialize the lookup keys or copy them to a package.
@@ -249,11 +354,21 @@ struct Ui {
                 figures.push_back({(e.id >> 16) == 9 || code == 0x1008 ? code : 0u, e.advance});
             }
             if (zh) pen.push_back({e.advance, e.flags & 1});
+            codes.push_back(e.id & 65535);
             keys.emplace(raw, unsigned(words.size() + keys.size() * 4096));
         }
         if (keys.empty()) return false;
         firstMask = unsigned(words.size());
         words.insert(words.end(), masks.begin(), masks.begin() + keys.size() * 4096);
+        for (unsigned i = 0; i < std::size(caps); ++i) {
+            auto hit = lookup.find((10u << 16) | i);
+            if (hit == lookup.end()) continue;
+            auto offset = words.size();
+            words.resize(offset + 4096);
+            if (!in.seekg(12 + 16384ULL * hit->second.mask).read(reinterpret_cast<char *>(words.data() + offset), 16384))
+                return false;
+            caps[i] = unsigned(offset);
+        }
         ink.swap(keys);
         metrics.swap(pen);
         verbose = std::getenv("BIANCA_HD_STATS") != nullptr;

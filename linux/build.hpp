@@ -73,7 +73,7 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
     fs::copy_file(tools / "rewards.hpp", gen / "rewards.hpp");
     // Match tools/projection.py. Leave scripted decisions and all eligibility
     // checks untouched. Use the original random draw at each of these sites.
-    auto ratesUnit = [&](const char *filename, const string &declaration,
+    auto bindUnit = [&](const char *filename, const string &declaration,
                          const vector<pair<string, string>> &bindings) {
         const auto path = gen / filename;
         string text = readText(path);
@@ -81,17 +81,23 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
         for (const auto &[mark, replacement] : bindings) {
             const auto at = text.find(mark);
             if (at == string::npos || text.find(mark, at + 1) != string::npos)
-                throw runtime_error("Random rate binding mismatch");
+                throw runtime_error("Game binding mismatch");
             text.replace(at, mark.size(), replacement);
         }
         writeText(path, declaration + "\n" + text);
     };
-    ratesUnit("unit_0022.cpp", "extern \"C\" bool dq5_encounter(bool,unsigned,unsigned,unsigned);",
+    bindUnit("unit_006C.cpp", "extern \"C\" void dq5_prompt(unsigned,unsigned);",
+              {{"L_00630080:", R"(L_00630080:
+    if (c.r[19].w[0] == 0x81a2 || c.r[19].w[0] == 0x817e || c.r[19].w[0] == 0x81a0 ||
+        c.r[19].w[0] == 0x819b || c.r[19].w[0] == 0x826b || c.r[19].w[0] == 0x8271 ||
+        c.r[19].w[0] == 'L' || c.r[19].w[0] == 'R' || c.r[19].w[0] == 'o' || c.r[19].w[0] == 0x828f)
+        dq5_prompt(c.r[19].w[0], c.r[21].w[0]);)"}});
+    bindUnit("unit_0022.cpp", "extern \"C\" bool dq5_encounter(bool,unsigned,unsigned,unsigned);",
               {{"if (t) { goto L_0050A310;",
                 "if (dq5_encounter(t, c.f[1], c.f[0], c.lo.w[0])) { goto L_0050A310;"}});
     const string drop = "    c.r[2].d[0] = dq5_reward_roll(1, c.r[2].w[0], c.lo.w[0], c.r[17].w[0]);\n";
     const string join = "    c.r[3].d[0] = dq5_reward_roll(2, c.r[3].w[0], c.lo.w[0], c.r[18].w[0]);\n";
-    ratesUnit("unit_0024.cpp", "extern \"C\" unsigned dq5_reward_roll(unsigned,unsigned,unsigned,unsigned);",
+    bindUnit("unit_0024.cpp", "extern \"C\" unsigned dq5_reward_roll(unsigned,unsigned,unsigned,unsigned);",
               {{"L_005119B8:\n", "L_005119B8:\n" + drop}, {"L_00511AB8:\n", "L_00511AB8:\n" + drop},
                {"L_00511CCC:\n", "L_00511CCC:\n" + join}});
     // Keep the binding identical to tools/projection.py. The two list
