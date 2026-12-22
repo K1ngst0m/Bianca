@@ -20,6 +20,31 @@ def bind_rewards(gen: Path):
     (gen / "rewards.hpp").write_bytes(Path(__file__).with_name("rewards.hpp").read_bytes())
 
 
+def bind_rates(gen: Path):
+    # Adjust only the existing random decisions after eligibility checks.
+    path = gen / "unit_0022.cpp"
+    text = path.read_text()
+    if "dq5_encounter" not in text:
+        branch = "if (t) { goto L_0050A310;"
+        if text.count(branch) != 1:
+            raise ValueError("Random encounter binding mismatch")
+        test = "dq5_encounter(t, c.f[1], c.f[0], c.lo.w[0])"
+        path.write_text('extern "C" bool dq5_encounter(bool,unsigned,unsigned,unsigned);\n'
+                        + text.replace(branch, branch.replace("(t)", f"({test})")))
+
+    path = gen / "unit_0024.cpp"
+    text = path.read_text()
+    if "dq5_reward_roll" not in text:
+        for pc, reg, divisor in (("5119B8", 2, 17), ("511AB8", 2, 17), ("511CCC", 3, 18)):
+            label = f"L_00{pc}:\n"
+            if text.count(label) != 1:
+                raise ValueError("Random reward binding mismatch")
+            call = (f"    c.r[{reg}].d[0] = dq5_reward_roll({reg-1}, c.r[{reg}].w[0], "
+                    f"c.lo.w[0], c.r[{divisor}].w[0]);\n")
+            text = text.replace(label, label + call)
+        path.write_text('extern "C" unsigned dq5_reward_roll(unsigned,unsigned,unsigned,unsigned);\n' + text)
+
+
 def bind_books(gen: Path):
     for unit, hooks in (
         ("0017", (("4DD4EC", "c.r[2].d[0] = 1;"), ("4DD638", "c.r[2].d[0] = 1;"))),
@@ -60,6 +85,7 @@ def bind_books(gen: Path):
 def bind(elf: Path, gen: Path):
     bind_books(gen)
     bind_rewards(gen)
+    bind_rates(gen)
     image = elf.read_bytes()
     ph = struct.unpack_from("<I", image, 28)[0]
     offset, base = struct.unpack_from("<II", image, ph + 4)

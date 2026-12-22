@@ -113,7 +113,7 @@ static void panel_bounds(int w, int h) {
     assert(menu.back());
     menu.move(1);
     menu.choose();
-    for (auto cmd : {C::exp, C::gold, C::speed}) {
+    for (auto cmd : {C::exp, C::gold, C::speed, C::encounters, C::drops, C::recruits}) {
         assert(menu.side() == cmd);
         menu.move(1);
     }

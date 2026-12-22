@@ -129,6 +129,11 @@ def verify_launcher(manifest):
     required = {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods", "language", "kana", "models"}
     if not required <= settings.keys():
         raise ValueError("Missing launcher settings")
+    for key in ("encounter_rate", "drop_rate", "recruit_rate"):
+        flag = "--" + key.replace("_", "-")
+        args = [[], *([flag, v] for v in ("0", "0.25", "0.5", "2", "4", "8", "16", "max"))]
+        if [item["args"] for item in settings.get(key, {}).get("choices", [])] != args:
+            raise ValueError("Unexpected rate setting: " + key)
     languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"], ["--language", "ar"]]
     if ([c["args"] for c in settings["language"]["choices"]] != languages or
             [c["args"] for c in settings["kana"]["choices"]] != [[], ["--kana"]]):

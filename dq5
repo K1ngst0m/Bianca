@@ -10,6 +10,7 @@ usage() {
         '  ./dq5 list                         Show registered editions' \
         '  ./dq5 [--language ja|zh|en|ar] [--mode hd|240p|240i] [--wide] [--crt] [--fps 60|30]' \
         '  ./dq5 [--exp 1..8] [--gold 1..8] [--game-speed 1..8]' \
+        '  ./dq5 [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max' \
         '  F1 boosts and CRT presets   F3 CRT   hold F4 battle speed   F5 save   F8 load'
 }
 

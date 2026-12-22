@@ -118,10 +118,20 @@ F3 and F4 are reserved. Battle speed targets 2×, including command selection an
 
 ## Boosts
 
-Open **F1 → Boosts**, then use Left and Right. Each defaults to 1×. Choose any whole number through 8×. The game page in RecompLauncher remembers your settings. F1 changes apply until you quit.
+Open **F1 → Boosts**, then use Left and Right. EXP, Gold and Game speed each range from 1× (default) to 8×. The game page in RecompLauncher remembers your settings. F1 changes apply until you quit.
 
 - **EXP** (`--exp 2`) and **Gold** (`--gold 3`) multiply rewards from won battles before the game awards them. Change these before the final hit. Turning boosts off keeps rewards you already earned.
 - **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Streamed music stays at normal speed. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
+
+### Random encounters, drops and recruitment (source builds)
+
+In **Boosts**, set each chance independently to **Off**, **0.25×**, **0.5×**, **1×** (original), **2×**, **4×**, **8×**, **16×** or **100%** (shown as **MAX** in the field). This example halves encounter chances, doubles drop chances and guarantees eligible recruitment rolls.
+
+```sh
+./dq5 --encounter-rate 0.5 --drop-rate 2 --recruit-rate max
+```
+
+Use `0` for Off and `max` for 100%. Multipliers apply per roll, capped at 100%. The minimum walking distance, scripted battles, guaranteed items and recruitment requirements still apply. Choose rates before entering battle.
 
 ## Protect your progress
 

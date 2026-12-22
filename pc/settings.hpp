@@ -14,7 +14,8 @@ constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},      
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},  {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}};
 constexpr Option controls[] = {{L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}};
-constexpr Option boosts[] = {{L::exp, C::exp}, {L::gold, C::gold}, {L::speed, C::speed}};
+constexpr Option boosts[] = {{L::exp, C::exp},               {L::gold, C::gold},   {L::speed, C::speed},
+                             {L::encounters, C::encounters}, {L::drops, C::drops}, {L::recruits, C::recruits}};
 constexpr Option audio[] = {{L::sound, C::sound}, {L::music, C::music}, {L::fx, C::effects}, {L::text, C::text_speed}};
 struct Group {
     L::Id label;
@@ -97,6 +98,10 @@ Label value(C cmd, const Values &v) {
         if (v.language == "Arabic")
             return L::ar;
         return v.language;
+    case C::encounters:
+    case C::drops:
+    case C::recruits:
+        return rates::display(v.boosts[int(cmd) - int(C::exp)]);
     case C::exp:
     case C::gold:
     case C::speed:
@@ -138,7 +143,7 @@ L::Id hint(C cmd, const Values &v) {
         return L::restart;
     if (cmd == C::widescreen && v.widescreen_built)
         return L::locked;
-    if (cmd >= C::exp && cmd <= C::speed)
+    if (cmd >= C::exp && cmd <= C::recruits)
         return L::boostHint;
     if (cmd >= C::sound && cmd <= C::text_speed)
         return L::newHint;

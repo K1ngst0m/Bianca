@@ -210,6 +210,9 @@ def main():
     for flag in ("exp", "gold", "game-speed"):
         p.add_argument("--" + flag, choices=list("12345678"), default="1", metavar="1..8",
                        help="offline " + flag.replace("-", " ") + " multiplier (default 1)")
+    for flag in ("encounter-rate", "drop-rate", "recruit-rate"):
+        p.add_argument("--" + flag, choices=("0", "0.25", "0.5", "1", "2", "4", "8", "16", "max"),
+                       default="1", help=flag.replace("-", " ") + " per eligible roll (default 1)")
     p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
     p.add_argument("--keys", type=Path, help="import a separate editable key layout from an INI file")
     p.add_argument("--crt-template", type=Path, help="alternate display.wgsl template with F3 switching")
@@ -388,6 +391,9 @@ def main():
     env["DQ5_EXP_MULTIPLIER"] = a.exp
     env["DQ5_GOLD_MULTIPLIER"] = a.gold
     env["DQ5_GAME_SPEED"] = a.game_speed
+    env["DQ5_ENCOUNTER_RATE"] = a.encounter_rate
+    env["DQ5_DROP_RATE"] = a.drop_rate
+    env["DQ5_RECRUIT_RATE"] = a.recruit_rate
     if not a.headless:
         env["DQ5_CARD_GUARD"] = "1"
     env["DQ5_BATTLE_SPEED"] = "1" if lang in DIGESTS and not a.headless else "0"

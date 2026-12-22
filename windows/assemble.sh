@@ -22,5 +22,5 @@ magick icon.png -define icon:auto-resize=256,128,64,48,32,24,16 Bianca.ico
 cp "$src/icon.rc" .
 "$llvm/x86_64-w64-mingw32-windres" icon.rc -O coff -o Bianca/libexec/icon.o
 "$llvm/x86_64-w64-mingw32-clang++" -ffile-prefix-map="$PWD"=. -ffile-prefix-map="$root"=. \
-    -std=c++20 -O2 -static -s -municode -DDQ5_BUILD="$(cat Bianca/version)" "$root/linux/player.cpp" \
+    -std=c++20 -O2 -static -s -municode -DDQ5_BUILD="$(cat Bianca/version)" -I "$root/pc" "$root/linux/player.cpp" \
     Bianca/libexec/icon.o -lbcrypt -lcomdlg32 -o Bianca/dq5.exe

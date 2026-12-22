@@ -36,6 +36,7 @@ git -C native apply "$root/tools/runtime.patch"
 cp "$root/shaders/chain.hpp" "$root/shaders/skin.hpp" native/runtime/src/gs/gpu/
 mkdir -p native/runtime/src/pc
 cp "$root"/pc/*.hpp native/runtime/src/pc/
+cp "$root/pc/rates.hpp" .
 mkdir -p native/runtime/src/gs/models
 cp "$root"/models/*.hpp native/runtime/src/gs/models/
 python3 -B "$root/shaders/upstream/fetch.py" slang

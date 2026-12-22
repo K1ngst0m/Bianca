@@ -41,6 +41,13 @@ never stacks. Set each from 1x (default) to 8x, or launch with --exp 2 --gold 3
 --game-speed 2. The launcher remembers its choices. F1 boosts reset on exit.
 Turning boosts off keeps any rewards already earned.
 
+Set random encounters, item drops and monster recruitment independently.
+Choose 0 (off), 0.25, 0.5, 1 (original), 2, 4, 8, 16 or max (100%, shown as MAX in the field).
+For example, --encounter-rate 0.5 --drop-rate 2 --recruit-rate max halves
+the chance per encounter check, doubles the drop chance and guarantees
+eligible recruitment rolls. Story battles, guaranteed items and monster
+eligibility rules still apply.
+
 Resume adventure opens your most recent save. Choose a log
 starts on that book. At a church, pick a book and confirm any overwrite.
 New adventure uses the first empty book after naming. Set new game sound,

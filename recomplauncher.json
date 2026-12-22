@@ -21,7 +21,7 @@
     "label": "Verify the disc and build Bianca offline",
     "program": ["DQ5-v0.1.2-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-26", "{data}/game/library-26", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-27", "{data}/game/library-27", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -145,6 +145,51 @@
       "id": "models", "label": "Character model", "in": "args",
       "help": "Load mods/models/active.bmodel for the regular adult field outfit. Uses the same saves. Restart after changing files.",
       "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--models"]}]
+    },
+    {
+      "id": "encounter_rate", "label": "Boosts - Random encounters", "in": "args",
+      "help": "Applies after the minimum walking distance. Story battles are unchanged.",
+      "choices": [
+        {"label": "1x (original)", "args": []},
+        {"label": "Off", "args": ["--encounter-rate", "0"]},
+        {"label": "0.25x", "args": ["--encounter-rate", "0.25"]},
+        {"label": "0.5x", "args": ["--encounter-rate", "0.5"]},
+        {"label": "2x", "args": ["--encounter-rate", "2"]},
+        {"label": "4x", "args": ["--encounter-rate", "4"]},
+        {"label": "8x", "args": ["--encounter-rate", "8"]},
+        {"label": "16x", "args": ["--encounter-rate", "16"]},
+        {"label": "100%", "args": ["--encounter-rate", "max"]}
+      ]
+    },
+    {
+      "id": "drop_rate", "label": "Boosts - Item drops", "in": "args",
+      "help": "Chance of a random item after victory. Guaranteed rewards are unchanged.",
+      "choices": [
+        {"label": "1x (original)", "args": []},
+        {"label": "Off", "args": ["--drop-rate", "0"]},
+        {"label": "0.25x", "args": ["--drop-rate", "0.25"]},
+        {"label": "0.5x", "args": ["--drop-rate", "0.5"]},
+        {"label": "2x", "args": ["--drop-rate", "2"]},
+        {"label": "4x", "args": ["--drop-rate", "4"]},
+        {"label": "8x", "args": ["--drop-rate", "8"]},
+        {"label": "16x", "args": ["--drop-rate", "16"]},
+        {"label": "100%", "args": ["--drop-rate", "max"]}
+      ]
+    },
+    {
+      "id": "recruit_rate", "label": "Boosts - Monster recruitment", "in": "args",
+      "help": "Only eligible monsters can ask to join. Party requirements still apply.",
+      "choices": [
+        {"label": "1x (original)", "args": []},
+        {"label": "Off", "args": ["--recruit-rate", "0"]},
+        {"label": "0.25x", "args": ["--recruit-rate", "0.25"]},
+        {"label": "0.5x", "args": ["--recruit-rate", "0.5"]},
+        {"label": "2x", "args": ["--recruit-rate", "2"]},
+        {"label": "4x", "args": ["--recruit-rate", "4"]},
+        {"label": "8x", "args": ["--recruit-rate", "8"]},
+        {"label": "16x", "args": ["--recruit-rate", "16"]},
+        {"label": "100%", "args": ["--recruit-rate", "max"]}
+      ]
     }
   ],
   "saves": [

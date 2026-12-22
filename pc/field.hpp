@@ -158,10 +158,10 @@ struct Session {
         } else if (step && (page == Page::picture || page == Page::boost)) {
             constexpr C picture[]{C::look,     C::crt,        C::scale,     C::sharp_2d,
                                   C::overscan, C::widescreen, C::ui_layout, C::fullscreen};
-            constexpr C boost[]{C::exp, C::gold, C::speed};
+            constexpr C boost[]{C::exp, C::gold, C::speed, C::encounters, C::drops, C::recruits};
             if (page == Page::picture && row < 8)
                 send(picture[row], step);
-            else if (page == Page::boost && row < 3)
+            else if (page == Page::boost && row < int(std::size(boost)))
                 send(boost[row], step);
             else if (ok)
                 previous();
@@ -194,6 +194,8 @@ struct Session {
         };
         auto yesno = [](bool x) { return (x ? on : off).text(); };
         auto times = [](int n) { return std::to_string(n) + "x"; };
+        // The field font has no printable ASCII percent sign.
+        auto rate = [](unsigned index) { return index == rates::maximum ? "MAX" : rates::display(index); };
         switch (page) {
         case Page::root: {
             rows = 3; // The first three strings have just been drawn by the disc.
@@ -240,6 +242,9 @@ struct Session {
             line(label::exp.text(), times(v.boosts[0]));
             line(gold.text(), times(v.boosts[1]));
             line(speed.text(), times(v.boosts[2]));
+            line(encounters.text(), rate(v.boosts[3]));
+            line(drops.text(), rate(v.boosts[4]));
+            line(recruits.text(), rate(v.boosts[5]));
             line(back.text());
             break;
         case Page::keys:

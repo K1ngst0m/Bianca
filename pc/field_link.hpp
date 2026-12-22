@@ -1,4 +1,5 @@
 #pragma once
+#include "rates.hpp"
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -15,6 +16,9 @@ enum class Command {
     exp,
     gold,
     speed,
+    encounters,
+    drops,
+    recruits,
     language,
     set_language,
     scale,
@@ -46,7 +50,7 @@ struct Values {
     int look = 0, scale = 1, sharp = 1, crop = 0, crt = -1, language = 0;
     bool wide = false, layout = false, full = false, capture = false, locked = false;
     enum Selection { unavailable, fixed, next, saved, installed, missing, importing, failed } status = unavailable;
-    unsigned boosts[3]{1, 1, 1};
+    unsigned boosts[6]{1, 1, 1, rates::normal, rates::normal, rates::normal};
     struct Binding {
         std::string button, keys;
     };

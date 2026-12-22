@@ -1,5 +1,6 @@
 // Portable player entry. No shell dispatch or network access.
 #include <sys/stat.h>
+#include "rates.hpp"
 #ifndef _WIN32
 #include <openssl/evp.h>
 #include <sys/file.h>
@@ -182,12 +183,21 @@ int main(int argc, char **argv) try {
     umask(0077);
     Path root = fs::canonical("/proc/self/exe").parent_path(), input, data;
 #endif
+    string frequency[3]{"1", "1", "1"};
     string expRate = "1", goldRate = "1", speed = "1";
     bool setup = false, boosted = false, listLanguages = false;
     string language;
     vector<string> options;
     for (int i = 1; i < argc; ++i) {
         string arg(argv[i]);
+        auto rate = std::find(std::begin(rates::flags), std::end(rates::flags), arg);
+        if (rate != std::end(rates::flags)) {
+            if (++i >= argc || rates::parse(argv[i]) == rates::choices.size())
+                throw runtime_error(arg + " needs 0, 0.25, 0.5, 1, 2, 4, 8, 16 or max");
+            frequency[rate - std::begin(rates::flags)] = argv[i];
+            boosted = true;
+            continue;
+        }
         if (arg == "--exp" || arg == "--gold" || arg == "--game-speed") {
             if (++i >= argc || string(argv[i]).size() != 1 || argv[i][0] < '1' || argv[i][0] > '8')
                 throw runtime_error(arg + " needs a whole number from 1 to 8");
@@ -219,6 +229,7 @@ int main(int argc, char **argv) try {
                     "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
                     "[--fps 60|30] [--fullscreen] [--r3-speed]\n"
+                 << "    [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
                  << "    [--models | --model SLUG] [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
@@ -627,6 +638,7 @@ int main(int argc, char **argv) try {
     put("DQ5_EXP_MULTIPLIER", expRate);
     put("DQ5_GOLD_MULTIPLIER", goldRate);
     put("DQ5_GAME_SPEED", speed);
+    for (unsigned i = 0; i < std::size(frequency); ++i) put(rates::variables[i], frequency[i]);
     put("DQ5_BATTLE_SPEED", "1");
     put("DQ5_R3_SPEED", r3 ? "1" : "0");
     if (layout.empty()) unsetenv("DQ5_UI_LAYOUT");
