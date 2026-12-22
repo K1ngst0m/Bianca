@@ -222,3 +222,23 @@ def game_masks():
         if not ink.getbbox():
             raise ValueError(hex(code))
         yield (8 << 16) + code, ink.crop(ink.getbbox()).resize((128, 128), Image.Resampling.LANCZOS), 16
+
+
+def numeric_masks():
+    # The Arabic patch replaces only some of the small digits. Use one em
+    # and baseline for all ten, including the narrower '1'. The width in
+    # GS units includes the bearings. Compensate for the 512:444 pixel aspect.
+    font = ImageFont.truetype("NotoSans-Medium.ttf", 280)
+    cap = -font.getbbox("H", anchor="ls")[1]
+    height = round(cap * 20 / 11.5)
+    labels = [(0x824F + n, str(n), 8.25) for n in range(10)]
+    labels.extend([(0x8267, "H", 11.5), (0x826C, "M", 11.5), (0x1004, "Lv", 15.5)])
+    for code, label, width in labels:
+        w = round(height * width / 20 * (4 * 444 / (3 * 512)) / 0.92)
+        ink = Image.new("L", (w, height))
+        ImageDraw.Draw(ink).text((w // 2, (height + cap) // 2), label,
+                                 font=font, anchor="ms", fill=255)
+        left, top, right, bottom = ink.getbbox()
+        if min(left, top, w - right, height - bottom) <= 0:
+            raise ValueError(f"Numeric cell {label} clips")
+        yield (9 << 16) | code, ink.resize((128, 128), Image.Resampling.LANCZOS), width

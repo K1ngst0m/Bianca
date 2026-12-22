@@ -65,12 +65,66 @@ struct Ui {
     Row rows[2]{};
     unsigned firstMask = 0;
     std::vector<Metric> metrics;
+    // The Arabic disc mixes two sets of digits with different bearings.
+    // Use the same baseline for both sets, without reflowing Arabic runs.
+    struct Figure {
+        unsigned code;
+        float width;
+    };
+    std::vector<Figure> figures;
+
+    static void alignFigure(Figure f, uint64_t clip, bool shadow, float &x, float &end, float y) {
+        if (!f.code) return;
+        // Work in the original UI grid. Both wide layouts scale horizontal
+        // coordinates by 3/4, including the shadow but not the clip rounding.
+        const bool cursor = f.code == 0x1008;
+        const bool symbol = cursor || f.code == 0x1004;
+        const float width = end - x;
+        const float scale = width == (symbol ? 11.4375f : 17.25f) ? .75f : 1.f;
+        if (scale == 1.f && width != (symbol ? 15.3125f : 23.f)) return;
+        const float left = float(clip & 2047) + (shadow ? 1.5f * scale : 0.f);
+        const float top = float((clip >> 32) & 2047) + (shadow ? 1.5f : 0.f);
+        const int w = int((int((clip >> 16) & 2047) - int(clip & 2047) + 1) / scale);
+        const int h = int((clip >> 48) & 2047) - int((clip >> 32) & 2047) + 1;
+        const float dx = (x - left) / scale, dy = y - top;
+        const bool digit = f.code >= 0x824f && f.code <= 0x8258;
+        // Both volume rows share five columns. The patch inserts the cursor
+        // inline, shifting the following digits. Reserve space before each one.
+        if ((w == 288 || w == 289) && (dy == 24 || dy == 46) && dx >= 76 && dx <= 210 &&
+            (cursor || (f.code >= 0x8250 && f.code <= 0x8254))) {
+            const int column = cursor ? std::clamp(int((dx - 70) / 23), 0, 4) : int(f.code - 0x8250);
+            x = left + (119.f + column * 28.f - (cursor ? 20.f : f.width * .5f)) * scale;
+            end = x + (cursor ? 10.5f : f.width) * scale;
+            return;
+        }
+        if (cursor) return;
+        // Battle cards have individual clips. In the field, the party shares
+        // a single strip. Keep units, tens and hundreds aligned across rows.
+        const bool card = w == 96 && h == 90 && (dy == 21 || dy == 42 || dy == 63);
+        const bool strip = w >= 96 && (w - 16) % 80 == 0 && h == 98 &&
+                           (dy == 24 || dy == 46 || dy == 68);
+        if (card || strip) {
+            const float center = 48.f + (strip ? int((dx - 8) / 80) * 80.f : 0.f);
+            const float relative = dx - center;
+            if (digit && relative >= -13 && relative <= 16) {
+                const int column = std::clamp(int((relative + 17.f) / 11.f), 0, 2);
+                x = left + (center - 1.f + column * 9.25f - f.width * .5f) * scale;
+            } else if (!digit && relative >= -26 && relative <= -15) {
+                x = left + (center - 16.5f - f.width * .5f) * scale;
+            }
+        }
+        end = x + f.width * scale;
+    }
     // A message has a distinct cell height. Leave menu columns, HP, MP
     // and save timers in the fixed grid. Keep a separate pen for shadows.
     void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y,
                  float h) {
-        if (metrics.empty() || (r[1] >> 16) != 32784u) return;
+        if ((r[1] >> 16) != 32784u) return;
         const unsigned idx = (r[25] - firstMask) / 4096;
+        if (idx < figures.size()) {
+            alignFigure(figures[idx], clip, v.r == 40 && v.g == 40 && v.b == 40, x, end, y);
+            return;
+        }
         if (idx >= metrics.size()) return;
         const float width = end - x;
         const bool dialog = width == 15.625f && h == 22.75f;
@@ -125,6 +179,7 @@ struct Ui {
                 !lookup.emplace(e.id, e).second)
                 return false;
         }
+        const bool tabular = ar && lookup.count((9u << 16) | 0x824f);
         struct Glyph {
             Entry entry;
             unsigned group;
@@ -142,6 +197,10 @@ struct Ui {
                 // active replacement. Reuse unchanged Japanese cells only.
                 const unsigned style = ar ? (code >= 0xe400 ? 8 : 0) : zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
                 auto it = lookup.find((style << 16) | code);
+                if (tabular && (group == 48 || code == 0x1004)) {
+                    auto number = lookup.find((9u << 16) | code);
+                    if (number != lookup.end()) it = number;
+                }
                 if (it != lookup.end()) glyph[msf.substr(off, size * size / 2)] = {it->second, group};
             }
         }
@@ -154,7 +213,7 @@ struct Ui {
             unsigned char src[16384];
             if (!in.seekg(12 + 16384ULL * e.mask).read(reinterpret_cast<char *>(src), sizeof(src))) return false;
             auto *dst = reinterpret_cast<unsigned char *>(masks.data() + 4096 * keys.size());
-            if (e.flags & 2)
+            if ((e.flags & 2) || (e.id >> 16) == 9)
                 std::memcpy(dst, src, sizeof(src));
             else {
                 // Retain side bearings, alignment and baseline of the local cell.
@@ -184,6 +243,10 @@ struct Ui {
                         const int u = ((x - x0) * 128 + 64) / (x1 - x0), v = ((y - y0) * 128 + 64) / (y1 - y0);
                         dst[128 * y + x] = src[128 * v + u];
                     }
+            }
+            if (tabular) {
+                const unsigned code = e.id & 65535;
+                figures.push_back({(e.id >> 16) == 9 || code == 0x1008 ? code : 0u, e.advance});
             }
             if (zh) pen.push_back({e.advance, e.flags & 1});
             keys.emplace(raw, unsigned(words.size() + keys.size() * 4096));

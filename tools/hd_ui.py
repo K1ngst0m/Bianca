@@ -237,6 +237,7 @@ def command_glyphs():
     labels = list(menu_labels())
     yield from arabic.command_masks(texts[3] for texts in labels)
     yield from arabic.game_masks()
+    yield from arabic.numeric_masks()
     for language in range(3):
         font = (face("NotoSans", "Medium"), rounded, face("NotoSansCJK", "Regular"))[language]
         height = int(font.size * 1.12)

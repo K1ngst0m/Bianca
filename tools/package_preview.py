@@ -17,7 +17,7 @@ tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.p
 pc/field.hpp pc/field_link.hpp pc/field_words.hpp
 pc/menu.hpp pc/title.hpp pc/books.hpp pc/settings.hpp pc/words.hpp pc/music.hpp pc/motion.hpp
 models/pack.hpp models/pose.hpp models/adult.hpp models/field.hpp
-tools/model_pack.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_quickmenu.cpp tools/test_motion.cpp docs/model-mods.md
+tools/model_pack.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_quickmenu.cpp tools/test_motion.cpp tools/test_figures.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl shaders/chain.hpp tools/crt.py
 shaders/skin.hpp tools/hd_ui.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt

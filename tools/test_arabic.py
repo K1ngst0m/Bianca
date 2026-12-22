@@ -20,6 +20,23 @@ class ArabicUI(unittest.TestCase):
             self.assertEqual(forms[bank + 0xBE], "\u061f")
         self.assertTrue(any("\u200d" in text for text in forms.values()))
 
+    def test_numeric_baseline(self):
+        try:
+            cells = list(arabic.numeric_masks())
+        except OSError as exc:
+            self.skipTest(f"Install Noto Sans Medium for the digit test ({exc})")
+        self.assertEqual(len(cells), 13)
+        bounds = []
+        for i, (key, ink, advance) in enumerate(cells):
+            if i < 10:
+                self.assertEqual(key, (9 << 16) | (0x824F + i))
+                self.assertEqual(advance, cells[0][2])
+            left, top, right, bottom = ink.point(lambda a: 255 if a >= 128 else 0).getbbox()
+            self.assertTrue(0 < left < right < ink.width)
+            bounds.append((top, bottom))
+        for edge in zip(*bounds):
+            self.assertLessEqual(max(edge) - min(edge), 2)
+
     def test_menu_rows(self):
         rows = list(hd_ui.menu_labels())
         self.assertEqual(len(rows), len(hd_ui.COMMANDS) + 1 + len(arabic.SETTINGS))
