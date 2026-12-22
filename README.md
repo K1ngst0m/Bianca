@@ -33,6 +33,11 @@ Add each supported disc once (English v1.2 DQ, Japanese original or Chinese patc
 
 [Player guide](PLAY.md) · [Build from source](BUILD.md)
 
+## Roadmap
+
+- **Party Chat** — DS-style one-button conversations with your party.
+- **Maybe someday** — Debora as a fully playable third bride.
+
 ## Showcase
 
 <table>
