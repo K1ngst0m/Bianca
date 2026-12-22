@@ -595,7 +595,7 @@ index 050d756..8b0bf17 100644
 +
  }  // namespace stick_map
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..fb622ca 100644
+index 419c9cc..8ba480f 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1,3 +1,4 @@
@@ -1103,7 +1103,7 @@ index 419c9cc..fb622ca 100644
 +    for (unsigned i = 0; i < 3; ++i) v.boosts[i] = dq5_boost(i, 0);
 +    if (!g_language.items.empty()) {
 +        auto &row = g_language.items[g_language.selected];
-+        v.language = row.id == "en" ? 2 : row.id == "zh" ? 1 : 0;
++        v.language = row.id == "ar" ? 3 : row.id == "en" ? 2 : row.id == "zh" ? 1 : 0;
 +        quickmenu::Values info;
 +        g_language.describe(info);
 +        using State = quickmenu::Values::LanguageState;

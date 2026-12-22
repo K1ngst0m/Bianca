@@ -85,7 +85,7 @@ struct Commands {
     };
     std::vector<Glyph> line[labels::count];
     int left = 0, top = 0, width = 0, step = 0, gap = 0;
-    bool loaded = false;
+    bool loaded = false, rtl = false;
     void read() {
         loaded = true;
         auto path = ps2::os::env("BIANCA_COMMAND_FONT");
@@ -104,7 +104,8 @@ struct Commands {
         if (!f.seekg(12 + 16384ull * header[1]).read((char *)rows.data(), rows.size() * 16))
             return;
         auto l = ps2::os::env("DQ5_LANGUAGE");
-        unsigned group = l == "zh" ? 5 : l == "ja" ? 6 : 4;
+        rtl = l == "ar";
+        unsigned group = rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
         for (auto r : rows) {
             if ((r.id >> 16) != group)
                 continue;
@@ -316,7 +317,8 @@ struct Commands {
             for (unsigned i = 0; i < 6; ++i) {
                 int cy = rowY(i) + step / 2;
                 int tone = selectable(i, v) ? (parent ? (v.item == i ? 209 : 149) : 255) : (parent ? 66 : 107);
-                text(ink, i, left + pad, cy, std::max(1, unit), tone);
+                const int labelX = rtl ? left + width - px(12) - int(measure(i) * unit) : left + pad;
+                text(ink, i, labelX, cy, std::max(1, unit), tone);
                 if (v.item == i)
                     ink.pointer(left + pad - px(6), main ? cursor.move(0, cy, step, ticks) : float(cy), scale, main, ticks);
             }

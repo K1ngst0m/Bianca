@@ -16,6 +16,8 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 
 Add each supported disc once (English v1.2 DQ, Japanese original or Chinese patch). Choose the language for your next launch in Settings or RecompLauncher. Each has its own saves.
 
+[Arabic patch support](PLAY.md) is available in source builds.
+
 ## Features
 
 - Resume your latest save or pick an adventure log directly.

@@ -19,6 +19,7 @@ Extract the source kit into a writable folder you plan to keep. Replace the exam
 ```sh
 ./dq5 doctor
 ./dq5 prepare "path/to/Dragon Quest V.iso"
+bash tools/ui-fonts.sh .local/run/hd-ui
 ./dq5 list
 ./dq5
 ```
@@ -34,9 +35,10 @@ The source launcher uses registered files in place. To use the card import, lang
 ./dq5 --language ja --mode 240p --crt-preset crt-guest-advanced
 ./dq5 --language zh --mode 240p --crt
 ./dq5 --language en --fullscreen
+./dq5 --language ar --mode hd --wide
 ```
 
-Run `./dq5 help` to see the full option list. The default aspect ratio is 4:3. Press Tab to skip supported intros, Enter to confirm and F11 to toggle full screen.
+Run `./dq5 help` to see the full option list. Windowed play uses widescreen in supported scenes. Use `--compat` for 4:3. Press Tab to skip supported intros, Enter to confirm and F11 to toggle full screen.
 
 ## Character models
 

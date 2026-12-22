@@ -227,7 +227,7 @@ def main():
     aspect = p.add_mutually_exclusive_group()
     aspect.add_argument("--compat", action="store_true", help="start in original 4:3")
     aspect.add_argument("--experimental-wide", "--wide", action="store_true",
-                   help="widen verified cameras (field, overworld and battle in ja, zh and en)")
+                   help="widen verified cameras (field, overworld and battle in ja, zh, en and ar)")
     p.add_argument("--fullscreen", action="store_true")
     filters = p.add_mutually_exclusive_group()
     filters.add_argument("--crt", action="store_true", help="enable CRT-Hyllian or the custom template")
@@ -276,7 +276,7 @@ def main():
         p.error("--resume requires a window")
     if a.headless and (a.crt or a.shader or a.mode.startswith("240") or a.fullscreen):
         p.error("these presentation options require a window")
-    labels = {"ja": "Japanese", "zh": "Chinese", "en": "English"}
+    labels = {"ja": "Japanese", "zh": "Chinese", "en": "English", "ar": "Arabic"}
     choice = WORK / "language"
     ready = []
     for lang in labels:

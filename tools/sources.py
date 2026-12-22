@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 DIGESTS = {
+    "ar": "3a73c85b79d038f6948ad09d5e8939246d9e9c3f132eab134bf9aef4abf9d55d",
     "ja": "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1",
     "en": "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02",
     "zh": "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c",

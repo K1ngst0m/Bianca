@@ -95,11 +95,12 @@ struct Ui {
     bool catalog(std::ifstream &in, std::vector<uint32_t> &words) {
         const auto lang = os::env("BIANCA_FONT_LANGUAGE");
         const bool zh = lang == "zh";
-        if (!zh && lang != "ja" && lang != "en") return false;
+        const bool ar = lang == "ar";
+        if (!ar && !zh && lang != "ja" && lang != "en") return false;
         std::ifstream disc(os::path(os::env("BIANCA_FONT_DISC")), std::ios::binary);
-        const size_t bytes = zh ? 714376 : (lang == "en" ? 649216 : 647584);
+        const size_t bytes = ar ? 851872 : zh ? 714376 : (lang == "en" ? 649216 : 647584);
         std::string msf(bytes, 0);
-        if (!disc.seekg(zh ? 512720896 : 1291960320).read(msf.data(), bytes)) return false;
+        if (!disc.seekg(ar ? 3594756096LL : zh ? 512720896 : 1291960320).read(msf.data(), bytes)) return false;
         auto word = [&](size_t i) {
             uint32_t v;
             std::memcpy(&v, msf.data() + i, 4);
@@ -137,7 +138,9 @@ struct Ui {
             for (unsigned i = 0; i < n; i++, cursor += 8) {
                 unsigned code = word(cursor) & 65535, off = word(cursor + 4);
                 if (off > bytes - size * size / 2) return false;
-                const unsigned style = zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
+                // The Arabic disc carries both the old Japanese archive and an
+                // active replacement. Reuse unchanged Japanese cells only.
+                const unsigned style = ar ? (code >= 0xe400 ? 8 : 0) : zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
                 auto it = lookup.find((style << 16) | code);
                 if (it != lookup.end()) glyph[msf.substr(off, size * size / 2)] = {it->second, group};
             }
@@ -156,7 +159,8 @@ struct Ui {
             else {
                 // Retain side bearings, alignment and baseline of the local cell.
                 const bool small = g.group == 48 && !zh;
-                const int w = small ? 16 : size, h = small ? 20 : size;
+                // Arabic menus sample the full 24 columns with 20 active rows.
+                const int w = small && !ar ? 16 : size, h = small ? 20 : size;
                 int x0 = w, x1 = 0, y0 = h, y1 = 0;
                 for (int y = 0; y < h; y++)
                     for (int x = 0; x < w; x++) {

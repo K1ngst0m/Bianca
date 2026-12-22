@@ -9,6 +9,9 @@ https://github.com/notofonts/noto-cjk
 Noto Sans Regular and Medium, Noto Sans Mono Regular
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
 
+Noto Sans Arabic Medium
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
+
 Resource Han Rounded CN Medium
 https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990
 Copyright 2018—2019 Cyano Hao.

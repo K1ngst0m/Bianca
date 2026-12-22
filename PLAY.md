@@ -6,7 +6,9 @@
 
 Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
-Bianca supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
+The v0.1.2-preview download supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
+
+**Arabic requires a newer build from [source](BUILD.md).** Prepare the supported Arabic patch ISO (3,931,742,208 bytes), [generate HD fonts](docs/hd-ui.md) and run `./dq5 --language ar`. In a player built from this source, add the disc through setup and choose **Arabic** in Settings or RecompLauncher.
 
 ## Download the player
 
@@ -60,7 +62,7 @@ Keep the same data folder when upgrading. Quit, back it up and run `./dq5 --prep
 ./dq5 --language en
 ```
 
-- Use `ja` for Japanese, `zh` for Chinese or `en` for English. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
+- Use `ja` for Japanese, `zh` for Chinese or `en` for English. New builds also accept `ar` for Arabic. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
 - In **F1 → Language**, use Left or Right, then Enter to choose the next launch. Esc cancels before confirmation. Save at a church and quit normally. Your running session stays open until you quit. On Windows, confirming a missing language prompts for its disc next time you double-click `dq5.exe`.
 - In RecompLauncher, choose **Language → Last used (F1)** or pin a language in Game Settings. A pinned language takes precedence over F1.
 
@@ -133,7 +135,7 @@ The player checks these locations in order. The first one set wins.
 
 To manage a RecompLauncher installation from a terminal, point every command at the same data folder. From the installation folder you can run `export RECOMPLAUNCHER_DATA="$PWD/recompdata"` first.
 
-- `saves/ja`, `saves/zh` and `saves/en` hold cards, backups and bindings. Bianca verifies and backs up the existing card before play.
+- `saves/ja`, `saves/zh`, `saves/en` and `saves/ar` hold cards, backups and bindings. Bianca verifies and backs up the existing card before play.
 - `game/` holds the retained ISO and native executable. The last four logs are under `logs/`, newest first from `run0.log`.
 - `cache/` holds temporary snapshots, shaders and modified disc copies. Card backups exclude it.
 
@@ -180,7 +182,7 @@ WebGPU replaces only complete matching field draws. Unrecognized outfits and inv
 
 ## Resource mods
 
-In **Game Settings**, choose **Open Mods Folder**. Place replacements under `ja/DATA/`, `zh/DATA/` or `en/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
+In **Game Settings**, choose **Open Mods Folder**. Place replacements under `ja/DATA/`, `zh/DATA/`, `en/DATA/` or `ar/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
 
 The source build can look up a resource's offset and length.
 

@@ -21,7 +21,7 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 24 checks `ready-24`, `library-24`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-24` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. Build 25 checks `ready-25`, `library-25`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-25` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
 
 ## Check CRT filters
 
@@ -43,6 +43,7 @@ The manifest lists measured file sizes and CRC32 values for the client's disc pi
 | --- | --- | ---: | --- |
 | Japanese | ISO | 2549121024 | f86ffca5 |
 | English v1.2 DQ | ISO | 2654199808 | d36dcc95 |
+| Arabic patch | ISO | 3931742208 | d1962d29 |
 | Chinese patch | ISO | 2558394368 | 78f86839 |
 | Chinese patch | CHD | 1216148756 | 7267dbea |
 

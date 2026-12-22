@@ -8,7 +8,7 @@ A Japanese PC playthrough reached the ending with boosts. This candidate
 has not been played end to end. Back up your saves before updating.
 
 For RecompLauncher, import the extracted folder under Bring Your Games. Select
-the Japanese, Chinese or English v1.2 DQ disc and choose Set Up, then Play.
+the Japanese, Chinese, Arabic or English v1.2 DQ disc and choose Set Up, then Play.
 Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Setup works
 offline. No extra compiler, WSL, account or BIOS is needed.
 
@@ -26,7 +26,7 @@ Add each language once with Game Settings > Change > Set Up or repeat
 Standalone commands
   .\dq5.exe --list-languages
   .\dq5.exe --language en
-Choose ja (Japanese), zh (Chinese) or en (English). Use F1 > Language,
+Choose ja (Japanese), zh (Chinese), en (English) or ar (Arabic). Use F1 > Language,
 Left/Right and Enter to remember the next language or Esc to cancel.
 Save normally before you quit. Restart to switch. Each uses a separate card.
 For an uninstalled language, confirm in F1 and open dq5.exe again to pick a disc.
@@ -86,7 +86,7 @@ Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
 Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
 placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
 Open Mods Folder on the game page, put exact-size replacements at their original
-paths under ja/DATA, zh/DATA or en/DATA. Enable local replacements. Use --mods
+paths under ja/DATA, zh/DATA, en/DATA or ar/DATA. Enable local replacements. Use --mods
 for that directory or --mod DIR for a different parent of DATA/. Mod sets use
 separate cards. Use the same mod options for card operations. Switch mods off or
 omit the flag to recover the original game and card. The original ISO is never

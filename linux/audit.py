@@ -72,11 +72,11 @@ def verify_upgrade(previous, base, tree, stamp):
     if any(p != ready and p.name[6:].isdigit() for p in game.glob("ready-*")):
         raise ValueError("previous build still advertises readiness")
     primary = (game/"primary").read_text().strip()
-    if primary not in ("ja", "zh", "en") or library.read_text().strip() != primary:
+    if primary not in ("ja", "zh", "en", "ar") or library.read_text().strip() != primary:
         raise ValueError("inconsistent language library")
     listing = subprocess.check_output([tree/"AppRun", "--list-languages"], env=env, text=True)
     slots = {primary: game}
-    for code in ("ja", "zh", "en"):
+    for code in ("ja", "zh", "en", "ar"):
         if code != primary and (game/code/"disc.iso").is_file():
             slots[code] = game / code
         row, = [line for line in listing.splitlines() if line.startswith(code + " ")]
@@ -110,15 +110,15 @@ def verify_launcher(manifest):
             or ".chd" not in game["label"].lower()
             or not any({"iso", "chd"} <= set(f.get("extensions", [])) for f in game["formats"])):
         raise ValueError("The required game picker must accept ISO and CHD")
-    if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 4:
-        raise ValueError("Expected three ISO fingerprints and the verified CHD")
+    if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 5:
+        raise ValueError("Expected four ISO fingerprints and the verified CHD")
     prepare = manifest["prepare"]
     if (not prepare["keeps_copy"] or prepare["args"] != ["--prepare", "--game={input:game}", "--data={data}"]
             or manifest["start"]["args"] != ["--data={data}"]):
         raise ValueError("Setup and Play must share one portable profile")
     # RecompLauncher skips child directories named 'mods' during backup.
     # Keep the existing first slot and name each mod-card root separately.
-    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en")]
+    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en", "ar")]
     if manifest["saves"] != roots:
         raise ValueError("Backup must cover regular and mod cards in stable order")
     for folder in ("saves", "mods"):
@@ -129,7 +129,7 @@ def verify_launcher(manifest):
     required = {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods", "language", "kana", "models"}
     if not required <= settings.keys():
         raise ValueError("Missing launcher settings")
-    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"]]
+    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"], ["--language", "ar"]]
     if ([c["args"] for c in settings["language"]["choices"]] != languages or
             [c["args"] for c in settings["kana"]["choices"]] != [[], ["--kana"]]):
         raise ValueError("Unexpected language settings")

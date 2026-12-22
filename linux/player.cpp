@@ -62,12 +62,13 @@ const Edition editions[] = {
     {"ja", "Japanese", "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1", 524941, 2549121024},
     {"zh", "Chinese", "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c", 293, 2558394368},
     {"en", "English", "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02", 524941, 2654199808},
+    {"ar", "Arabic", "3a73c85b79d038f6948ad09d5e8939246d9e9c3f132eab134bf9aef4abf9d55d", 524941, 3931742208ULL},
 };
 const Edition &identify(const string &hash) {
     for (const auto &ed : editions)
         if (hash == ed.hash)
             return ed;
-    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch or English v1.2 DQ.");
+    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch, English v1.2 DQ or Arabic patch.");
 }
 
 #ifndef _WIN32
@@ -198,7 +199,7 @@ int main(int argc, char **argv) try {
             listLanguages = true;
         else if (arg == "--language" || arg.starts_with("--language=")) {
             if (!language.empty() || (arg == "--language" && i + 1 == argc))
-                throw runtime_error("Specify --language ja, zh or en once.");
+                throw runtime_error("Specify --language ja, zh, en or ar once.");
             language = arg == "--language" ? string(argv[++i]) : arg.substr(11);
             if (!packId(language)) byLanguage(language);
         } else if (arg == "--prepare")
@@ -213,7 +214,7 @@ int main(int argc, char **argv) try {
             data = fromText(argv[++i]);
         else if (arg == "--help") {
             cout << "dq5 --list-languages [--data=DIR]\n"
-                    "dq5 --language ja|zh|en|x-ID [--kana] (remember language for next launch)\n"
+                    "dq5 --language ja|zh|en|ar|x-ID [--kana] (remember language for next launch)\n"
                     "dq5 --language TARGET --import-card-from SOURCE (experimental, empty target only)\n"
                     "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "

@@ -3,7 +3,7 @@
 const Edition &byLanguage(const string &id) {
     for (const auto &ed : editions)
         if (id == ed.lang) return ed;
-    throw runtime_error("Unknown language. Choose ja, zh or en.");
+    throw runtime_error("Unknown language. Choose ja, zh, en or ar.");
 }
 
 void noLink(const Path &p) {

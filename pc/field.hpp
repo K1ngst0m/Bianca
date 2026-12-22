@@ -7,14 +7,14 @@ using namespace ps2;
 using std::string;
 
 struct Word {
-    const char *en, *zh, *ja;
+    const char *en, *zh, *ja, *ar;
     const char *text() const {
         static const auto lang = os::env("DQ5_LANGUAGE");
-        return lang == "en" ? en : lang == "zh" ? zh : ja;
+        return lang == "ar" ? ar : lang == "en" ? en : lang == "zh" ? zh : ja;
     }
 };
 namespace label {
-#define FIELD_WORD(id, e, z, j) constexpr Word id{e, z, j};
+#define FIELD_WORD(id, e, z, j, a) constexpr Word id{e, z, j, a};
 #include "field_words.hpp"
 #undef FIELD_WORD
 } // namespace label
@@ -178,14 +178,16 @@ struct Session {
         int rows = 0;
         const Word *heading = &settings;
         static const bool english = os::env("DQ5_LANGUAGE") == "en";
+        static const bool arabic = os::env("DQ5_LANGUAGE") == "ar";
         auto line = [&](string name, string value = {}) {
-            string text = english ? "  " : "\x81\x40";
+            string text = english || arabic ? "  " : "\x81\x40";
+            if (arabic && !value.empty()) std::swap(name, value);
             text += name;
             if (!value.empty()) {
                 int cells = 0;
                 for (std::size_t i = 0; i < name.size(); ++cells)
                     i += static_cast<unsigned char>(name[i]) >= 128 ? 2 : 1;
-                text.append(std::max(1, (english ? 13 : 7) - cells), ' ');
+                text.append(std::max(1, (english ? 13 : arabic ? 10 : 7) - cells), ' ');
                 text += value;
             }
             writeLine(window + 0x108 + 64 * rows++, text);
@@ -197,7 +199,7 @@ struct Session {
             rows = 3; // The first three strings have just been drawn by the disc.
             line(picture.text());
             line(boosts.text());
-            string name = (v.language == 2 ? en : v.language == 1 ? cn : jp).text();
+            string name = (v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
             if (v.status == Values::unavailable || v.status == Values::failed)
                 name = missing.text();
             if (v.status == Values::fixed)

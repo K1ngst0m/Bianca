@@ -152,6 +152,9 @@ def build(args):
         f"-DPS2_RUNTIME_LIB={TOOLS / 'libps2runtime.a'}")
     run("cmake", "--build", work / "build", "-j", args.jobs, "--target", "ps2run")
     lang = register(iso, WORK)
+    if lang == "ar":
+        print("For HD Arabic and right-to-left menus, rebuild the font table once after upgrading.")
+        print("  bash tools/ui-fonts.sh .local/run/hd-ui")
     print(f"Ready. Run ./dq5 --language {lang}" if lang else
           'Unregistered edition. Run ./dq5 --disc "path to your prepared disc"')
 

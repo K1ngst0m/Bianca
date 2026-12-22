@@ -6,7 +6,7 @@
 #endif
 
 auto resourceIndex(const Path &disc, const Edition &ed) {
-    const uint64_t offset = (ed.lang == "zh" ? 105704ULL : 629992ULL) * 2048;
+    const uint64_t offset = (ed.lang == "zh" ? 105704ULL : ed.lang == "ar" ? 1244688ULL : 629992ULL) * 2048;
     ifstream in(disc, ios::binary);
     auto word = [](const char *src) {
         uint32_t n;

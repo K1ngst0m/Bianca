@@ -59,7 +59,7 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
     cout << "progress 0.20 Translating game code" << endl;
     if (run({tools / eeName, out / "boot.elf", "--out", gen, "--entries", out / "entries.txt"}))
         throw runtime_error("EE translation failed");
-    // All three verified discs have the same post-victory join point.
+    // All verified discs have the same post-victory join point.
     const Path rewards = gen / "unit_0027.cpp";
     string battle = readText(rewards);
     battle.erase(remove(battle.begin(), battle.end(), '\r'), battle.end());

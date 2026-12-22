@@ -9,6 +9,7 @@ import struct
 import unicodedata
 from PIL import Image, ImageDraw, ImageFont
 from han_codec import HAN
+import arabic
 
 
 def symbol(code):
@@ -218,35 +219,46 @@ COMMANDS = (
 
 
 def menu_labels():
-    yield from COMMANDS
+    for texts, label in zip(COMMANDS, arabic.COMMANDS, strict=True):
+        yield (*texts, label)
     alphabet = "".join(map(chr, range(32, 127)))
-    yield (alphabet,) * 3
+    yield (alphabet,) * 4
     path = Path(__file__).resolve().parents[1] / "pc/words.hpp"
     for line in path.read_text(encoding="ascii").splitlines():
         if line.startswith("BIANCA_LABEL("):
             row = json.loads("[" + line.split(",", 1)[1][:-1] + "]")
             if len(row) != 3 or not all(0 < len(s) < 128 for s in row):
                 raise ValueError(line)
-            yield row
+            key = line.split("(", 1)[1].split(",", 1)[0]
+            yield (*row, arabic.SETTINGS[key])
 
 
 def command_glyphs():
+    labels = list(menu_labels())
+    yield from arabic.command_masks(texts[3] for texts in labels)
+    yield from arabic.game_masks()
     for language in range(3):
         font = (face("NotoSans", "Medium"), rounded, face("NotoSansCJK", "Regular"))[language]
         height = int(font.size * 1.12)
         middle = font.getbbox("H" if language == 0 else chr(0x56FD))
         y = (height - middle[1] - middle[3]) // 2
-        for row, texts in enumerate(menu_labels()):
+        for row, texts in enumerate(labels):
             for i, char in enumerate(texts[language]):
                 ink = Image.new("L", (height, height))
                 ImageDraw.Draw(ink).text((0, y), char, font=font, fill=255)
                 advance = min(18, max(2, 16 * font.getlength(char) / height))
                 key = ((4 + language) << 16) | (128 * row + i)
-                yield key, ink.resize((128, 128), Image.Resampling.LANCZOS), advance
+                mask = ink.resize((128, 128), Image.Resampling.LANCZOS)
+                yield key, mask, advance
+                if language == 0 and texts[3].isascii():
+                    if texts[3] != texts[0]:
+                        raise ValueError("Shared ASCII labels must match English")
+                    yield key + (3 << 16), mask, advance
 
 
 def build(output, font):
     global rounded, base, cen
+    arabic.require_shaping()
     if (
         hashlib.sha256(font.read_bytes()).hexdigest()
         != "b2ec1727fbc04b70255db6cb71be0eca3b7a7167ef11655059c5576cc920143f"

@@ -4,7 +4,7 @@ The prebuilt players include the interface. Set **Aspect** and **UI layout** ind
 
 ## Source builds
 
-On the build machine, install 7-Zip (the `7z` command), Python 3.11 or newer with Pillow and FreeType, Noto Sans Regular and Medium, Noto Sans Mono Regular and Noto Sans CJK Regular. Pillow must find `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`, `NotoSansMono-Regular.ttf` and `NotoSansCJK-Regular.ttc`. The tested versions are 2.015, 2.014 for Mono and 2.001 for CJK.
+On the build machine, install 7-Zip (the `7z` command), Python 3.11 or newer with a FreeType and libraqm enabled build of Pillow, Noto Sans Arabic Medium, Noto Sans Regular and Medium, Noto Sans Mono Regular and Noto Sans CJK Regular. Use the official Pillow wheel in a virtual environment if your system build lacks libraqm. Check with `python3 -c "from PIL import features; assert features.check('raqm')"`. Pillow must find `NotoSansArabic-Medium.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`, `NotoSansMono-Regular.ttf` and `NotoSansCJK-Regular.ttc`. The tested versions are 2.015, 2.014 for Mono and 2.001 for CJK.
 
 Run this once from the repository root after preparing the game. The Linux and Windows packaging scripts already run this step.
 
@@ -18,5 +18,7 @@ The script downloads [Resource Han Rounded CN Medium v0.990](https://github.com/
 ## How it works
 
 The build generates a table of glyph masks from open fonts without reading a disc. The player matches the selected edition's font uploads in memory at startup. The WebGPU renderer uses these matches to draw text, borders, cursors and beveled page arrows at render resolution. Chinese messages use proportional spacing for Latin letters and numbers. Fixed columns keep party stats and save times aligned.
+
+For the Arabic patch, the font builder shapes PC menus right to left before splitting them into tiles. Key names and numbers retain their own order. The disc already selects positional forms for game text. The renderer matches those forms directly and preserves the game's spacing and line order. It reads the active resource archive, skipping the unused Japanese copy on the same disc.
 
 Unrecognized glyphs use the original drawing. Rare characters and names imported from a different language may still display incorrectly. Movies, painted textures and the host overlay keep their own artwork. To compare with the original game lettering, close the game, move `fonts.bft` out of the extracted player folder or source build's `.local/run/hd-ui` folder, and restart. Restore the file to turn HD lettering back on. No save conversion or disc rebuild is needed.

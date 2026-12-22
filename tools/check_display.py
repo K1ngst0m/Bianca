@@ -14,6 +14,7 @@ from sources import DIGESTS, fingerprint
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".local/run"
 MARKERS = {
+    "ar": "211d4a816ef037c3d7cd870dccd1dde458a2270847411cbc2eda0afe37a76f55",
     "ja": "e2d2eef388ff733e1e40330a142ac2c04335b3abd8dd04970ef0e421ccafb15c",
     "zh": "ba58fd66897b87c54d42130a23d52e697b1e3c8c6df839a6defad30c4843daa9",
     "en": "1efb46ebb26dbe948e6dbd9a1e74dd3b6b6fb8a9f60acabab110e01eb508d401",

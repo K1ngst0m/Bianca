@@ -94,6 +94,8 @@ Label value(C cmd, const Values &v) {
             return L::en;
         if (v.language == "Chinese")
             return L::cn;
+        if (v.language == "Arabic")
+            return L::ar;
         return v.language;
     case C::exp:
     case C::gold:
@@ -287,6 +289,7 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
             for (unsigned char c : text)
                 length += alphabet[c >= 32 && c < 127 ? c - 32 : '?' - 32].advance;
         int unit = std::max(1, std::min({commandSize, px(size), int(width / length)}));
+        if (font.rtl && !ascii && !align) align = 2;
         font.text(ink, s.id, x + align * (width - int(length * unit)) / 2, cy, unit, tone, text);
     };
     auto frame = [&](int x, int y, int width, int rows, bool dim = false) {
