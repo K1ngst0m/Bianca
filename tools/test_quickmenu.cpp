@@ -110,6 +110,8 @@ static void panel_bounds(int w, int h) {
         assert(menu.back());
         menu.move(1);
     }
+    assert(menu.side() == C::none && menu.choose() == C::confirm_button);
+    assert(bounds() == expected);
     assert(menu.back());
     menu.move(1);
     menu.choose();
@@ -257,6 +259,24 @@ static void adventure_books(int w, int h, bool wide) {
     display = 0;
 }
 
+static void button_panel(bool wide, int w, int h) {
+    quickmenu::Picture frame;
+    for (bool retro : {false, true}) {
+        books::Grid grid(w, h, wide, retro);
+        for (bool ps : {false, true}) {
+            confirm::ps = ps;
+            confirm::picker.begin(0);
+            books::commands.chooseButton(grid, frame);
+            assert(frame.x >= 0 && frame.y >= 0 && frame.x + frame.width <= w && frame.y + frame.height <= h);
+            const auto start = frame.rgba;
+            confirm::picker.press(confirm::bottom, true);
+            books::commands.chooseButton(grid, frame);
+            assert(start != frame.rgba);
+            confirm::picker.close();
+        }
+    }
+}
+
 int main() {
     books::Cursor cursor;
     assert(cursor.move(0, 100, 40, 0) == 100);
@@ -266,6 +286,8 @@ int main() {
     assert(cursor.move(1, 120, 40, 96) == 120);
     assert(cursor.move(1, 280, 40, 112) == 280);
     for (bool wide : {false, true}) {
+        button_panel(wide, 1280, 800);
+        button_panel(wide, 640, 480);
         adventure_books(1280, 800, wide);
         adventure_books(1920, 1080, wide);
         adventure_books(640, 480, wide);

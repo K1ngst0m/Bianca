@@ -1,5 +1,6 @@
 #pragma once
 #include "menu.hpp"
+#include "confirm.hpp"
 #include "ps2/os.hpp"
 #include <algorithm>
 #include <array>
@@ -17,7 +18,7 @@ enum Id : unsigned {
 #define BIANCA_LABEL(key, ...) key,
 #include "words.hpp"
 #undef BIANCA_LABEL
-    count
+    padA, padB, padY, padCross, padCircle, padTriangle, count
 };
 inline const char *english(unsigned id) {
     static constexpr const char *words[] = {
@@ -25,7 +26,9 @@ inline const char *english(unsigned id) {
 #include "words.hpp"
 #undef BIANCA_LABEL
     };
-    return id > ascii && id < count ? words[id-ascii-1] : "";
+    static constexpr const char *buttons[] = {"A", "B", "Y", "Cross", "Circle", "Triangle"};
+    if (id >= padA && id < count) return buttons[id - padA];
+    return id > ascii && id < padA ? words[id-ascii-1] : "";
 }
 }
 // Shared title, settings and book geometry. Round the row pitch once,
@@ -107,10 +110,17 @@ struct Commands {
         rtl = l == "ar";
         unsigned group = rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
         for (auto r : rows) {
-            if ((r.id >> 16) != group)
-                continue;
-            unsigned i = (r.id & 65535) / 128;
-            if (i >= labels::count || (r.id & 127) != line[i].size() || r.offset >= header[1] ||
+            unsigned i = (r.id & 65535) / 128, pos = r.id & 127;
+            if ((r.id >> 16) == 10) {
+                // Use the same masks as embedded game prompts.
+                const unsigned code = r.id & 65535;
+                if (code == 256 || code == 257) i = labels::padA + code - 256;
+                else if (code == 259) i = labels::padY;
+                else if (code >= 262 && code <= 264) i = labels::padCross + code - 262;
+                else continue;
+                pos = 0;
+            } else if ((r.id >> 16) != group || i >= labels::padA) continue;
+            if (pos != line[i].size() || r.offset >= header[1] ||
                 !(r.advance >= 2 && r.advance <= 18))
                 break;
             Glyph g;
@@ -135,6 +145,8 @@ struct Commands {
         return 0;
     }
     float measure(unsigned id) const {
+        if (line[id].empty() && id > labels::ascii)
+            return std::max(1.f, float(std::string_view(labels::english(id)).size()) * .57f);
         if (line[id].empty())
             return id >= 21 ? 19.f : id < 6 ? 9.f : 13.f;
         float sum = 0;
@@ -273,6 +285,62 @@ struct Commands {
         }
     }
 
+    unsigned button(confirm::Button b) const {
+        if (b == confirm::none) return confirm::ps ? labels::padTriangle : labels::padY;
+        return (confirm::ps ? labels::padCross : labels::padA) + (b == confirm::right);
+    }
+
+    // Keep each icon next to its own verb, including in right-to-left text.
+    void legend(Ink ink, unsigned icon, unsigned verb, int cx, int cy, int size, int available) const {
+        auto iconWidth = line[icon].empty() ? measure(icon) : 1.f;
+        int unit = std::max(1, std::min(size, int(available / (measure(verb) + iconWidth + .38f))));
+        int word = int(measure(verb) * unit), gap = unit / 3;
+        int span = int(unit * iconWidth), start = cx - (word + gap + span) / 2;
+        text(ink, icon, start + (rtl ? word + gap : 0), cy, unit, 255);
+        text(ink, verb, start + (rtl ? 0 : span + gap), cy, unit, 255);
+    }
+
+    void chooseButton(const Grid &g, quickmenu::Picture &out) {
+        using namespace labels;
+        if (!loaded) read();
+        auto &pick = confirm::picker;
+        auto chosen = pick.pending;
+        auto other = chosen == confirm::bottom ? confirm::right : confirm::bottom;
+        auto px = [&](int n) { return g.px(n); };
+        int cx = g.w / 2, cy = g.h / 2, width = px(850), height = px(212);
+        out.x = cx - width / 2;
+        out.y = cy - height / 2;
+        out.width = width;
+        out.height = height;
+        out.rgba.assign(size_t(width) * height, 0);
+        Ink ink{out};
+        ink.frame(out.x, out.y, width, height, g.scale);
+        int a = cx - (rtl ? -1 : 1) * px(194), b = 2 * cx - a;
+        if (chosen) {
+            for (int col : {a, b}) {
+                auto icon = button(col == a ? chosen : other);
+                legend(ink, icon, col == a ? padOK : padBack, col, cy - px(56), px(37), px(364));
+                if (!pick.failed)
+                    legend(ink, icon, col == a ? useButton : retryButton, col, cy + px(4), px(32), px(364));
+            }
+        } else {
+            for (auto key : {confirm::bottom, confirm::right}) {
+                auto icon = button(key);
+                bool fallback = line[icon].empty();
+                int size = px(fallback ? 36 : 48);
+                int shift = px(fallback && confirm::ps ? 100 : 48);
+                int center = cx + (key == confirm::right ? shift : -shift);
+                text(ink, icon, center - int((fallback ? measure(icon) : 1.f) * size) / 2, cy + px(1), size, 255);
+            }
+        }
+        if (!chosen || pick.failed) {
+            unsigned id = chosen ? savingFailed : choosePrompt;
+            int unit = std::min(px(35), int(px(788) / measure(id)));
+            text(ink, id, cx - int(measure(id) * unit) / 2, chosen ? cy + px(4) : cy - px(58), unit, 255);
+        }
+        legend(ink, button(confirm::none), padExit, cx, cy + px(66), px(28), px(430));
+    }
+
     void draw(int w, int h, quickmenu::Picture &out, bool wide, unsigned ticks, bool retro = false) {
         if (!loaded)
             read();
@@ -301,14 +369,16 @@ struct Commands {
         if (main || parent) {
             const int pad = grid.pad;
             const int bottom = rowY(5) + step + cap;
+            const bool shortcut = main && confirm::connected;
+            const int hintEnd = x(Layout::end), hintBottom = y(426);
             const int hint = v.page == scan ? 13 : v.item == manage ? 22 : 21;
             const int hintWidth = std::min(px(1100), std::max(px(574), int(measure(hint) * unit) + px(80)));
             const bool explain = parent && ((v.row && !v.choice) || v.page == scan);
             const int hintY = y(355);
             begin(left - px(19), top - cap,
                   parent ? std::max(w / 2 + hintWidth / 2 + 1, x(v.choice ? 328 : Layout::split) + px(52))
-                         : left + width,
-                  explain    ? hintY + px(84)
+                         : shortcut ? hintEnd : left + width,
+                  shortcut ? hintBottom : explain    ? hintY + px(84)
                   : v.choice ? y(297)
                              : bottom);
             ink.frame(left, top - cap, width, 4 * step + cap * 2, scale, parent);
@@ -321,6 +391,13 @@ struct Commands {
                 text(ink, i, labelX, cy, std::max(1, unit), tone);
                 if (v.item == i)
                     ink.pointer(left + pad - px(6), main ? cursor.move(0, cy, step, ticks) : float(cy), scale, main, ticks);
+            }
+            if (shortcut) {
+                int size = px(26);
+                int span = int(size * (measure(labels::changeButton) + measure(button(confirm::none)) + .4f)) + px(40);
+                ink.frame(hintEnd - span, hintBottom - px(54), span, px(54), scale);
+                legend(ink, button(confirm::none), labels::changeButton, hintEnd - span / 2,
+                       hintBottom - px(27), size, span - px(30));
             }
             if (v.journal() && v.choice)
                 ink.pointer(x(318), y(v.choice == 1 ? 248 : 271), scale * .9f, true, ticks);

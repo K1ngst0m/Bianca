@@ -97,9 +97,11 @@ Select an adventure log directly. Bianca handles the memory card slot for you.
 
 ## Controls
 
-Source builds adapt [in-game button hints](docs/hd-ui.md) to your keyboard, mouse or controller. Steam Deck uses Xbox button names.
+**Source builds** ask you to press your preferred confirm button twice the first time you reach the main menu with a controller. Choose A or B on Xbox and Steam Deck, or Cross or Circle on PlayStation. Press the other button to start over. The choice applies across languages. Keyboard and mouse bindings stay the same.
 
-Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or Select + Start takes you to the same window when the field menu is available. Use the regular game buttons here. Enter or B/Circle confirms, Esc or A/Cross goes back, and Left or Right changes a value. The title screen has its own Settings command.
+**Picked the wrong button?** Press Y or Triangle on the main menu. You can also use **Settings → Language & keys → Confirm button** at the title or **Plan → Settings → Confirm button** in the field. Press Y or Triangle to leave without saving. [Button hints](docs/hd-ui.md) follow your choice.
+
+Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or Select + Start takes you to the same window when the field menu is available. Enter confirms, Esc goes back, and Left or Right changes a value. The table shows the original controller layout. The title screen has its own Settings command.
 
 | In game | Keyboard and mouse | Controller |
 | --- | --- | --- |

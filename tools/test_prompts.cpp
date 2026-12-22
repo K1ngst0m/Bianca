@@ -1,8 +1,33 @@
 // c++ -std=c++20 tools/test_prompts.cpp -o test_prompts
-#include "../pc/prompts.hpp"
+#include "../pc/confirm.hpp"
 #include <cassert>
 
+static void confirm_button() {
+    using namespace confirm;
+    Picker pick;
+    pick.begin(1u << bottom); // Entered with an intro or settings press held.
+    assert(!pick.press(bottom, true) && !pick.pending);
+    assert(!pick.press(bottom, false));
+    assert(!pick.press(bottom, true) && pick.pending == bottom);
+    assert(!pick.press(bottom, true)); // Repeat cannot accept.
+    assert(!pick.press(right, true) && pick.pending == bottom); // No chords.
+    pick.press(right, false);
+    pick.press(bottom, false);
+    assert(!pick.press(right, true) && !pick.pending); // Opposite retries.
+    pick.press(right, false);
+    assert(!pick.press(right, true));
+    pick.press(right, false);
+    assert(pick.press(right, true));
+    pick.close();
+    assert(!pick.open && !pick.pending && pick.asked);
+    pick.begin(0);
+    assert(!pick.press(bottom, true));
+    pick.close(); // Shortcut or disconnect before the second press.
+    assert(!pick.press(bottom, true) && !pick.pending);
+}
+
 int main() {
+    confirm_button();
     using namespace prompts;
     assert(key("K") == 'K' && key("F12") == 212 && key("F25") == 0);
     assert(key("Enter") != key("Esc") && key("Mouse X2") != key("Mouse X1"));
@@ -14,7 +39,15 @@ int main() {
     assert(cap(left) == 260 && cap(right) == 261);
     current = Device::playstation;
     assert(!cap(triangle));
+    south = true;
+    assert(cap(circle) == 262 && cap(cross) == 263 && !cap(triangle));
+    current = Device::xbox;
+    assert(cap(circle) == 256 && cap(cross) == 257 && cap(triangle) == 259);
     current = Device::keyboard;
+    keys[circle] = key("Enter");
+    keys[cross] = key("Esc");
+    assert(cap(circle) == 128 && cap(cross) == 129);
+    south = false;
     keys[triangle] = key("K");
     assert(cap(triangle) == 'K' && !cap(left));
 

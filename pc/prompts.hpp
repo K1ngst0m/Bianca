@@ -53,10 +53,16 @@ PROMPT_KEY(157, "PageDown", "PgD")
     return 0;
 }
 
+inline std::atomic<bool> south{};
 inline std::atomic<Device> current{Device::keyboard};
 inline std::atomic<unsigned> keys[count]{};
 inline unsigned cap(Action action) {
-    switch (current.load(std::memory_order_relaxed)) {
+    auto device = current.load(std::memory_order_relaxed);
+    if (device != Device::keyboard && action <= circle && south.load(std::memory_order_relaxed)) {
+        const auto physical = action == circle ? cross : circle;
+        return (device == Device::playstation ? 262 : 256) + physical;
+    }
+    switch (device) {
     case Device::keyboard: return keys[action].load(std::memory_order_relaxed);
     case Device::xbox: return 256 + action;
     default: return 0; // Native PlayStation prompts keep their authored shapes.

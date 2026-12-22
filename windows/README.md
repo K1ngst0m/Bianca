@@ -28,6 +28,6 @@ Extract to an empty local folder. From PowerShell, test a data path containing s
 .\dq5.exe --data="D:\Bianca Data" --mode 240p --wide --crt-preset crt-beans-rgb --exp 2 --gold 3 --game-speed 2
 ```
 
-The second setup should report **Already built**. Check `logs/run0.log` for Vulkan and WebGPU. Verify F1, CRT switching, ordinary saves and a cold restart. RecompLauncher uses the same arguments and data contract. The Windows manifest checks `game/play.exe` alongside the retained ISO, `game/ready-28` and `game/library-28`. The Linux manifest checks `game/play`. Both use the shared [compatibility version](../linux/version).
+The second setup should report **Already built**. Check `logs/run0.log` for Vulkan and WebGPU. Verify F1, CRT switching, ordinary saves and a cold restart. RecompLauncher uses the same arguments and data contract. The Windows manifest checks `game/play.exe` alongside the retained ISO, `game/ready-29` and `game/library-29`. The Linux manifest checks `game/play`. Both use the shared [compatibility version](../linux/version).
 
 The Windows build was tested with Wine 11.23 and Vulkan on Linux. The Windows player loaded a Japanese clear save and resumed gameplay under Wine. Native Windows testing is pending.

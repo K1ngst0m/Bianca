@@ -27,6 +27,7 @@ enum class Command {
     widescreen,
     ui_layout,
     fullscreen,
+    confirm_button,
     keys,
     quit,
     sound,
@@ -47,6 +48,7 @@ using C = quickmenu::Command;
 // reads or changes the field task, including the text and cursor buffers.
 inline std::atomic<bool> shortcut{}, active{};
 struct Values {
+    std::string confirm_button;
     int look = 0, scale = 1, sharp = 1, crop = 0, crt = -1, language = 0;
     bool wide = false, layout = false, full = false, capture = false, locked = false;
     enum Selection { unavailable, fixed, next, saved, installed, missing, importing, failed } status = unavailable;

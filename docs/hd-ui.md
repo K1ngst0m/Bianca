@@ -25,6 +25,6 @@ Unrecognized glyphs use the original drawing. Rare characters and names imported
 
 ## Button hints
 
-The HD renderer adapts recognized button references in the original text. It shows the primary keyboard binding, mouse binding or controller button used for that action. Pressing a button switches the hints, while small stick movements are ignored. PlayStation controllers keep the original lettering. Xbox and Steam Deck use A/B/X/Y and LB/RB. The controls themselves stay the same.
+The HD renderer adapts recognized button references in the original text. It shows the primary keyboard binding, mouse binding or controller button used for that action. Pressing a button switches the hints, while small stick movements are ignored. PlayStation uses the original symbols. Xbox and Steam Deck use A/B/X/Y and LB/RB. Confirm and cancel hints follow your [button choice](../PLAY.md).
 
 If Steam Input presents a PlayStation pad as an Xbox controller, set `DQ5_PROMPTS=ps`. The other overrides are `xbox` and `keyboard`. Leave it unset for automatic detection. Unknown keys and older font banks keep the original symbols. After updating a source checkout, rerun the font build above and prepare each installed language.

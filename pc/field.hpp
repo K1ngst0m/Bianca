@@ -127,15 +127,18 @@ struct Session {
                     select(0);
                     break;
                 case 7:
-                    send(C::save);
+                    send(C::confirm_button);
                     break;
                 case 8:
-                    ask(C::load, row);
+                    send(C::save);
                     break;
                 case 9:
-                    ask(C::title, row);
+                    ask(C::load, row);
                     break;
                 case 10:
+                    ask(C::title, row);
+                    break;
+                case 11:
                     ask(C::quit, row);
                     break;
                 }
@@ -214,6 +217,7 @@ struct Session {
                 name += string(" ") + apply.text();
             line(language.text(), name);
             line(keys.text());
+            line(confirmButton.text(), v.confirm_button);
             line(save.text());
             line(load.text());
             line(home.text());

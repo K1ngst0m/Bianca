@@ -58,11 +58,17 @@ volume and text speed in Settings > New adventures. Manage logs asks before dele
 a book and backs up the whole card. Press Start or Tab to skip the opening when available.
 F1 > Main menu asks before leaving unsaved progress behind.
 
-Move with WASD, arrows or the left stick. Confirm with Enter, E, Space, left mouse
-or Circle/B. Cancel with Esc, Backspace, right mouse or Cross/A. Tab is Start.
-R examines. Open Plan > Settings in the field. F1 or Select + Start goes there
-when the field menu is available. Use Enter or Circle/B to select and Esc or
-Cross/A to go back. Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
+At the first main menu with a controller, press your preferred confirm button
+twice (A or B, Cross or Circle). Press the other button to choose again.
+To change it later, press Y or Triangle on the main menu. The same button
+leaves the picker without saving. All languages share this choice.
+You can also select Confirm button in Settings > Language & keys at the
+title or Plan > Settings in the field.
+
+Move with WASD, arrows or the left stick. Confirm with Enter, E, Space or
+left click. Cancel with Esc, Backspace or right click. Tab is Start.
+R examines. F1 or Select + Start opens Plan > Settings when available.
+Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
 Select F1 > Picture > CRT and press Left or Right to switch for this session. To remember
 the filter, choose it in RecompLauncher. --crt starts with CRT-Hyllian. For
 --crt-preset use zfast-crt, crt-beans-fast-rgb, crt-beans-rgb or crt-guest-advanced.

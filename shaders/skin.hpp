@@ -119,7 +119,7 @@ struct Ui {
     // A message has a distinct cell height. Leave menu columns, HP, MP
     // and save timers in the fixed grid. Keep a separate pen for shadows.
     std::vector<unsigned> codes;
-    unsigned caps[262]{};
+    unsigned caps[264]{};
     struct Line {
         uint64_t frame, clip;
         float y, last, start, shift;
@@ -132,7 +132,7 @@ struct Ui {
         if (!caps[256] || idx >= codes.size()) return;
         const unsigned c = codes[idx];
         const auto style = prompts::current.load(std::memory_order_relaxed);
-        if (style == prompts::Device::playstation) return;
+        if (style == prompts::Device::playstation && !prompts::south) return;
         auto active = [&](unsigned i) { return prompts::active(i, frame); };
         auto &line = promptsLine[v.r < 64 && v.g < 64 && v.b < 64];
         const bool rtl = !figures.empty();

@@ -14,7 +14,7 @@ FILES = """
 src/disc.cpp src/disc.hpp src/main.cpp
 tools/build.py tools/dq5.py.in tools/mods.py tools/projection.py tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py
-pc/rates.hpp pc/prompts.hpp pc/field.hpp pc/field_link.hpp pc/field_words.hpp
+pc/rates.hpp pc/prompts.hpp pc/confirm.hpp pc/field.hpp pc/field_link.hpp pc/field_words.hpp
 pc/menu.hpp pc/title.hpp pc/books.hpp pc/settings.hpp pc/words.hpp pc/music.hpp pc/motion.hpp
 models/pack.hpp models/pose.hpp models/adult.hpp models/field.hpp
 tools/model_pack.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_quickmenu.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_figures.cpp docs/model-mods.md

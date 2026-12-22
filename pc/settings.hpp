@@ -13,7 +13,8 @@ struct Option {
 constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},        {L::scale, C::scale},
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},  {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}};
-constexpr Option controls[] = {{L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}};
+constexpr Option controls[] = {{L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys},
+                               {L::confirmButton, C::confirm_button}};
 constexpr Option boosts[] = {{L::exp, C::exp},               {L::gold, C::gold},   {L::speed, C::speed},
                              {L::encounters, C::encounters}, {L::drops, C::drops}, {L::recruits, C::recruits}};
 constexpr Option audio[] = {{L::sound, C::sound}, {L::music, C::music}, {L::fx, C::effects}, {L::text, C::text_speed}};
@@ -86,6 +87,9 @@ Label value(C cmd, const Values &v) {
         return v.wide_ui ? L::wide : L::compat;
     case C::fullscreen:
         return v.fullscreen ? L::on : L::off;
+    case C::confirm_button:
+        if (!confirm::connected) return L::missing;
+        return static_cast<L::Id>(books::commands.button(confirm::selected()));
     case C::language:
         if (v.language.empty())
             return L::missing;
@@ -147,7 +151,7 @@ L::Id hint(C cmd, const Values &v) {
         return L::boostHint;
     if (cmd >= C::sound && cmd <= C::text_speed)
         return L::newHint;
-    if (cmd == C::change_keys || cmd == C::keys)
+    if (cmd == C::confirm_button || cmd == C::change_keys || cmd == C::keys)
         return L::help;
     return L::adjust;
 }
@@ -239,7 +243,7 @@ Command Menu::side() const {
     if (page_ != Page::options)
         return C::none;
     C c = group(settings_, group_).items[selected_].command;
-    return c == C::keys || c == C::change_keys ? C::none : c;
+    return c == C::confirm_button || c == C::keys || c == C::change_keys ? C::none : c;
 }
 bool Menu::select_at(int x, int y) {
     if (capturing_)
@@ -372,7 +376,7 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
                 label(opt.label, rightText, y, valueLeft - rightText - px(12));
                 if (current.id != L::none) {
                     label(current, valueLeft + px(30), y, valueRight - valueLeft - px(60), 255, 1);
-                    if (lit) {
+                    if (lit && opt.command != C::confirm_button) {
                         label(std::string("<"), valueLeft, y, px(30), 244, 1);
                         label(std::string(">"), valueRight - px(30), y, px(30), 244, 1);
                     }

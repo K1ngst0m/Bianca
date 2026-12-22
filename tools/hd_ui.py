@@ -245,6 +245,18 @@ def button_masks():
         caps[200 + i] = f"F{i}"
     caps.update(enumerate(["A", "B", "X", "Y", "LB", "RB"], 256))
     font = face("NotoSans", "Medium")
+    # Alternative PlayStation assignments and the title shortcut.
+    for code in (262, 263, 264):
+        ink = Image.new("L", (512, 512))
+        draw = ImageDraw.Draw(ink)
+        if code == 262:
+            draw.line((80, 80, 432, 432), fill=255, width=52)
+            draw.line((80, 432, 432, 80), fill=255, width=52)
+        elif code == 263:
+            draw.ellipse((40, 40, 472, 472), outline=255, width=47)
+        else:
+            draw.polygon([(256, 32), (501, 454), (11, 454)], outline=255, width=43)
+        yield (10 << 16) | code, ink.resize((128, 128), Image.Resampling.LANCZOS), 16
     for code, label in caps.items():
         # An opaque light key face and cut-out legend use the message window's
         # own tint, shadow and fade. Console face buttons have a round rim.

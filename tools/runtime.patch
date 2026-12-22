@@ -171,10 +171,16 @@ index 8330c5d..d828c59 100644
      if (use_self_bundle && !window && ps2::g_options.max_frames == 0) window = true;  // a double-click plays
  #endif
 diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
-index dd2fdf1..9034c3a 100644
+index dd2fdf1..13aa004 100644
 --- a/host/quickmenu.cpp
 +++ b/host/quickmenu.cpp
-@@ -107,15 +107,6 @@ constexpr const char *kFont[95] = {
+@@ -1,4 +1,5 @@
+ #include "quickmenu.hpp"
++#include "../runtime/src/pc/title.hpp"
+
+ #include <algorithm>
+ #include <cstring>
+@@ -107,15 +108,6 @@ constexpr const char *kFont[95] = {
      "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
  };
 
@@ -190,7 +196,7 @@ index dd2fdf1..9034c3a 100644
  constexpr std::uint32_t rgba(int r, int g, int b, int a) {
      return static_cast<std::uint32_t>(r) | static_cast<std::uint32_t>(g) << 8 | static_cast<std::uint32_t>(b) << 16 | static_cast<std::uint32_t>(a) << 24;
  }
-@@ -141,251 +132,16 @@ struct Canvas {
+@@ -141,251 +133,17 @@ struct Canvas {
      }
  };
 
@@ -389,8 +395,7 @@ index dd2fdf1..9034c3a 100644
 -    y += 12 * s;
 -    c.text(text_x, y, s, kFixed, kDim);
 -}
-+} // namespace
-
+-
 -void Menu::draw(int window_width, int window_height, const Values &values, Picture &out) {
 -    if (page_ == Page::keys) {
 -        draw_keys(window_width, window_height, values, out);
@@ -440,18 +445,21 @@ index dd2fdf1..9034c3a 100644
 -    c.fill(pad * s, y, out.width - 2 * pad * s, std::max(1, s / 2), kFrame);
 -    y += 6 * s;
 -    c.text((pad + bar_pad) * s, y, s, kHint, kDim);
++} // namespace
++
 +void Menu::fallback(Picture &out, int x, int y, int unit, int tone, unsigned i) {
 +    static const char *names[] = {"Resume adventure", "Choose a log", "New adventure", "Manage logs", "Settings", "Quit game",
 +        "Loading...", "Saving...", "Delete adventure log", "No free space", "Backup failed", "Name your hero", "Select a log",
 +        "Reading logs...", "No adventures", "Cannot read saves", "Deleting...", "Saved", "Deleted", "", "",
 +        "Which adventure will you continue?", "Which adventure log will you erase?"};
-+    if (i >= sizeof(names)/sizeof(*names) || !*names[i]) return;
-+    int scale = std::max(1, std::min(unit/11, (out.width-x-3)/int(6*std::strlen(names[i]))));
-+    Canvas{out}.text(x, y+(unit-8*scale)/2, scale, names[i], rgba(tone,tone,tone,255));
++    const char *name = i < sizeof(names)/sizeof(*names) ? names[i] : books::labels::english(i);
++    if (!*name) return;
++    int scale = std::max(1, std::min(unit/11, (out.width-x-3)/int(6*std::strlen(name))));
++    Canvas{out}.text(x, y+(unit-8*scale)/2, scale, name, rgba(tone,tone,tone,255));
  }
 
  void Menu::draw_note(int window_width, int window_height, const std::string &text, Picture &out) {
-@@ -407,3 +163,5 @@ void Menu::draw_note(int window_width, int window_height, const std::string &tex
+@@ -407,3 +165,5 @@ void Menu::draw_note(int window_width, int window_height, const std::string &tex
  }
 
  }  // namespace quickmenu
@@ -595,7 +603,7 @@ index 050d756..8b0bf17 100644
 +
  }  // namespace stick_map
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..d64f49b 100644
+index 419c9cc..1206740 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1,3 +1,5 @@
@@ -641,7 +649,7 @@ index 419c9cc..d64f49b 100644
  #ifdef __APPLE__
  SDL_MetalView g_metal_view = nullptr;
  #endif
-@@ -114,6 +125,43 @@ void window_stage(const char *name) {
+@@ -114,6 +125,44 @@ void window_stage(const char *name) {
  // gets the focus back after the file changed). The arrow keys are the D-pad only: they used to push the left stick as well, and
  // a menu that reads both moved two entries for one press.
  keymap::Config g_keys = keymap::defaults();
@@ -673,6 +681,7 @@ index 419c9cc..d64f49b 100644
 +    }
 +    if (fixed == "xbox") device = Device::xbox;
 +    if (fixed == "ps") device = Device::playstation;
++    if (pad) confirm::ps = device == Device::playstation;
 +    if (fixed == "keyboard") device = Device::keyboard;
 +    static bool using_mouse = false;
 +    if (device == Device::keyboard && mouse != using_mouse) {
@@ -685,7 +694,7 @@ index 419c9cc..d64f49b 100644
  std::string g_keys_path;
  std::filesystem::file_time_type g_keys_time{};
  int g_mouse_sum_x = 0, g_mouse_sum_y = 0;  // mouse counts since the last sample (only while the mouse pushes a stick)
-@@ -126,18 +174,27 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
+@@ -126,18 +175,27 @@ int g_last_dx = 0, g_last_dy = -1;  // the last direction the walk keys gave, fo
  // change). The choice sits in keys.ini ('look = ...'); PS2_LOOK=0..5 or a look word overrides it for a run and is not written.
  int g_look = keymap::kDefaultLook;
  bool g_look_forced = false;
@@ -715,7 +724,7 @@ index 419c9cc..d64f49b 100644
  Uint32 g_notice_until = 0;
  // A short tone mixed into the game's sound says that a key worked, which the title cannot do in full screen. 0 none, else the kind of
  // the message (1 saved, 2 loaded, 3 report written, 4 trouble). PS2_NO_BEEP=1 turns it off.
-@@ -147,8 +204,7 @@ bool g_beep_on = true;
+@@ -147,8 +205,7 @@ bool g_beep_on = true;
  // The quick menu (F1, the extra menu key of keys.ini (none by default), hold Select then press Start or the Guide button on a controller;
  // host/quickmenu.cpp). While it is open the
  // emulation thread waits at the end of its frame (on_vblank), so the game stands still and makes no sound, and the window thread keeps
@@ -725,7 +734,7 @@ index 419c9cc..d64f49b 100644
  quickmenu::Menu g_menu;
  std::atomic<bool> g_menu_hold{false};
  std::string g_key_note;  // the keys page's message line: what the last change did
-@@ -157,7 +213,7 @@ quickmenu::Picture g_menu_picture;
+@@ -157,7 +214,7 @@ quickmenu::Picture g_menu_picture;
  SDL_Texture *g_menu_texture = nullptr;  // the panel for the SDL renderer (PS2_SDL_RENDERER=1)
  int g_menu_texture_w = 0, g_menu_texture_h = 0;
  Uint32 g_menu_opened_ticks = 0;
@@ -734,7 +743,7 @@ index 419c9cc..d64f49b 100644
  int g_stick_step[4] = {};  // the left stick moving the highlight: -1 up, 1 down, 0 near the middle
  // The inner resolution (PS2_SCALE): the one of this run, and the one keys.ini holds for the next start (the menu changes that one).
  int g_scale_now = 1, g_scale_next = 1;
-@@ -175,6 +231,8 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
+@@ -175,6 +232,8 @@ std::uint64_t g_script_extra = 0;  // the pad script's clock goes on while the m
  void refresh_title() {
      std::string title = g_speed_title;
      if (!g_notice_text.empty()) title = g_notice_text + "   |   " + title;
@@ -743,23 +752,29 @@ index 419c9cc..d64f49b 100644
      if (!g_game_title.empty()) title = g_game_title + "   |   " + title;
      SDL_SetWindowTitle(g_window, title.c_str());
  }
-@@ -305,6 +363,7 @@ void open_pad(int device) {
+@@ -305,6 +364,10 @@ void open_pad(int device) {
      for (int port = 0; port < ps2::pad_count(); ++port)
          if (!g_pads[port]) {
              g_pads[port] = SDL_GameControllerOpen(device);
-+            if (!port && g_pads[port]) prompt_device(g_pads[port]);
++            if (!port && g_pads[port]) {
++                confirm::connected = true;
++                prompt_device(g_pads[port]);
++            }
              if (g_pads[port]) std::fprintf(stderr, "[pad] %s (%s) in port %d\n", or_unknown(SDL_GameControllerName(g_pads[port])), pad_kind(g_pads[port]), port + 1);
              else std::fprintf(stderr, "[pad] cannot open controller %d: %s\n", device, SDL_GetError());
              return;
-@@ -320,6 +379,7 @@ void close_pad(SDL_JoystickID id) {
+@@ -320,6 +383,10 @@ void close_pad(SDL_JoystickID id) {
          std::fprintf(stderr, "[pad] %s unplugged from port %d\n", or_unknown(SDL_GameControllerName(pad)), port + 1);
          SDL_GameControllerClose(pad);
          pad = nullptr;
-+        if (!port) prompt_device();
++        if (!port) {
++            confirm::connected = false;
++            prompt_device();
++        }
      }
  }
 
-@@ -458,7 +518,7 @@ void plug_virtual(int n, bool on) {
+@@ -458,7 +525,7 @@ void plug_virtual(int n, bool on) {
  void play_pad_script() {
      static Uint32 last_ticks = SDL_GetTicks(), menu_ms = 0;
      const Uint32 ticks = SDL_GetTicks();
@@ -768,7 +783,7 @@ index 419c9cc..d64f49b 100644
          menu_ms += ticks - last_ticks;
          g_script_extra += menu_ms / 17;  // about one frame of the script per 1/60 s while the game waits
          menu_ms %= 17;
-@@ -497,7 +557,7 @@ void play_pad_script() {
+@@ -497,7 +564,7 @@ void play_pad_script() {
 
  void apply_mouse_mode() {
      // a mouse that pushes a stick needs the pointer locked in the window, else it runs into the window's edge
@@ -777,7 +792,7 @@ index 419c9cc..d64f49b 100644
      if ((SDL_GetRelativeMouseMode() == SDL_TRUE) != want) SDL_SetRelativeMouseMode(want ? SDL_TRUE : SDL_FALSE);
      g_mouse_sum_x = g_mouse_sum_y = 0;
      g_mouse_vx = g_mouse_vy = 0.0;
-@@ -530,8 +590,19 @@ void load_keys() {
+@@ -530,8 +597,19 @@ void load_keys() {
      keymap::Config config = keymap::defaults();
      std::vector<std::string> problems;
      if (have) keymap::parse(text, config, problems);
@@ -797,7 +812,7 @@ index 419c9cc..d64f49b 100644
      if (!g_look_forced && config.look >= 0) g_look = config.look;
      g_keys.look = g_look;
      apply_video_options();
-@@ -717,7 +788,11 @@ void read_keyboard(std::uint16_t &pressed, std::uint8_t &lx, std::uint8_t &ly, s
+@@ -717,7 +795,11 @@ void read_keyboard(std::uint16_t &pressed, std::uint8_t &lx, std::uint8_t &ly, s
      const Uint8 *keys = SDL_GetKeyboardState(nullptr);
      // mouse buttons only count while the window is the one in front (a click on another window is not for the game)
      const bool focus = !g_window || (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS);
@@ -810,18 +825,31 @@ index 419c9cc..d64f49b 100644
      const Uint32 now = SDL_GetTicks();
      const auto down = [&](int input) {
          switch (input) {
-@@ -785,6 +860,10 @@ void poll_port(int port) {
+@@ -785,10 +867,21 @@ void poll_port(int port) {
      std::uint16_t pressed = 0;
      std::uint8_t l2 = 0xFF, r2 = 0xFF;
      std::uint8_t lx = 0x80, ly = 0x80, rx = 0x80, ry = 0x80;
-+    const bool paused = g_menu.is_open() || g_menu.capturing() || !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS);
++    const bool paused = confirm::picker.open || g_menu.is_open() || g_menu.capturing() || !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS);
 +    auto &input = g_resume[port];
 +    if (paused) input.suspend();
 +    bool chord = false;
      if (port == 0) read_keyboard(pressed, lx, ly, rx, ry);
      if (pad) {
-         for (const PadBinding &b : kPadButtons)
-@@ -797,6 +876,11 @@ void poll_port(int port) {
+-        for (const PadBinding &b : kPadButtons)
+-            if (b.button != SDL_CONTROLLER_BUTTON_BACK && SDL_GameControllerGetButton(pad, b.button)) pressed |= b.mask;
++        // Map the physical pad before merging with keyboard/mouse and
++        // scripted PS2 input. The latter always address logical actions.
++        for (const PadBinding &b : kPadButtons) {
++            if (b.button == SDL_CONTROLLER_BUTTON_BACK || !SDL_GameControllerGetButton(pad, b.button)) continue;
++            if (b.mask == kTriangle && books::view().page == books::home) continue;
++            if (prompts::south && (b.mask == kCross || b.mask == kCircle))
++                pressed |= b.mask == kCross ? kCircle : kCross;
++            else pressed |= b.mask;
++        }
+         // Select, then Start opens the quick menu, and the game must get neither. So the game gets this Select late: once it has been
+         // held for 300 ms without Start, or as a short press when it is let go without Start. (Start first and then Select would
+         // already have reached the game: the way is Select first.) A Select of the keyboard (Tab) is not held back.
+@@ -797,6 +890,11 @@ void poll_port(int port) {
          const bool sel = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_BACK), st = SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_START);
          const Uint32 now = SDL_GetTicks();
          bool select_to_game = false;
@@ -833,7 +861,7 @@ index 419c9cc..d64f49b 100644
          if (sel) {
              if (!select_since[port]) select_since[port] = now ? now : 1;
              if (st) select_combo[port] = true;
-@@ -807,7 +891,7 @@ void poll_port(int port) {
+@@ -807,7 +905,7 @@ void poll_port(int port) {
              select_combo[port] = false;
          }
          if (select_to_game || static_cast<Sint32>(select_tap_until[port] - now) > 0) pressed |= kSelect;
@@ -842,7 +870,7 @@ index 419c9cc..d64f49b 100644
          const auto trigger = [&](SDL_GameControllerAxis a, std::uint16_t bit, std::uint8_t &pressure) {
              const int v = SDL_GameControllerGetAxis(pad, a);
              if (v <= 2000 || (pressed & bit)) return;
-@@ -819,14 +903,21 @@ void poll_port(int port) {
+@@ -819,14 +917,21 @@ void poll_port(int port) {
          stick(pad, SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, lx, ly);
          stick(pad, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, rx, ry);
      }
@@ -870,7 +898,7 @@ index 419c9cc..d64f49b 100644
      }
      static std::uint64_t last[4] = {~0ull, ~0ull, ~0ull, ~0ull};
      const std::uint64_t state = pressed | (static_cast<std::uint64_t>(rx) << 16) | (static_cast<std::uint64_t>(ry) << 24) | (static_cast<std::uint64_t>(lx) << 32) |
-@@ -901,10 +992,70 @@ void window_pixels(int &w, int &h) {
+@@ -901,10 +1006,70 @@ void window_pixels(int &w, int &h) {
      else SDL_GetWindowSizeInPixels(g_window, &w, &h);
  }
 
@@ -938,12 +966,19 @@ index 419c9cc..d64f49b 100644
 -    g_overlay_on = g_menu.is_open() || !g_note_text.empty();
 +    auto page = books::view().page;
 +    bool book = page != books::game && page != books::church;
-+    g_overlay_on = g_menu.is_open() || !g_note_text.empty() || book;
++    g_overlay_on = confirm::picker.open || g_menu.is_open() || !g_note_text.empty() || book;
      if (!g_overlay_on) {
  #ifdef PS2_GPU
          if (g_gpu_present) ps2::gs::gpu::set_overlay(nullptr, 0, 0, 0, 0);
-@@ -916,6 +1067,12 @@ void menu_paint(bool show_again = true) {
-     if (g_menu.is_open()) {
+@@ -913,9 +1078,18 @@ void menu_paint(bool show_again = true) {
+     }
+     int w = 0, h = 0;
+     window_pixels(w, h);
+-    if (g_menu.is_open()) {
++    if (confirm::picker.open) {
++        books::commands.chooseButton(books::Grid(w, h, ps2::widescreen_wanted() && ps2::gs::dq5_ui_wide(),
++                                                g_retro && ps2::video_scale() == 1), g_menu_picture);
++    } else if (g_menu.is_open()) {
          g_scale_now = g_scale_next = static_cast<int>(ps2::video_scale());
          quickmenu::Values v;
 +        v.at_title = page == books::home;
@@ -955,7 +990,7 @@ index 419c9cc..d64f49b 100644
          v.look = keymap::look_name(g_look);
          v.scale_now = g_scale_now;
          v.scale_next = g_scale_next;
-@@ -923,7 +1080,10 @@ void menu_paint(bool show_again = true) {
+@@ -923,7 +1097,10 @@ void menu_paint(bool show_again = true) {
          v.sharp_now = g_sharp_now;
          v.sharp_next = g_sharp_next;
          v.sharp_locked = g_sharp_locked;
@@ -966,7 +1001,7 @@ index 419c9cc..d64f49b 100644
          v.widescreen = ps2::widescreen_wanted();
          v.widescreen_built = ps2::g_options.widescreen_built;
          v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
-@@ -932,6 +1092,9 @@ void menu_paint(bool show_again = true) {
+@@ -932,6 +1109,9 @@ void menu_paint(bool show_again = true) {
              v.key_note = g_key_note;
          }
          g_menu.draw(w, h, v, g_menu_picture);
@@ -976,7 +1011,7 @@ index 419c9cc..d64f49b 100644
      } else {
          quickmenu::Menu::draw_note(w, h, g_note_text, g_menu_picture);
      }
-@@ -984,12 +1147,20 @@ void menu_show_again() {
+@@ -984,12 +1164,20 @@ void menu_show_again() {
 
  void open_menu(const char *why) {
      if (g_menu.is_open()) return;
@@ -999,7 +1034,7 @@ index 419c9cc..d64f49b 100644
      g_menu_opened_ticks = SDL_GetTicks();
      SDL_SetRelativeMouseMode(SDL_FALSE);  // the pointer can click the entries
      SDL_ShowCursor(SDL_ENABLE);
-@@ -997,18 +1168,20 @@ void open_menu(const char *why) {
+@@ -997,18 +1185,20 @@ void open_menu(const char *why) {
          g_notice_text.clear();
          refresh_title();
      }
@@ -1024,7 +1059,7 @@ index 419c9cc..d64f49b 100644
      g_menu_hold.store(false, std::memory_order_release);
  }
 
-@@ -1078,6 +1251,7 @@ bool capture_event(const SDL_Event &e) {
+@@ -1078,6 +1268,7 @@ bool capture_event(const SDL_Event &e) {
      } else {
          g_menu.stop_capture();
          g_key_note = message;
@@ -1032,7 +1067,90 @@ index 419c9cc..d64f49b 100644
          write_key_lines(changed);
          std::fprintf(stderr, "[menu] keys: %s\n", message.c_str());
      }
-@@ -1101,6 +1275,8 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1086,6 +1277,82 @@ bool capture_event(const SDL_Event &e) {
+ }
+
+ // what an entry does; step is -1 or 1 for left and right (Enter and a click go forward)
++// The preference belongs to the player's library, not a language, memory
++// card or keyboard profile. Keep custom source profiles self-contained.
++std::string confirm_path;
++
++void load_confirm() {
++    auto base = ps2::os::env("DQ5_LANGUAGE_FILE");
++    if (base.empty()) base = g_keys_path;
++    confirm_path = ps2::os::utf8(ps2::os::path(base).parent_path() / "confirm-button");
++    std::ifstream in(ps2::os::path(confirm_path));
++    std::string button;
++    if (std::getline(in, button) && (button == "bottom" || button == "right")) {
++        prompts::south = button == "bottom";
++        confirm::picker.asked = true;
++        std::fprintf(stderr, "[controls] loaded confirm: %s\n", button.c_str());
++    }
++}
++
++void begin_confirm() {
++    auto pad = g_pads[0];
++    if (!pad || confirm::picker.open) return;
++    const unsigned held = (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A) << confirm::bottom) |
++                          (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_B) << confirm::right);
++    confirm::picker.begin(held);
++    if (books::view().page == books::home) {
++        books::editing = true;
++        books::pointer = 0;
++    }
++    std::fprintf(stderr, "[controls] choose confirm at frame %llu\n", (unsigned long long)ps2::frames_run());
++    menu_paint();
++}
++
++void close_confirm() {
++    confirm::picker.close();
++    books::editing = g_menu.is_open() && books::view().page == books::home;
++    for (auto &input : g_resume) input.suspend();
++    menu_paint();
++}
++
++bool confirm_event(const SDL_Event &e) {
++    bool button = e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP;
++    bool primary = button && g_pads[0] && SDL_GameControllerFromInstanceID(e.cbutton.which) == g_pads[0];
++    bool shortcut = primary && e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_Y;
++    auto &picker = confirm::picker;
++    if (!picker.open) {
++        if (!shortcut || g_menu.is_open() || books::view().page != books::home) return false;
++        begin_confirm();
++        return true;
++    }
++    if (shortcut || (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE) ||
++        (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_RIGHT)) {
++        close_confirm();
++        return true;
++    }
++    if (primary) {
++        const auto key = e.cbutton.button == SDL_CONTROLLER_BUTTON_A ? confirm::bottom :
++                         e.cbutton.button == SDL_CONTROLLER_BUTTON_B ? confirm::right : confirm::none;
++        bool down = e.type == SDL_CONTROLLERBUTTONDOWN;
++        if (picker.press(key, down)) {
++            std::string value = key == confirm::bottom ? "bottom\n" : "right\n";
++            std::string why;
++            if (ps2::os::replace_file(confirm_path, value.data(), value.size(), &why)) {
++                prompts::south = key == confirm::bottom;
++                std::fprintf(stderr, "[controls] saved confirm: %s", value.c_str());
++                close_confirm();
++                return true;
++            }
++            picker.failed = true;
++            std::fprintf(stderr, "[controls] %s\n", why.c_str());
++        }
++        if (down && key != confirm::none) menu_paint();
++    }
++    // Still process disconnect, focus, resize and quit events.
++    return button || e.type == SDL_CONTROLLERAXISMOTION || e.type == SDL_KEYDOWN || e.type == SDL_KEYUP ||
++           (e.type >= SDL_MOUSEMOTION && e.type <= SDL_MOUSEWHEEL);
++}
++
+ void menu_command(quickmenu::Command c, int step) {
+     using quickmenu::Command;
+     switch (c) {
+@@ -1101,6 +1368,8 @@ void menu_command(quickmenu::Command c, int step) {
          g_note_wanted = true;
          ps2::quick_request(ps2::QuickKey::load);
          return;
@@ -1041,7 +1159,7 @@ index 419c9cc..d64f49b 100644
      case Command::look: cycle_look(step); break;
      case Command::scale:
          g_scale_now = g_scale_next = (static_cast<int>(ps2::video_scale()) - 1 + step + 4) % 4 + 1;
-@@ -1121,6 +1297,25 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1121,6 +1390,25 @@ void menu_command(quickmenu::Command c, int step) {
          set_notice(std::string("Text and menus: ") + keymap::sharp_2d_word(g_sharp_next) + (g_sharp_next == g_sharp_now ? "" : ", used when the game starts the next time"));
          std::fprintf(stderr, "[menu] 2D art %s for the next start (this run: %s)\n", keymap::sharp_2d_word(g_sharp_next), keymap::sharp_2d_word(g_sharp_now));
          break;
@@ -1067,7 +1185,7 @@ index 419c9cc..d64f49b 100644
      case Command::overscan: {
          static const char *const kCrop[] = {"off", "3%", "5%", "7%", "10%"};
          g_overscan = (g_overscan + step + kOverscanCount) % kOverscanCount;
-@@ -1129,11 +1324,19 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1129,11 +1417,19 @@ void menu_command(quickmenu::Command c, int step) {
          std::fprintf(stderr, "[menu] overscan crop: %s\n", kCrop[g_overscan]);
          break;
      }
@@ -1089,7 +1207,13 @@ index 419c9cc..d64f49b 100644
              break;
          }
          const bool on = !ps2::widescreen_wanted();
-@@ -1150,6 +1353,7 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1145,11 +1441,13 @@ void menu_command(quickmenu::Command c, int step) {
+         break;
+     }
+     case Command::fullscreen: toggle_fullscreen(); break;
++    case Command::confirm_button: begin_confirm(); return;
+     case Command::change_keys: g_key_note.clear(); break;  // (the menu has switched to its keys page)
+     case Command::key_edit: g_key_note.clear(); break;     // (the highlighted line waits for a key now)
      case Command::key_defaults: {
          std::vector<int> changed;
          keymap::restore_default_inputs(g_keys, changed);
@@ -1097,7 +1221,7 @@ index 419c9cc..d64f49b 100644
          write_key_lines(changed);
          g_key_note = changed.empty() ? "These are the default keys already." : "The default keys are back.";
          std::fprintf(stderr, "[menu] the default keys are back (%zu button%s changed)\n", changed.size(), changed.size() == 1 ? "" : "s");
-@@ -1159,6 +1363,13 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1159,6 +1457,13 @@ void menu_command(quickmenu::Command c, int step) {
          // the menu stays open behind the card (the game keeps holding); the card's own buttons close it when they save or load
          show_key_card("Keys in the quick menu");
          break;
@@ -1111,7 +1235,7 @@ index 419c9cc..d64f49b 100644
      case Command::quit:
          std::fprintf(stderr, "[menu] Quit the game: the memory card is written, the game ends\n");
          ps2::flush_memory_card();  // right away, as when the window is closed
-@@ -1192,6 +1403,7 @@ bool menu_pointer_select() {
+@@ -1192,6 +1497,7 @@ bool menu_pointer_select() {
  bool menu_event(const SDL_Event &e) {
      using quickmenu::Command;
      if (!g_menu.is_open()) {
@@ -1119,7 +1243,7 @@ index 419c9cc..d64f49b 100644
          if (e.type == SDL_KEYDOWN && !e.key.repeat && is_menu_key(e.key.keysym.scancode)) {
              open_menu((std::string("key ") + SDL_GetScancodeName(e.key.keysym.scancode)).c_str());
              return true;
-@@ -1239,6 +1451,7 @@ bool menu_event(const SDL_Event &e) {
+@@ -1239,6 +1545,7 @@ bool menu_event(const SDL_Event &e) {
              break;
          // the program's keys keep working; those that need the game running close the menu first
          case SDL_SCANCODE_F2: if (!e.key.repeat) menu_command(Command::look, 1); break;
@@ -1127,7 +1251,7 @@ index 419c9cc..d64f49b 100644
          case SDL_SCANCODE_F5: if (!e.key.repeat) menu_command(Command::save, 1); break;
          case SDL_SCANCODE_F8: if (!e.key.repeat) menu_command(Command::load, 1); break;
          case SDL_SCANCODE_F9:
-@@ -1261,8 +1474,12 @@ bool menu_event(const SDL_Event &e) {
+@@ -1261,8 +1568,12 @@ bool menu_event(const SDL_Event &e) {
          case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(1); break;
          case SDL_CONTROLLER_BUTTON_DPAD_LEFT: side(-1); break;
          case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: side(1); break;
@@ -1135,14 +1259,14 @@ index 419c9cc..d64f49b 100644
 -        case SDL_CONTROLLER_BUTTON_B: back("Circle"); break;              // Circle (the right one)
 +        case SDL_CONTROLLER_BUTTON_A:
 +        case SDL_CONTROLLER_BUTTON_B:
-+            if ((e.cbutton.button == SDL_CONTROLLER_BUTTON_B) == books::editing.load())
++            if ((e.cbutton.button == SDL_CONTROLLER_BUTTON_A) == bool(prompts::south))
 +                menu_command(g_menu.choose(), 1);
 +            else back("Cancel");
 +            break;
          case SDL_CONTROLLER_BUTTON_GUIDE: close_menu("the Guide button"); break;
          case SDL_CONTROLLER_BUTTON_START: close_menu("Start"); break;
          default: break;
-@@ -1345,9 +1562,115 @@ struct EventTimer {
+@@ -1345,9 +1656,121 @@ struct EventTimer {
      }
  };
 
@@ -1202,6 +1326,7 @@ index 419c9cc..d64f49b 100644
 +        default: break;
 +        }
 +    }
++    v.confirm_button = confirm::symbol();
 +    v.capture = g_menu.capturing();
 +    static std::vector<Values::Binding> bindings;
 +    if (opening || choice == C::key_defaults || values.capture != v.capture) {
@@ -1234,7 +1359,12 @@ index 419c9cc..d64f49b 100644
 +        } while (SDL_TICKS_PASSED(now, next_pulse));
 +    };
 +    const auto book = books::View::from(wanted);
-+    const bool cursor = book.page == books::home || book.row || book.choice;
++    if (!confirm::picker.asked && confirm::connected && book.page == books::home && !g_menu.is_open())
++        begin_confirm();
++    if (confirm::picker.open && (!confirm::connected ||
++        (book.page != books::home && !field::active && !g_menu.is_open())))
++        close_confirm();
++    const bool cursor = !confirm::picker.open && (book.page == books::home || book.row || book.choice);
 +    if (shown != wanted || (cursor && !g_menu.is_open() && SDL_TICKS_PASSED(now, next_pulse))) {
 +        next();
 +        bool desktop = (wanted&255)==books::home;
@@ -1245,7 +1375,7 @@ index 419c9cc..d64f49b 100644
 +        shown = wanted;
 +        menu_paint(book.page == books::load && book.page != (previous & 255));
 +    }
-+    if (g_menu.is_open() && SDL_TICKS_PASSED(now, next_pulse)) {
++    if (!confirm::picker.open && g_menu.is_open() && SDL_TICKS_PASSED(now, next_pulse)) {
 +        next();
 +        menu_paint();
 +    }
@@ -1258,7 +1388,7 @@ index 419c9cc..d64f49b 100644
      ps2::quick_watchdog();
      take_key_card_answer();
      SDL_Event e;
-@@ -1355,18 +1678,64 @@ void poll() {
+@@ -1355,18 +1778,64 @@ void poll() {
          window_stage("handling a window event");
          const EventTimer event_timer{e.type};
          if (e.type == SDL_QUIT) {
@@ -1272,6 +1402,7 @@ index 419c9cc..d64f49b 100644
              ps2::halt("window closed");
              close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
          }
+-        if (menu_event(e)) continue;
 +        if ((e.type == SDL_KEYUP && e.key.keysym.scancode == SDL_SCANCODE_F4) ||
 +            (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST))
 +            g_battle_key.store(false);
@@ -1288,7 +1419,7 @@ index 419c9cc..d64f49b 100644
 +            auto source = e.type == SDL_CONTROLLERBUTTONDOWN ? e.cbutton.which : e.caxis.which;
 +            if (SDL_GameControllerFromInstanceID(source) == g_pads[0]) prompt_device(g_pads[0]);
 +        }
-         if (menu_event(e)) continue;
++        if (confirm_event(e) || menu_event(e)) continue;
 +        if (!g_menu.is_open() && books::view().page == books::home &&
 +            (e.type == SDL_MOUSEMOTION || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
 +            int x=0,y=0,w=0,h=0,pw=0,ph=0;
@@ -1323,7 +1454,7 @@ index 419c9cc..d64f49b 100644
              if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
-@@ -1403,6 +1772,12 @@ void poll() {
+@@ -1403,6 +1872,12 @@ void poll() {
      const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
      for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
      show_notice();
@@ -1336,7 +1467,7 @@ index 419c9cc..d64f49b 100644
      if (g_menu_redraw) menu_show_again();
      if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
          std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
-@@ -1410,12 +1785,12 @@ void poll() {
+@@ -1410,12 +1885,12 @@ void poll() {
 
  void show_pixels(const std::uint32_t *rgba, std::uint32_t w, std::uint32_t h) {
      static bool tex_wide = false;
@@ -1351,7 +1482,7 @@ index 419c9cc..d64f49b 100644
          SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
          g_tex_w = w;
          g_tex_h = h;
-@@ -1484,13 +1859,26 @@ void wait_until(std::uint64_t target) {
+@@ -1484,13 +1959,26 @@ void wait_until(std::uint64_t target) {
 
  void pace() {
      if (no_limit()) return;
@@ -1379,7 +1510,7 @@ index 419c9cc..d64f49b 100644
          const std::uint64_t now = SDL_GetPerformanceCounter();
          // more than two frames behind (a load, a hold): start counting again from now rather than rushing to catch up
          if (g_last && now < g_last + 2 * period) {
-@@ -1525,8 +1913,14 @@ void pace() {
+@@ -1525,8 +2013,14 @@ void pace() {
          return;
      }
      const std::uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1395,7 +1526,7 @@ index 419c9cc..d64f49b 100644
      if (g_last && now - g_last < period) {
          SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
          g_last += period;
-@@ -1667,9 +2061,9 @@ void on_vblank() {
+@@ -1667,9 +2161,9 @@ void on_vblank() {
      present();
      pace();
      if (frame_log().file) frame_log().frame(0.0, 0.0, queued_ms());
@@ -1407,7 +1538,7 @@ index 419c9cc..d64f49b 100644
              poll();
              SDL_Delay(10);
          }
-@@ -1770,6 +2164,7 @@ bool g_beep_running = false;
+@@ -1770,6 +2264,7 @@ bool g_beep_running = false;
 
  // Adds the tone that was asked for to the game's sound (48000 Hz stereo), in place. Runs on the sound device's thread.
  void mix_beep(std::int16_t *samples, std::size_t frames) {
@@ -1415,7 +1546,7 @@ index 419c9cc..d64f49b 100644
      static const Tone *seq = nullptr;
      static std::size_t count = 0, index = 0;
      static int left = 0, total = 0;
-@@ -1805,7 +2200,35 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+@@ -1805,7 +2300,35 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
  void queue_audio(const std::int16_t *samples, std::size_t frames) {
      const double now = audio_seconds();
      pushlog().add(0, static_cast<int>(frames), now);
@@ -1452,7 +1583,7 @@ index 419c9cc..d64f49b 100644
  }
 
  // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
-@@ -1849,6 +2272,21 @@ void note_audio() {
+@@ -1849,6 +2372,21 @@ void note_audio() {
      seen = dry;
  }
 
@@ -1474,7 +1605,7 @@ index 419c9cc..d64f49b 100644
  // at the end of a window run: how much sound the game made, how it was played, and how much silence there was
  void finish_audio() {
      if (g_audio && g_pipe) {
-@@ -1912,6 +2350,11 @@ bool open_window(bool fullscreen) {
+@@ -1912,8 +2450,14 @@ bool open_window(bool fullscreen) {
          if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
      }
      if (!script.empty()) load_pad_script(script);
@@ -1484,9 +1615,13 @@ index 419c9cc..d64f49b 100644
 +    for (unsigned i = 1; i < std::size(kCrt); ++i)
 +        if (ps2::os::env("DQ5_CRT_PRESET") == std::to_string(i)) g_crt_preset = i;
      g_keys_path = ps2::os::env("PS2_KEYS");
-     if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");  // next to the memory card, like the quick saves
+-    if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");  // next to the memory card, like the quick saves
++    if (g_keys_path.empty()) g_keys_path = ps2::quick_folder("keys.ini");
++    load_confirm();  // next to the memory card, like the quick saves
      if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
-@@ -1921,8 +2364,11 @@ bool open_window(bool fullscreen) {
+         for (int i = 0; i < keymap::kLookCount; ++i)
+             if (word == keymap::look_word(i) || word == std::to_string(i)) g_look = i, g_look_forced = true;
+@@ -1921,8 +2465,11 @@ bool open_window(bool fullscreen) {
      }
      load_keys();
      // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
@@ -1500,7 +1635,7 @@ index 419c9cc..d64f49b 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -2012,7 +2458,7 @@ bool open_window(bool fullscreen) {
+@@ -2012,7 +2559,7 @@ bool open_window(bool fullscreen) {
          if (SDL_IsGameController(i)) open_pad(i);
      SDL_ShowCursor(SDL_DISABLE);  // no pointer over the game (the title bar and the window's edge still show it)
      g_notice_text = kStartNotice;
@@ -1509,7 +1644,7 @@ index 419c9cc..d64f49b 100644
                   g_keys.inputs[keymap::Menu].empty() ? "" : (" or " + keymap::input_name(g_keys.inputs[keymap::Menu][0])).c_str());
      g_notice_until = SDL_GetTicks() + 30000;
      refresh_title();
-@@ -2135,7 +2581,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,7 +2682,12 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
@@ -1523,7 +1658,7 @@ index 419c9cc..d64f49b 100644
      if (!threads) {
          ps2::g_options.on_vblank = on_vblank;
          // The game runs on this thread, so while it waits for a live translation (15 to 35 s) it must still take the window's messages, or
-@@ -2143,10 +2594,11 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2143,10 +2695,11 @@ int run_window(const std::function<int()> &emulate) {
          ps2::g_options.keep_alive = [] { poll(); };
          const int result = emulate();
          finish_audio();
@@ -1536,7 +1671,7 @@ index 419c9cc..d64f49b 100644
      }
      ps2::g_options.on_vblank = [] {
          const auto t0 = WaitLog::Clock::now();
-@@ -2219,11 +2671,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2219,11 +2772,12 @@ int run_window(const std::function<int()> &emulate) {
      emulation.join();
      ps2::flush_memory_card();
      finish_audio();
