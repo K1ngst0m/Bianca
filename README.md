@@ -1,6 +1,6 @@
 # Bianca
 
-Bianca is a native PC port of the PS2 remake of **Dragon Quest V**. Play in **English, Japanese or Chinese** with the corresponding disc.
+Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/4b23fe80-2c1f-421a-80ec-0c2410d80816
 
@@ -14,9 +14,16 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 - **Linux** · Extract the tar.zst, run `./dq5 --prepare --game="disc.iso"`, then `./dq5`.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Games**, then choose **Set Up** and **Play**.
 
-Add each supported disc once (English v1.2 DQ, Japanese original or Chinese patch). Choose the language for your next launch in Settings or RecompLauncher. Each has its own saves.
+## Supported languages
 
-[Arabic patch support](PLAY.md) is available in source builds.
+| Language | PS2 disc | v0.1.2-preview | [Source build](BUILD.md) |
+| --- | --- | :---: | :---: |
+| Japanese | Original | Yes | Yes |
+| English | v1.2 DQ patch | Yes | Yes |
+| Chinese | Patched | Yes | Yes |
+| Arabic | Patched | No | Yes |
+
+Add each disc once. Choose a language in Settings or RecompLauncher for your next launch. Each language has its own saves.
 
 ## Features
 
@@ -25,7 +32,7 @@ Add each supported disc once (English v1.2 DQ, Japanese original or Chinese patc
 - Play in 2× HD, Retro 240p or 240i.
 - Choose from five CRT filters in Settings. Toggle with **F3**.
 - Switch between widescreen and 4:3. Adjust the HUD separately.
-- Read sharper text in all three languages, with rounded Chinese lettering.
+- Read menus and dialogue in HD.
 - Remap keyboard, mouse and controller inputs.
 - Set EXP, gold and game speed separately from 1× to 8× in Settings.
 - Hold **F4** for faster battles.
