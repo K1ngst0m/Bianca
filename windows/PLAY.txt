@@ -1,4 +1,4 @@
-Bianca   /   Windows x64   /   v0.1.2-preview
+Bianca   /   Windows x64   /   v0.1.3-preview
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.

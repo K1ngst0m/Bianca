@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/4b23fe80-2c1f-421a-80ec-0c2410d80816
 
-**[Download v0.1.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.2-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.2-preview/DQ5-v0.1.2-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.2-preview/DQ5-v0.1.2-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.2-preview/DQ5-v0.1.2-preview-Linux-x64.AppImage)
+**[Download v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Linux-x64.AppImage)
 
 ## Play
 
@@ -16,12 +16,12 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 
 ## Supported languages
 
-| Language | PS2 disc | v0.1.2-preview | [Source build](BUILD.md) |
-| --- | --- | :---: | :---: |
-| Japanese | Original | Yes | Yes |
-| English | v1.2 DQ patch | Yes | Yes |
-| Chinese | Patched | Yes | Yes |
-| Arabic | Patched | No | Yes |
+| Language | Required PS2 disc |
+| --- | --- |
+| Japanese | Original |
+| English | English v1.2 DQ patch |
+| Chinese | Chinese patch |
+| Arabic | Arabic patch |
 
 Add each disc once. Choose a language in Settings or RecompLauncher for your next launch. Each language has its own saves.
 
@@ -33,8 +33,9 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 - Choose from five CRT filters in Settings. Toggle with **F3**.
 - Switch between widescreen and 4:3. Adjust the HUD separately.
 - Read menus and dialogue in HD.
-- Remap keyboard, mouse and controller inputs.
+- Choose your confirm button. In-game hints follow your controls.
 - Set EXP, gold and game speed separately from 1× to 8× in Settings.
+- Adjust random encounters, item drops and monster recruitment separately.
 - Hold **F4** for faster battles.
 - Swap adult Bianca’s [field model](docs/model-mods.md) without changing your save.
 

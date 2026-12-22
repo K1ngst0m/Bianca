@@ -6,13 +6,11 @@
 
 Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
-The v0.1.2-preview download supports the Japanese disc, a Chinese translation and English v1.2 DQ. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
-
-**Arabic requires a newer build from [source](BUILD.md).** Prepare the supported Arabic patch ISO (3,931,742,208 bytes), [generate HD fonts](docs/hd-ui.md) and run `./dq5 --language ar`. In a player built from this source, add the disc through setup and choose **Arabic** in Settings or RecompLauncher.
+Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
 ## Download the player
 
-Get [v0.1.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.2-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -24,8 +22,8 @@ Get [v0.1.2-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.2-prev
 **Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.1.2-preview-Linux-x64.AppImage
-./DQ5-v0.1.2-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.1.3-preview-Linux-x64.AppImage
+./DQ5-v0.1.3-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -97,7 +95,7 @@ Select an adventure log directly. Bianca handles the memory card slot for you.
 
 ## Controls
 
-**Source builds** ask you to press your preferred confirm button twice the first time you reach the main menu with a controller. Choose A or B on Xbox and Steam Deck, or Cross or Circle on PlayStation. Press the other button to start over. The choice applies across languages. Keyboard and mouse bindings stay the same.
+The first time you reach the main menu with a controller, press your preferred confirm button twice. Choose A or B on Xbox and Steam Deck, or Cross or Circle on PlayStation. Press the other button to start over. The choice applies across languages. Keyboard and mouse bindings stay the same.
 
 **Picked the wrong button?** Press Y or Triangle on the main menu. You can also use **Settings → Language & keys → Confirm button** at the title or **Plan → Settings → Confirm button** in the field. Press Y or Triangle to leave without saving. [Button hints](docs/hd-ui.md) follow your choice.
 
@@ -127,7 +125,7 @@ Open **F1 → Boosts**, then use Left and Right. EXP, Gold and Game speed each r
 - **EXP** (`--exp 2`) and **Gold** (`--gold 3`) multiply rewards from won battles before the game awards them. Change these before the final hit. Turning boosts off keeps rewards you already earned.
 - **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Streamed music stays at normal speed. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
 
-### Random encounters, drops and recruitment (source builds)
+### Random encounters, drops and recruitment
 
 In **Boosts**, set each chance independently to **Off**, **0.25×**, **0.5×**, **1×** (original), **2×**, **4×**, **8×**, **16×** or **100%** (shown as **MAX** in the field). This example halves encounter chances, doubles drop chances and guarantees eligible recruitment rolls.
 
