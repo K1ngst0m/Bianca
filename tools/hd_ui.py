@@ -280,7 +280,25 @@ def button_masks():
         yield (10 << 16) | code, ink.resize((128, 128), Image.Resampling.LANCZOS), 16
 
 
+def english_dialogue():
+    # Leave room for overhangs and descenders. Each cell spans 1.125 em
+    # with the pen centred on its advance, not its ink bounding box.
+    font = face("NotoSans", "Medium")
+    side = round(font.size * 1.125)
+    for code, text in characters("en"):
+        char = glyph("en", code, text, 32)
+        if len(char) != 1 or not (char.isascii() or char in "\u2018\u2019\u201c\u201d\u2026") or not char.strip():
+            continue
+        mask = Image.new("L", (side, side))
+        ImageDraw.Draw(mask).text(
+            (side / 2, side / 2 + font.size * 0.28), char, font=font, anchor="ms", fill=255
+        )
+        advance = font.getlength(char) * 16 / font.size
+        yield (12 << 16) | code, mask.resize((128, 128), Image.Resampling.LANCZOS), advance
+
+
 def command_glyphs():
+    yield from english_dialogue()
     yield from button_masks()
     labels = list(menu_labels())
     yield from arabic.command_masks(texts[3] for texts in labels)

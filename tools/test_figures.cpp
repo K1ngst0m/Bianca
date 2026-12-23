@@ -1,10 +1,47 @@
 // Compile with -std=c++20 -I "$runtime/include" -I "$runtime/src/gs/gpu".
-// Exercise the Arabic HUD grid without a disc, card, window or graphics device.
+// Exercise English dialogue and the Arabic HUD grid without a disc, card, window or graphics device.
 #include "../shaders/skin.hpp"
 #include <cassert>
 using Ui = ps2::gs::gpu::skin::Ui;
 
+static void englishDialogue(bool wide) {
+    Ui ui;
+    ui.firstMask = 4096;
+    ui.english = {{12288, 12, 9}, {16384, 7, 4}};
+    const uint64_t clip = (uint64_t(316) << 32) | (489u << 16);
+    const float scale = wide ? .75f : 1.f;
+    const float width = wide ? 15.75f : 21.0625f;
+    auto draw = [&](float x, float y, unsigned glyph, bool shadow = false) {
+        ps2::gs::Vertex v{};
+        v.r = v.g = v.b = shadow ? 32 : 128;
+        x = (x + (shadow ? 2.f : 0.f)) * scale;
+        if (shadow) y += 2;
+        float end = x + width, bottom = y + 23;
+        uint32_t rec[28]{};
+        rec[25] = ui.firstMask + glyph * 4096;
+        ui.dialogue(rec, v, 9, clip, x, end, y, bottom);
+        assert(rec[25] == ui.english[glyph].mask);
+        return (x + end) * .5f / scale;
+    };
+    for (bool shadow : {true, false}) draw(48, 321, 0, shadow);
+    // A narrow letter, then a word boundary. Shadow and ink advance together.
+    const auto offset = draw(60, 321, 1, true) - draw(60, 321, 1);
+    assert(offset > 1.999f && offset < 2.001f);
+    const float next = draw(83, 321, 0);
+    assert(next > 77.f && next < 78.f);
+    assert(draw(48, 351, 0) == 54.f);
+    assert(draw(160, 351, 0) == 166.f); // independent column
+    ps2::gs::Vertex v{};
+    uint32_t rec[28]{};
+    rec[25] = ui.firstMask;
+    float x = 48, end = x + width, y = 100, bottom = y + 23;
+    ui.dialogue(rec, v, 10, 0, x, end, y, bottom);
+    assert(x == 48 && end == x + width && rec[25] == ui.firstMask);
+}
+
 int main() {
+    englishDialogue(false);
+    englishDialogue(true);
     for (bool wide : {false, true}) {
         for (bool shadow : {false, true}) {
             const float scale = wide ? .75f : 1.f;

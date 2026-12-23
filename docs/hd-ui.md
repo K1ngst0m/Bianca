@@ -17,7 +17,7 @@ The script downloads [Resource Han Rounded CN Medium v0.990](https://github.com/
 
 ## How it works
 
-The build generates a table of glyph masks from open fonts without reading a disc. The player matches the selected edition's font uploads in memory at startup. The WebGPU renderer uses these matches to draw text, borders, cursors and beveled page arrows at render resolution. Chinese messages use proportional spacing for Latin letters and numbers. Fixed columns keep party stats and save times aligned.
+The build generates a table of glyph masks from open fonts without reading a disc. The player matches the selected edition's font uploads in memory at startup. The WebGPU renderer uses these matches to draw text, borders, cursors and beveled page arrows at render resolution. English dialogue uses the font's letter widths and a shared baseline while keeping the original line breaks. Rebuild the font bank and runtime together to update older English installations. Chinese messages use proportional spacing for Latin letters and numbers. Fixed columns keep party stats and save times aligned.
 
 For the Arabic patch, the font builder shapes PC menus right to left before splitting them into tiles. Key names and numbers retain their own order. The disc already selects positional forms for game text. The renderer matches those forms directly, including aliases used by name entry. Each line uses a shared baseline and type size. The disc supplies the letter advances and line order. Rebuild both the font bank and runtime when upgrading from build 29. It reads the active resource archive, skipping the unused Japanese copy on the same disc.
 

@@ -114,7 +114,7 @@ struct Pose {
         shapes.push_back({key, head, {p[0], p[1], p[n - 1]}});
         head = static_cast<U>(shapes.size());
     }
-    const Vertex *search(U key, const Vertex *p, int n, int &cost) const {
+    const Vertex *search(U key, const Vertex *p, int n, int &cost, bool &truncated) const {
         const Vertex *best = nullptr;
         // UVs are shared by copies of the same enemy. Never pair a newly
         // visible limb with one on the adjacent actor. Allow faster pans
@@ -123,7 +123,8 @@ struct Pose {
         const int limit = n == 2 ? 160 : std::min(512, 256 + span / 4);
         const int bound = n * limit * limit;
         int budget = 64;
-        for (U i = heads[key % heads.size()]; i && budget--; i = shapes[i - 1].next) {
+        U i = heads[key % heads.size()];
+        for (; i && budget--; i = shapes[i - 1].next) {
             const auto &s = shapes[i - 1];
             if (s.key != key) continue;
             int d = 0, dx = 0, dy = 0;
@@ -154,15 +155,21 @@ struct Pose {
                 cost = d;
             }
         }
+        truncated = i != 0;
         return best;
     }
     const Vertex *match(U key, const Vertex *p, int n, const Vertex *projected) const {
         // Score the complete face both ways. A moving actor can remain
         // centred on screen as the scenery scrolls past.
         int cost = 3 * 512 * 512;
-        const Vertex *best = projected ? search(key, projected, n, cost) : nullptr;
+        bool truncated = false;
+        const Vertex *best = projected ? search(key, projected, n, cost, truncated) : nullptr;
+        // A forest can have hundreds of identical UVs. With only a partial
+        // candidate list, trust a match within one pixel of the reprojected
+        // face, otherwise use the camera instead of borrowing another tree.
+        if (truncated) return cost <= n * 16 * 16 ? best : nullptr;
         if (cost) {
-            if (const auto *local = search(key, p, n, cost)) return local;
+            if (const auto *local = search(key, p, n, cost, truncated)) return local;
         }
         return best;
     }

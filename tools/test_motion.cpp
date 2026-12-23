@@ -61,6 +61,15 @@ int main() {
     for (auto &v : actor) v.z = 100;
     assert(pose.match(30, actor, 3, nullptr)->x == step[0].x);
 
+    // A partial search can find another tree, even when the real one
+    // was drawn first. None of the visible neighbours may pull it aside.
+    pose.add(42, wall, 3);
+    for (int i = 0; i < 96; ++i) pose.add(42, step, 3);
+    assert(!pose.match(42, actor, 3, wall));
+    assert(pose.match(42, actor, 3, actor)->x == step[0].x);
+    pose.add(42, wall, 3);
+    assert(pose.match(42, actor, 3, wall)->x == wall[0].x);
+
     // A static surface swings by 40 pixels, well outside the local UV
     // search. Reconstruct its previous position even with no old triangle.
     float camera[80]{};

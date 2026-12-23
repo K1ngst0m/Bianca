@@ -67,6 +67,48 @@ struct Ui {
     Row rows[2]{};
     unsigned firstMask = 0;
     std::vector<Metric> metrics;
+    struct Latin {
+        unsigned mask;
+        float step, advance;
+    };
+    std::vector<Latin> english;
+    struct Pen {
+        Row row;
+        float step;
+    } pens[2]{};
+
+    // English dialogue uses proportional source positions, including a
+    // nearly full letter for each blank. Recover word boundaries from
+    // those positions, but keep line breaks and the text reveal in game.
+    void dialogue(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float &y,
+                  float &bottom) {
+        const unsigned idx = (r[25] - firstMask) / 4096;
+        const float width = end - x;
+        if (idx >= english.size() || !english[idx].mask || bottom - y != 23.f ||
+            (width != 15.75f && width != 21.0625f) || ((clip >> 32) & 2047) < 280 ||
+            int((clip >> 16) & 2047) - int(clip & 2047) < 360)
+            return;
+        const float scale = width == 15.75f ? .75f : 1.f;
+        const auto &letter = english[idx];
+        auto &pen = pens[v.r < 64 && v.g < 64 && v.b < 64];
+        auto &prev = pen.row;
+        const float gap = (x - prev.x) / scale - pen.step;
+        float start = x;
+        if (prev.frame == frame && prev.clip == clip && prev.z == v.z && prev.y == y && x > prev.x &&
+            gap >= -2 && gap <= 23)
+            start = prev.next + (gap >= 8 ? 6.f * scale : 0.f);
+        const float advance = letter.advance * (4.f / 3.f) * scale;
+        // Preserve the original line budget on exceptionally wide runs.
+        start = std::min(start, x + 2 * scale);
+        prev = {frame, clip, v.z, x, y, start + advance};
+        pen.step = letter.step;
+        x = start + (advance - 24 * scale) * .5f;
+        end = x + 24 * scale;
+        y -= 2.f;
+        bottom += 2.f;
+        r[25] = letter.mask;
+    }
+
     // The Arabic disc mixes two sets of digits with different bearings.
     // Use the same baseline for both sets, without reflowing Arabic runs.
     struct Figure {
@@ -261,8 +303,13 @@ struct Ui {
             place(r, v, frame, clip, x, end, y, h);
             button(r, v, frame, clip, x, end, y, h);
         }
+        unsigned history = idx;
+        if (idx < english.size() && r[25] == firstMask + idx * 4096) {
+            dialogue(r, v, frame, clip, x, end, y, bottom);
+            history = (r[25] - firstMask) / 4096;
+        }
         if (y >= 290 && v.r > 48 && journey::talking)
-            journey::append(x, y, end - x, bottom - y, idx, frame);
+            journey::append(x, y, end - x, bottom - y, history, frame);
     }
     // BFT1 contains coverage from open fonts only. Build the upload dictionary in memory
     // from the selected disc. Never serialize the lookup keys or copy them to a package.
@@ -390,6 +437,17 @@ struct Ui {
                 const unsigned code = e.id & 65535;
                 figures.push_back({(e.id >> 16) == 9 || code == 0x1008 ? code : 0u, e.advance});
             }
+            if (lang == "en") {
+                // The patch uses a full-size alias for the apostrophe,
+                // but advances it like narrow punctuation.
+                const unsigned code = e.id & 65535;
+                const float step = code == 0x8392 ? 8.f : float(g.advance + 1);
+                auto metric = lookup.find((12u << 16) | code);
+                if (g.group == 32 && metric != lookup.end())
+                    english.push_back({metric->second.mask, step, metric->second.advance});
+                else
+                    english.push_back({});
+            }
             if (zh) pen.push_back({e.advance, e.flags & 1});
             codes.push_back(e.id & 65535);
             keys.emplace(raw, unsigned(words.size() + keys.size() * 4096));
@@ -397,6 +455,18 @@ struct Ui {
         if (keys.empty()) return false;
         firstMask = unsigned(words.size());
         words.insert(words.end(), masks.begin(), masks.begin() + keys.size() * 4096);
+        std::unordered_map<unsigned, unsigned> offsets;
+        for (auto &letter : english) {
+            if (!letter.advance) continue;
+            auto [it, fresh] = offsets.emplace(letter.mask, unsigned(words.size()));
+            if (fresh) {
+                words.resize(words.size() + 4096);
+                if (!in.seekg(12 + 16384ULL * letter.mask).read(reinterpret_cast<char *>(words.data() + it->second), 16384))
+                    return false;
+            }
+            letter.mask = it->second;
+        }
+        const size_t textCount = keys.size() + offsets.size();
         for (unsigned i = 0; i < std::size(caps); ++i) {
             auto hit = lookup.find((10u << 16) | i);
             if (hit == lookup.end()) continue;
@@ -413,9 +483,9 @@ struct Ui {
                 if (it != keys.end())
                     journey::glyphs[code] = (it->second - firstMask) / 4096;
             }
-            journey::masks.resize(keys.size());
-            for (size_t k = 0; k < keys.size(); ++k) {
-                auto src = reinterpret_cast<const unsigned char *>(masks.data() + 4096 * k);
+            journey::masks.resize(textCount);
+            for (size_t k = 0; k < textCount; ++k) {
+                auto src = reinterpret_cast<const unsigned char *>(words.data() + firstMask + 4096 * k);
                 for (int y = 0; y < 64; y++)
                     for (int x = 0; x < 64; x++) {
                         int i = y * 256 + x * 2;
