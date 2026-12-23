@@ -116,11 +116,28 @@ Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or
 
 Use **F1 → Controls** to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
 
-F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. Effects follow the action. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. In current source builds, sound effects also keep their pitch when you speed up the game. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+
+## Quick saves and dialogue (source builds after v0.1.3-preview)
+
+Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/run/hd-ui` and run [prepare](BUILD.md) again when upgrading a source checkout. These changes are not in the v0.1.3-preview downloads.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Save in one of five slots | F6 | Back + left bumper |
+| Load a manual or automatic save | F7 | Back + right bumper |
+| Review dialogue | F10 | Back + Y / Triangle |
+| Reveal this page without advancing | Hold Left Ctrl | Hold R2 / RT |
+
+- **Quick saves** and **Dialogue log** are also in **Plan → Settings**. Choose a record by picture, location and local time. Confirm again to overwrite or load it. F7 also works at the title screen. A custom key binding takes priority over the keyboard shortcuts.
+- **Autosave** starts on. After changing areas or leaving a battle, Bianca waits for the field to settle and rotates through three separate slots. Turn it off in **Quick saves** or **Boosts**. F5 and F8 still use their own snapshots.
+- **Keep saving at churches.** Quick saves belong to this edition, profile and build. They can disappear when you clear the cache or upgrade. Loading keeps the current memory card. If it has changed, choose the same slot again within six seconds to confirm.
+- **Dialogue speed** under **Boosts** changes letter reveal independently of game speed. Choose 1×, 2×, 4× or Instant. Scripted pauses and page turns remain. The log keeps up to 32 completed message pages in memory. Use Left and Right to browse. Loading a snapshot clears the log.
+- **Picture** switches HD, 240p, 240i and 30/60 FPS while playing. Custom shader templates keep their original display mode. Picture, boosts, dialogue speed and autosave choices are saved in `preferences.ini` beside your bindings. Changing a launch setting replaces its saved override. Language and resource changes still take effect on the next launch.
 
 ## Boosts
 
-Open **F1 → Boosts**, then use Left and Right. EXP, Gold and Game speed each range from 1× (default) to 8×. The game page in RecompLauncher remembers your settings. F1 changes apply until you quit.
+Open **F1 → Boosts**, then use Left and Right. EXP, Gold and Game speed each range from 1× (default) to 8×. RecompLauncher remembers the values on the game page. In v0.1.3-preview, in-game boost changes last until you quit.
 
 - **EXP** (`--exp 2`) and **Gold** (`--gold 3`) multiply rewards from won battles before the game awards them. Change these before the final hit. Turning boosts off keeps rewards you already earned.
 - **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Streamed music stays at normal speed. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
@@ -168,7 +185,7 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ### CRT presets
 
-Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In-game changes last until you quit.
+Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In v0.1.3-preview, in-game CRT changes last until you quit.
 
 | Filter | Start with |
 | --- | --- |

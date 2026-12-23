@@ -5,8 +5,8 @@
 #include <memory>
 
 // The IOP must see every decoded block and IRQ on its own clock. Only the
-// player-facing mix of the two MTXADPCM voices crosses this queue. Effects
-// still follow the game. No allocation or locking on the audio thread.
+// player-facing mix of the two MTXADPCM voices crosses this queue.
+// No allocation or locking on the audio thread.
 namespace music {
 struct Frame {
     std::int16_t l, r;
@@ -81,4 +81,66 @@ class Stream {
     }
 };
 inline Stream stream;
+} // namespace music
+
+// Schedule each voice at its game-time onset but keep its samples at
+// 48 kHz. A new key-on can overlap the previous note, just as notes on
+// different channels can. Never move the SPU read cursor or its IRQs.
+namespace music {
+inline std::atomic<unsigned> speed{1};
+class Effects {
+    static constexpr unsigned size = 1u << 16;
+    struct Stereo {
+        int left = 0, right = 0;
+    };
+    std::unique_ptr<Stereo[]> mix;
+    unsigned head = 0, fraction = 0, last = 1;
+    unsigned pending[48]{};
+
+  public:
+    void reset() {
+        if (mix)
+            std::fill_n(mix.get(), size, Stereo{});
+        std::fill_n(pending, 48, 0u);
+        head = fraction = 0;
+    }
+    void begin(unsigned rate) {
+        if (!mix)
+            mix.reset(new Stereo[size]);
+        if (rate != last)
+            fraction = 0;
+        last = rate;
+    }
+    void voice(unsigned id, bool onset, const int (&before)[32][2], const int (&after)[32][2], int left, int right) {
+        auto &ahead = pending[id];
+        if (onset)
+            ahead = 0;
+        if (ahead + 32 > size)
+            return;
+        for (unsigned n = 0; n < 32; n++) {
+            auto &dest = mix[(head + ahead + n) & (size - 1)];
+            dest.left += int((std::int64_t(after[n][0] - before[n][0]) * left) >> 15);
+            dest.right += int((std::int64_t(after[n][1] - before[n][1]) * right) >> 15);
+        }
+        ahead += 32;
+    }
+    unsigned render(std::int16_t *out) {
+        fraction += 32;
+        unsigned n = fraction / last;
+        fraction %= last;
+        for (unsigned i = 0; i < n; i++) {
+            auto &sample = mix[head++ & (size - 1)];
+            out[2 * i] = std::int16_t(std::clamp(sample.left, -32768, 32767));
+            out[2 * i + 1] = std::int16_t(std::clamp(sample.right, -32768, 32767));
+            sample = {};
+        }
+        for (auto &ahead : pending)
+            ahead -= std::min(ahead, n);
+        return n;
+    }
+    bool busy() const {
+        return std::any_of(std::begin(pending), std::end(pending), [](unsigned n) { return n != 0; });
+    }
+};
+inline Effects effects;
 } // namespace music

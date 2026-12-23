@@ -64,7 +64,7 @@ static void panel_bounds(int w, int h) {
     menu.open(true);
     auto expected = bounds();
     assert(menu.choose() == C::none);
-    for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen, C::ui_layout, C::fullscreen}) {
+    for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps}) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);
         if (cmd == C::scale) {
@@ -115,7 +115,7 @@ static void panel_bounds(int w, int h) {
     assert(menu.back());
     menu.move(1);
     menu.choose();
-    for (auto cmd : {C::exp, C::gold, C::speed, C::encounters, C::drops, C::recruits}) {
+    for (auto cmd : {C::exp, C::gold, C::speed, C::encounters, C::drops, C::recruits, C::reveal, C::auto_save}) {
         assert(menu.side() == cmd);
         menu.move(1);
     }

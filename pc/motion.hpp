@@ -2,6 +2,7 @@
 
 // DQ5 changes draw pages at 30 Hz. Rasterize a second pose on a private
 // colour/depth surface, without advancing the EE, pad, events or sound clock.
+#include "journal.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -15,7 +16,7 @@
 namespace ps2::gs::gpu::motion {
 using U = std::uint32_t;
 inline bool enabled() {
-    static const bool on = os::env("DQ5_FPS") != "30" && os::env("PS2_GPU_HW") != "1";
+    static const bool on = os::env("PS2_GPU_HW") != "1" && (journey::playing || os::env("DQ5_FPS") != "30");
     return on;
 }
 inline bool trace() {
@@ -194,7 +195,7 @@ inline U page = ~0u, serial = 0;
 inline U presented = ~0u;
 inline bool selected = false;
 inline bool secondary(U bp) {
-    return bp == presented;
+    return journey::motion != 0 && bp == presented;
 }
 inline void reset() {
     selected = false;

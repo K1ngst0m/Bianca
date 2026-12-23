@@ -21,7 +21,7 @@
     "label": "Verify the disc and build Bianca offline",
     "program": ["DQ5-v0.1.3-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-30", "{data}/game/library-30", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-31", "{data}/game/library-31", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {

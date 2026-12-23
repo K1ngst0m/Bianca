@@ -43,6 +43,9 @@ struct Vertex {
     @location(0) uv: vec2f,
 }
 
+// Compiled presets keep their original defaults outside a live player.
+fn retro() -> bool { return select(RETRO, (blit.options & 0x08000000u) != 0u, (blit.options & 0x20000000u) != 0u); }
+fn fields() -> bool { return select(FIELDS, (blit.options & 0x10000000u) != 0u, (blit.options & 0x20000000u) != 0u); }
 @vertex fn vs(@builtin(vertex_index) i: u32) -> Vertex {
     let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
     return Vertex(vec4f(p * 2.0 - 1.0, 0.0, 1.0), vec2f(p.x, 1.0 - p.y));
@@ -52,7 +55,7 @@ fn pixel(p: vec2i) -> vec3f {
     let pos = vec2u(clamp(p, vec2i(0), vec2i(i32(blit.width)-1, i32(blit.height)-1)));
     let i = pos.y * blit.width + pos.x;
     var rgb = unpack4x8unorm(pixels[blit.current + i]).rgb;
-    if (blit.blend != 0u && !FIELDS) {
+    if (blit.blend != 0u && !fields()) {
         rgb = 0.5 * (rgb + unpack4x8unorm(pixels[blit.previous + i]).rgb);
     }
     return rgb;
@@ -63,10 +66,10 @@ fn pixel(p: vec2i) -> vec3f {
 fn tap(x: f32, y: f32, grid: vec2f) -> vec3f {
     let src = vec2f(f32(blit.width), f32(blit.height));
     var center = vec2f(x, y) + 0.5;
-    if (FIELDS) { center.y += select(-0.25, 0.25, (blit.options & 0x80000000u) != 0u); }
+    if (fields()) { center.y += select(-0.25, 0.25, (blit.options & 0x80000000u) != 0u); }
     let p = center * src / grid;
-    if (!RETRO) { return pixel(vec2i(floor(p))); }
-    let span = vec2f(0.25, select(0.25, 0.0, FIELDS)) * src / grid;
+    if (!retro()) { return pixel(vec2i(floor(p))); }
+    let span = vec2f(0.25, select(0.25, 0.0, fields())) * src / grid;
     let flip = span * vec2f(1.0, -1.0);
     return 0.25 * (pixel(vec2i(floor(p + span))) + pixel(vec2i(floor(p - span)))
                  + pixel(vec2i(floor(p + flip))) + pixel(vec2i(floor(p - flip))));
@@ -75,7 +78,7 @@ fn tap(x: f32, y: f32, grid: vec2f) -> vec3f {
 @fragment fn fs(v: Vertex) -> @location(0) vec4f {
     var grid = vec2f(f32(blit.width), f32(blit.height));
     var p = v.uv * grid;
-    if (RETRO) {
+    if (retro()) {
         // A 444-line DQ5 frame has 222 active pairs. Preserve 4:3 inside
         // the 320x240 raster with symmetric blanking on both axes.
         let rows = min(240.0, floor(f32(blit.height) * 0.5));
@@ -85,7 +88,7 @@ fn tap(x: f32, y: f32, grid: vec2f) -> vec3f {
     }
     let x = floor(p.x - 0.5);
     let y = floor(p.y);
-    if (!CRT) { return vec4f(tap(floor(p.x), y, grid), 1.0); }
+    if (!CRT || ((blit.options & 0x20000000u) != 0u && (blit.options & 0x40000000u) == 0u)) { return vec4f(tap(floor(p.x), y, grid), 1.0); }
     let t = fract(p.x - 0.5);
     let a = tap(x - 1.0, y, grid);
     let b = tap(x, y, grid);

@@ -1,6 +1,7 @@
 #pragma once
 #include "gpu.hpp"
 #include "../../pc/prompts.hpp"
+#include "../../pc/journal.hpp"
 #include "ps2/os.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -256,10 +257,12 @@ struct Ui {
             // Expand into the line leading without moving the text origin.
             y -= h * .1f;
             bottom += h * .06f;
-            return;
+        } else {
+            place(r, v, frame, clip, x, end, y, h);
+            button(r, v, frame, clip, x, end, y, h);
         }
-        place(r, v, frame, clip, x, end, y, h);
-        button(r, v, frame, clip, x, end, y, h);
+        if (y >= 290 && v.r > 48 && journey::talking)
+            journey::append(x, y, end - x, bottom - y, idx, frame);
     }
     // BFT1 contains coverage from open fonts only. Build the upload dictionary in memory
     // from the selected disc. Never serialize the lookup keys or copy them to a package.
@@ -303,6 +306,7 @@ struct Ui {
             unsigned group, advance;
         };
         std::unordered_map<std::string, Glyph> glyph;
+        std::unordered_map<unsigned,std::string> aliases;
         const int size = zh ? 20 : 24;
         size_t cursor = 0x330;
         for (unsigned group : {16u, 32u, 48u}) {
@@ -322,6 +326,11 @@ struct Ui {
                 }
                 if (it == lookup.end()) continue;
                 auto raw = msf.substr(off, size * size / 2);
+                if (journey::playing && (group == 32 || !aliases.count(code))) {
+                    aliases[code] = raw;
+                    if (style == 11)
+                        journey::widths[code] = std::clamp(float((word(cursor) >> 16) & 255), 2.f, 24.f) / 24.f;
+                }
                 // A later cluster may alias an existing positional form.
                 // Prefer the basic form regardless of table order.
                 if (ar && code >= 0xe4c2 && glyph.count(raw)) continue;
@@ -396,6 +405,23 @@ struct Ui {
             if (!in.seekg(12 + 16384ULL * hit->second.mask).read(reinterpret_cast<char *>(words.data() + offset), 16384))
                 return false;
             caps[i] = unsigned(offset);
+        }
+        if (journey::playing) {
+            journey::glyphs.clear();
+            for (const auto &[code, raw] : aliases) {
+                auto it = keys.find(raw);
+                if (it != keys.end())
+                    journey::glyphs[code] = (it->second - firstMask) / 4096;
+            }
+            journey::masks.resize(keys.size());
+            for (size_t k = 0; k < keys.size(); ++k) {
+                auto src = reinterpret_cast<const unsigned char *>(masks.data() + 4096 * k);
+                for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++) {
+                        int i = y * 256 + x * 2;
+                        journey::masks[k][y * 64 + x] = (src[i] + src[i + 1] + src[i + 128] + src[i + 129] + 2) / 4;
+                    }
+            }
         }
         ink.swap(keys);
         metrics.swap(pen);

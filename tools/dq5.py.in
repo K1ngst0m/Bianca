@@ -184,7 +184,7 @@ def video(a, profile, env):
                        "SCAN": a.scan, "MASK": a.mask}.items():
         template = template.replace("@" + key + "@", str(value).lower())
     # The unfiltered HD pass keeps the original F2 scaling options.
-    if retro or a.crt_template:
+    if a.crt_template:
         shader = profile / "display.wgsl"
         shader.write_text(template.replace("@" + "CRT" + "@", "false"))
         env["PS2_BLIT_SHADER"] = str(shader)
@@ -192,6 +192,7 @@ def video(a, profile, env):
     crt.write_text(template.replace("@" + "CRT" + "@", "true"))
     env["DQ5_CRT_SHADER"] = str(crt)
     env["DQ5_CRT_ON"] = "1" if a.crt or a.crt_preset else "0"
+    env["DQ5_FIELDS"] = "1" if a.mode == "240i" else "0"
     env["DQ5_RETRO"] = "1" if retro else "0"
     if a.crt_template:
         env["DQ5_CRT_CUSTOM"] = "1"

@@ -668,11 +668,12 @@ int main(int argc, char **argv) try {
         writeText(target, text);
         return target;
     };
-    if (retro || !custom.empty())
+    if (!custom.empty())
         put("PS2_BLIT_SHADER", shader(false));
     put("DQ5_CRT_SHADER", shader(true));
     put("DQ5_CRT_ON", crt ? "1" : "0");
     put("DQ5_CRT_CUSTOM", custom.empty() ? "0" : "1");
+    put("DQ5_FIELDS", mode == "240i" ? "1" : "0");
     put("DQ5_RETRO", retro ? "1" : "0");
     put("DQ5_CRT_PRESET", to_string(preset));
     if (custom.empty()) put("DQ5_CRT_DIR", root / "crt");

@@ -1,0 +1,80 @@
+// c++ -std=c++20 -O2 tools/test_journal.cpp -o test_journal
+// No disc, device or display needed.
+#include "../pc/journal.hpp"
+#include "../pc/music.hpp"
+#include <cassert>
+
+static void slots() {
+    using namespace journey;
+    auto dir = fs::temp_directory_path() /
+               ("bianca-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    assert(fs::create_directory(dir));
+    for (int i = 0; i < 8; ++i) {
+        const int target = oldest(dir);
+        assert(target == manual + i % 3);
+        Footer f{};
+        f.signature = format;
+        f.bytes = 2;
+        f.card = 1;
+        f.time = i + 1;
+        std::vector<unsigned char> data(3 + tailSize);
+        data[0] = 3;
+        data[2] = 17;
+        data[3] = 21;
+        std::memcpy(data.data() + data.size() - sizeof f, &f, sizeof f);
+        auto file = path(dir, target);
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), data.size());
+        Entry e;
+        assert(e.read(file) && e.photo.pixels.at(0) == 21 && e.data.time == f.time);
+        std::vector<unsigned char> card;
+        auto broken = data;
+        broken.pop_back();
+        assert(!unpack(broken, card));
+        assert(unpack(data, card) && card.size() == 1 && card[0] == 17 && data.size() == 2 && data[0] == 3);
+        assert(!valid(f, f.bytes + tailSize));
+        f.name[63] = 'x';
+        assert(!valid(f, 3 + tailSize));
+    }
+    for (int i = 0; i < manual; ++i)
+        assert(!fs::exists(path(dir, i)));
+    fs::remove_all(dir);
+    Pixels src(512 * 444, 42);
+    for (unsigned i = 0; i < 37; ++i) {
+        line = {{float(i), 320.f, 20.f, 20.f, 0}};
+        collect(0, i + 1, {}, 0, 0, true);
+    }
+    assert(pages.size() == 32 && pages.front().text.front().x == 36 && pages.back().text.front().x == 5);
+    collect(1, 0, src, 512, 444, false);
+    assert(!latest.wide && latest.pixels.size() == width * height && latest.pixels.back() == 42);
+}
+
+static void pitch() {
+    music::Effects fx;
+    int quiet[32][2]{}, voice[32][2]{};
+    std::int16_t out[64];
+    // A stereo ramp must come out in source order, with no skipped or
+    // averaged samples. Only the number of host frames per tick changes.
+    for (unsigned rate = 1; rate <= 8; ++rate) {
+        fx.reset();
+        fx.begin(rate);
+        int emitted = 0;
+        for (unsigned k = 0; k < 100 * rate; ++k) {
+            for (int j = 0; j < 32; ++j) {
+                voice[j][0] = k * 32 + j;
+                voice[j][1] = -voice[j][0];
+            }
+            fx.voice(0, k == 0, quiet, voice, 32768, 32768);
+            auto n = fx.render(out);
+            assert(n <= 32);
+            for (unsigned i = 0; i < n; ++i, ++emitted)
+                assert(out[i * 2] == emitted && out[i * 2 + 1] == -emitted);
+        }
+        assert(emitted == 3200);
+    }
+    fx.reset();
+    assert(!fx.busy());
+}
+int main() {
+    slots();
+    pitch();
+}

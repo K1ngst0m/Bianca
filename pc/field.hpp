@@ -1,5 +1,6 @@
 #pragma once
 #include "field_link.hpp"
+#include "journal.hpp"
 #include <algorithm>
 
 namespace field {
@@ -44,7 +45,7 @@ static void writeLine(unsigned a, const string &text) {
         st8(a++, english && c == ' ' ? 0xaf : c);
     st8(a, 0);
 }
-enum class Page { root, picture, boost, keys, confirm };
+enum class Page { root, picture, boost, keys, confirm, records };
 struct Session {
     Page page = Page::root, parent = Page::root;
     int origin = 0, offset = 0;
@@ -71,7 +72,7 @@ struct Session {
             page = parent;
             select(origin);
         } else {
-            select(page == Page::picture ? 3 : page == Page::boost ? 4 : 6);
+            select(page == Page::picture ? 3 : page == Page::boost ? 4 : page == Page::records ? 8 : 6);
             page = Page::root;
         }
     }
@@ -130,10 +131,11 @@ struct Session {
                     send(C::confirm_button);
                     break;
                 case 8:
-                    send(C::save);
+                    page = Page::records;
+                    select(0);
                     break;
                 case 9:
-                    ask(C::load, row);
+                    send(C::history);
                     break;
                 case 10:
                     ask(C::title, row);
@@ -143,6 +145,13 @@ struct Session {
                     break;
                 }
             }
+        } else if (page == Page::records) {
+            if (row == 2 && step)
+                send(C::auto_save, step);
+            else if (ok && row < 2)
+                send(row ? C::browse_load : C::browse_save);
+            else if (ok)
+                previous();
         } else if (page == Page::confirm && ok) {
             if (!row)
                 send(confirm);
@@ -159,10 +168,11 @@ struct Session {
             else
                 previous();
         } else if (step && (page == Page::picture || page == Page::boost)) {
-            constexpr C picture[]{C::look,     C::crt,        C::scale,     C::sharp_2d,
-                                  C::overscan, C::widescreen, C::ui_layout, C::fullscreen};
-            constexpr C boost[]{C::exp, C::gold, C::speed, C::encounters, C::drops, C::recruits};
-            if (page == Page::picture && row < 8)
+            constexpr C picture[]{C::look,       C::crt,       C::scale,      C::sharp_2d,    C::overscan,
+                                  C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps};
+            constexpr C boost[]{C::exp,   C::gold,     C::speed,  C::encounters,
+                                C::drops, C::recruits, C::reveal, C::auto_save};
+            if (page == Page::picture && row < int(std::size(picture)))
                 send(picture[row], step);
             else if (page == Page::boost && row < int(std::size(boost)))
                 send(boost[row], step);
@@ -184,7 +194,8 @@ struct Session {
         static const bool arabic = os::env("DQ5_LANGUAGE") == "ar";
         auto line = [&](string name, string value = {}) {
             string text = english || arabic ? "  " : "\x81\x40";
-            if (arabic && !value.empty()) std::swap(name, value);
+            if (arabic && !value.empty())
+                std::swap(name, value);
             text += name;
             if (!value.empty()) {
                 int cells = 0;
@@ -218,12 +229,19 @@ struct Session {
             line(language.text(), name);
             line(keys.text());
             line(confirmButton.text(), v.confirm_button);
-            line(save.text());
-            line(load.text());
+            line(slots.text());
+            line(diary.text());
             line(home.text());
             line(quit.text());
             break;
         }
+        case Page::records:
+            heading = &slots;
+            line(save.text());
+            line(load.text());
+            line(autoSave.text(), yesno(journey::automatic));
+            line(back.text());
+            break;
         case Page::picture: {
             heading = &picture;
             const Word filters[]{normal, normal, soft, soft, clear, clear};
@@ -238,6 +256,11 @@ struct Session {
             line(aspect.text(), v.wide ? "16:9" : "4:3");
             line(layout.text(), v.layout ? wide.text() : "4:3");
             line(full.text(), yesno(v.full));
+            line(screenMode.text(), journey::custom      ? locked.text()
+                                    : journey::mode == 2 ? "240i"
+                                    : journey::mode == 1 ? "240p"
+                                                         : "HD");
+            line(frameRate.text(), journey::motion == 0 ? "30" : "60");
             line(back.text());
             break;
         }
@@ -249,6 +272,8 @@ struct Session {
             line(encounters.text(), rate(v.boosts[3]));
             line(drops.text(), rate(v.boosts[4]));
             line(recruits.text(), rate(v.boosts[5]));
+            line(dialogRate.text(), journey::rate == 8 ? instant.text() : times(journey::rate));
+            line(autoSave.text(), yesno(journey::automatic));
             line(back.text());
             break;
         case Page::keys:

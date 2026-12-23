@@ -1,0 +1,286 @@
+#pragma once
+#include "journal.hpp"
+#include "title.hpp"
+#include <ctime>
+
+// Draw with the same command glyphs, bevels, cursor and safe area as the
+// adventure log. This panel never owns a second OS window or an input loop.
+namespace journey {
+namespace L = books::labels;
+enum class Panel { closed, write, read, history };
+struct Browser {
+    Panel panel = Panel::closed;
+    int row = 0, count = 0;
+    bool armed = false;
+    int warning = -1;
+    Entry records[slots];
+    std::deque<Photo> log;
+    int x = 0, top = 0, step = 0, right = 0;
+    bool active() const { return panel != Panel::closed; }
+    bool history() const { return panel == Panel::history; }
+    void open(Panel p, const fs::path &dir) {
+        panel = p;
+        warning = -1;
+        armed = false;
+        row = 0;
+        if (history()) {
+            std::lock_guard guard(lock);
+            log = pages;
+            count = int(log.size());
+        } else {
+            count = p == Panel::write ? manual : slots;
+            std::uint64_t newest = 0;
+            for (int i = 0; i < count; i++) {
+                records[i].read(path(dir, i));
+                if (p == Panel::read && records[i].data.time > newest) {
+                    row = i;
+                    newest = records[i].data.time;
+                }
+            }
+            if (p == Panel::write) {
+                for (int i = 0; i < manual; i++)
+                    if (records[i].data.time < records[row].data.time)
+                        row = i;
+            }
+        }
+    }
+    void close() {
+        panel = Panel::closed;
+        log.clear();
+    }
+    void move(int n) {
+        if (!count)
+            return;
+        armed = false;
+        row = (row + n + count) % count;
+    }
+    bool select(int px, int py) {
+        int dy = py - top;
+        if (history() || px < x || px >= right || dy < 0 || !step || dy >= step * count)
+            return false;
+        if (row != dy / step)
+            armed = false;
+        row = dy / step;
+        return true;
+    }
+    bool accept() {
+        if (history()) {
+            move(1);
+            return false;
+        }
+        if (!records[row].data.time)
+            return panel == Panel::write;
+        if (armed)
+            return true;
+        armed = true;
+        return false;
+    }
+    static void image(books::Commands::Ink ink, const Photo &p, int x, int y, int w, int h) {
+        if (p.pixels.empty())
+            return;
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++) {
+                Pixel c = p.pixels[(j * p.h / h) * p.w + i * p.w / w];
+                ink.dot(x + i, y + j, c & 255, (c >> 8) & 255, (c >> 16) & 255);
+            }
+    }
+    static L::Id area(std::string s) {
+        if (s == "BATTLE")
+            return L::battleArea;
+        if (s == "WORLD")
+            return L::worldArea;
+        if (s.substr(0, 2) == "sn")
+            return L::shipArea;
+        if (s.empty())
+            return L::mapArea;
+        return s[0] == 'c' ? L::castleArea : s[0] == 's' ? L::townArea : s[0] == 'd' ? L::dungeonArea : L::mapArea;
+    }
+    static bool placeName(books::Commands::Ink ink, const char *name, int x, int cy, int room, int unit) {
+        struct Item {
+            unsigned mask;
+            float advance;
+            bool joined;
+        };
+        std::vector<Item> run;
+        float length = 0;
+        auto b = reinterpret_cast<const unsigned char *>(name);
+        for (; *b; b++) {
+            unsigned code = *b;
+            if (code == 0xaf || code == ' ')
+                code = 0x8140;
+            else if (code >= 128) {
+                if (!b[1])
+                    return false;
+                code = code * 256 + *++b;
+            }
+            if (code == 0xe4c5 && books::commands.rtl)
+                code = 0x8140;
+            auto it = glyphs.find(code);
+            if (it == glyphs.end() && code != 0x8140)
+                return false;
+            auto pos = widths.find(code);
+            const float advance = pos != widths.end() ? pos->second : code == 0x8140 ? .4f : code < 128 ? .6f : 1.f;
+            run.push_back({it == glyphs.end() ? ~0u : it->second, advance, pos != widths.end()});
+            length += advance;
+        }
+        if (!length || room <= 0)
+            return false;
+        unit = std::min(unit, int(room / length));
+        float pen = float(x) + (books::commands.rtl ? room - length * unit : 0);
+        for (auto item : run) {
+            if (item.mask < masks.size()) {
+                const auto &mask = masks[item.mask];
+                int w = item.joined ? std::max(1, int(unit * item.advance * 1.26f + .5f)) : unit;
+                for (int j = 0; j < unit; j++)
+                    for (int i = 0; i < w; i++) {
+                        int a = mask[((2 * j + 1) * 32 / unit) * 64 + (2 * i + 1) * 32 / w];
+                        if (a)
+                            ink.gray(int(pen) + i, cy - unit / 2 + j, a);
+                    }
+            }
+            pen += item.advance * unit;
+        }
+        return true;
+    }
+    void draw(const books::Grid &g, quickmenu::Picture &out, unsigned ticks, L::Id note = L::none) {
+        auto &font = books::commands;
+        if (!font.loaded)
+            font.read();
+        auto px = [&](int n) { return g.px(n); };
+        int end = g.x(books::Layout::end);
+        x = g.left;
+        right = g.x(books::Layout::split) - g.gap / 2;
+        step = g.step;
+        top = g.top + step + g.gap;
+        out.x = std::max(0, x - px(16));
+        out.y = g.top - g.cap;
+        out.width = end - out.x;
+        out.height = g.y(426) - out.y;
+        out.rgba.assign(size_t(out.width) * out.height, 0);
+        books::Commands::Ink ink{out};
+        auto text = [&](L::Id id, int left, int cy, int space, std::string str = {}, bool center = false,
+                        int tone = 255) {
+            float n = font.measure(id);
+            if (id == L::ascii) {
+                n = .15f;
+                auto &glyphs = font.line[id];
+                for (unsigned char c : str)
+                    n += c >= 32 && c < 127 && glyphs.size() == 95 ? glyphs[c - 32].advance : .6f;
+            }
+            int size = std::max(1, std::min(g.font, int(space / std::max(n, .15f))));
+            if (center)
+                left += (space - int(n * size)) / 2;
+            else if (font.rtl && id != L::ascii)
+                left += space - int(n * size);
+            font.text(ink, id, left, cy, size, tone, str);
+        };
+        auto frame = [&](int left, int y, int w, int h) { ink.frame(left, y - g.cap, w, h + 2 * g.cap, g.scale); };
+        auto center = [&](L::Id id, int cy) { text(id, x + px(20), cy, end - x - px(40), {}, true); };
+        if (note != L::none) {
+            int y = g.y(366);
+            frame(x, y, end - x, step);
+            center(note, y + step / 2);
+            return;
+        }
+        int y = g.top;
+        frame(x, y, right - x, step);
+        text(history()               ? L::diary
+             : panel == Panel::write ? L::save
+                                     : L::load,
+             x + g.pad, y + step / 2, right - x - g.pad * 2, {}, true);
+        if (history()) {
+            if (count) {
+                auto &p = log[row];
+                int pw = end - x - px(20);
+                if (!p.wide)
+                    pw = pw * 3 / 4;
+                int ph = int(pw * (p.wide ? 9. / 16 : 3. / 4) * 127 / 444);
+                int cy = g.y(202);
+                if (!p.text.empty()) {
+                    int top = g.y(134), bottom = g.y(287);
+                    frame(x, top, end - x, bottom - top);
+                    float factor = float(end - x - px(44)) / (p.wide ? 454.f : 452.f);
+                    float sy = factor * (p.wide ? 512.f * 9 / 16 : 512.f * 3 / 4) / 444;
+                    if (!p.wide)
+                        sy = std::min(sy, (bottom - top) / 122.f);
+                    for (const auto &c : p.text) {
+                        auto &mask = masks[c.mask];
+                        int w = std::max(1, int(std::round(c.w * factor))), h = std::max(1, int(std::round(c.h * sy)));
+                        int left = int((x + end) / 2 + (c.x - 256) * factor);
+                        int y = int(top + (c.y - 306) * sy);
+                        for (int j = 0; j < h; j++)
+                            for (int i = 0; i < w; i++) {
+                                int value = mask[((2 * j + 1) * 32 / h) * 64 + (2 * i + 1) * 32 / w];
+                                if (value > 0)
+                                    ink.gray(left + i, y + j, value);
+                            }
+                    }
+                } else {
+                    image(ink, p, (x + end - pw) / 2, cy - ph / 2, pw, ph);
+                }
+                frame(right + g.gap, y, px(194), step);
+                text(L::ascii, right + g.gap, y + step / 2, px(194),
+                     std::to_string(count - row) + " / " + std::to_string(count), true);
+            }
+            frame(x, g.y(352), end - x, step);
+            center(count ? L::flip : L::noPages, g.y(352) + step / 2);
+            return;
+        }
+        frame(x, top, right - x, step * count);
+        for (int i = 0; i < count; i++) {
+            int cy = top + i * step + step / 2;
+            if (i == row)
+                ink.pointer(x + g.pad - px(6), font.cursor.move(74, cy, step, ticks), g.scale, true, ticks);
+            int tone = records[i].data.time || panel == Panel::write ? 255 : 148;
+            text(i < manual ? L::manualSlot : L::autoSlot, x + g.pad, cy, right - x - 2 * g.pad, {}, false, tone);
+            text(L::ascii, right - g.pad, cy, g.pad - px(8), std::to_string((i < manual ? i : i - manual) + 1), true,
+                 tone);
+        }
+        int split = g.x(books::Layout::split), width = end - split;
+        int cy = g.top + step * 9 / 2 + g.gap / 2;
+        frame(split, g.top, width, 9 * step + g.gap);
+        const Entry &entry = records[row];
+        auto &d = entry.data;
+        if (!d.time)
+            text(L::emptySlot, split, cy, width, {}, true, 205);
+        else {
+            int h = step * 7 - px(8), w = h * (d.wide ? 16 : 12) / 9;
+            image(ink, entry.photo, split + (width - w) / 2, g.top, w, h);
+            int line = g.top + step * 7 + g.gap / 2 + step / 2;
+            int col = split + px(214), room = width - px(236);
+            text(L::site, split + px(24), line, px(155), {}, false, 207);
+            std::string name = d.name;
+            auto n = name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,-'()/");
+            if (!name.empty() && n == std::string::npos) {
+                text(L::ascii, col, line, room, name);
+            } else {
+                const bool prefix = font.rtl && n != std::string::npos && n > 0;
+                int shift = prefix ? int(n) * g.font * 2 / 3 : 0;
+                if (!placeName(ink, d.name + (prefix ? n : 0), col + shift, line, room - shift, g.font))
+                    text(area(d.location), col, line, room);
+                else if (prefix)
+                    text(L::ascii, col + shift / 4, line, shift, name.substr(0, n));
+            }
+            text(L::whenSaved, split + px(24), line + step, px(155), {}, false, 207);
+            auto t = std::time_t(d.time / 1000);
+            std::tm time{};
+#ifdef _WIN32
+            localtime_s(&time, &t);
+#else
+            localtime_r(&t, &time);
+#endif
+            char s[32]{};
+            std::strftime(s, sizeof s, "%Y-%m-%d  %H:%M:%S", &time);
+            text(L::ascii, col, line + step, room, s);
+        }
+        int hint = g.y(355);
+        frame(x, hint, end - x, step);
+        center(armed && row == warning ? L::cardCheck
+               : armed                 ? (panel == Panel::write ? L::replaceSlot : L::readSlot)
+               : panel == Panel::write ? L::pickSlot
+                                       : L::pickLoad,
+               hint + step / 2);
+    }
+};
+inline Browser browser;
+} // namespace journey

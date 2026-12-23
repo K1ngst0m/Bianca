@@ -1,6 +1,7 @@
 #pragma once
 // Included by the window host after the bitmap fallback and notice painter.
 #include "title.hpp"
+#include "journal.hpp"
 
 namespace quickmenu {
 namespace {
@@ -10,13 +11,15 @@ struct Option {
     L::Id label;
     C command;
 };
-constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},        {L::scale, C::scale},
-                              {L::sharp, C::sharp_2d},   {L::crop, C::overscan},  {L::aspect, C::widescreen},
-                              {L::layout, C::ui_layout}, {L::full, C::fullscreen}};
-constexpr Option controls[] = {{L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys},
-                               {L::confirmButton, C::confirm_button}};
-constexpr Option boosts[] = {{L::exp, C::exp},               {L::gold, C::gold},   {L::speed, C::speed},
-                             {L::encounters, C::encounters}, {L::drops, C::drops}, {L::recruits, C::recruits}};
+constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},         {L::scale, C::scale},
+                              {L::sharp, C::sharp_2d},   {L::crop, C::overscan},   {L::aspect, C::widescreen},
+                              {L::layout, C::ui_layout}, {L::full, C::fullscreen}, {L::screenMode, C::screen_mode},
+                              {L::frameRate, C::fps}};
+constexpr Option controls[] = {
+    {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button}};
+constexpr Option boosts[] = {
+    {L::exp, C::exp},     {L::gold, C::gold},         {L::speed, C::speed},       {L::encounters, C::encounters},
+    {L::drops, C::drops}, {L::recruits, C::recruits}, {L::dialogRate, C::reveal}, {L::autoSave, C::auto_save}};
 constexpr Option audio[] = {{L::sound, C::sound}, {L::music, C::music}, {L::fx, C::effects}, {L::text, C::text_speed}};
 struct Group {
     L::Id label;
@@ -36,7 +39,9 @@ constexpr Group groups[] = {{L::resume, C::resume},
                             {L::quit, C::quit}};
 constexpr int titleRows[] = {3, 4, 5, 6, 7}, pauseRows[] = {0, 1, 2, 3, 4, 5, 8, 9};
 constexpr int visibleKeys = 8;
-const Group &group(bool title, int i) { return groups[title ? titleRows[i] : pauseRows[i]]; }
+const Group &group(bool title, int i) {
+    return groups[title ? titleRows[i] : pauseRows[i]];
+}
 
 struct Label {
     L::Id id;
@@ -47,6 +52,18 @@ struct Label {
 Label value(C cmd, const Values &v) {
     auto n = [](int x) { return std::to_string(x); };
     switch (cmd) {
+    case C::screen_mode:
+        if (journey::custom)
+            return L::custom;
+        return std::string(journey::mode == 2 ? "240i" : journey::mode == 1 ? "240p" : "HD");
+    case C::fps:
+        return std::string(journey::motion == 0 ? "30" : "60");
+    case C::auto_save:
+        return journey::automatic ? L::on : L::off;
+    case C::reveal:
+        if (journey::rate == 8)
+            return L::instantText;
+        return n(journey::rate) + "x";
     case C::look:
         if (v.look == "Crisp")
             return L::crisp;
@@ -88,7 +105,8 @@ Label value(C cmd, const Values &v) {
     case C::fullscreen:
         return v.fullscreen ? L::on : L::off;
     case C::confirm_button:
-        if (!confirm::connected) return L::missing;
+        if (!confirm::connected)
+            return L::missing;
         return static_cast<L::Id>(books::commands.button(confirm::selected()));
     case C::language:
         if (v.language.empty())
@@ -121,6 +139,10 @@ Label value(C cmd, const Values &v) {
     }
 }
 L::Id hint(C cmd, const Values &v) {
+    if (cmd == C::auto_save)
+        return L::autoHint;
+    if (cmd == C::reveal)
+        return L::textHint;
     if (cmd == C::language) {
         using S = Values::LanguageState;
         switch (v.language_state) {
@@ -298,7 +320,8 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
             for (unsigned char c : text)
                 length += alphabet[c >= 32 && c < 127 ? c - 32 : '?' - 32].advance;
         int unit = std::max(1, std::min({commandSize, px(size), int(width / length)}));
-        if (font.rtl && !ascii && !align) align = 2;
+        if (font.rtl && !ascii && !align)
+            align = 2;
         font.text(ink, s.id, x + align * (width - int(length * unit)) / 2, cy, unit, tone, text);
     };
     auto frame = [&](int x, int y, int width, int rows, bool dim = false) {
