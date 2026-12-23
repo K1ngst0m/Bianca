@@ -165,6 +165,8 @@ struct Commands {
 
     struct Ink {
         quickmenu::Picture &p;
+        bool field = false;
+        unsigned backing = 128;
         // All drawing coordinates are in physical window pixels.
         void dot(int x, int y, int r, int g, int b, int a = 255) {
             x -= p.x;
@@ -173,10 +175,28 @@ struct Commands {
                 p.rgba[y * p.width + x] = r | (g << 8) | (b << 16) | (unsigned(a) << 24);
         }
         void gray(int x, int y, int value) { dot(x, y, value, value, value); }
+        // SDL and WebGPU both consume straight alpha. Blend glyph coverage
+        // over the backing here so the antialiased edges keep the scene below.
+        void letter(int x, int y, int tone, int coverage, int offset) {
+            x -= p.x;
+            y -= p.y;
+            if (!coverage || unsigned(x) >= unsigned(p.width) || unsigned(y) >= unsigned(p.height))
+                return;
+            if (field && x + offset < p.width && y + offset < p.height) {
+                auto &shadow = p.rgba[(y + offset) * p.width + x + offset];
+                if (!(shadow & 0xffffff))
+                    shadow = std::max(unsigned(shadow >> 24), backing + coverage * 3u / 8) << 24;
+            }
+            auto &dst = p.rgba[y * p.width + x];
+            unsigned behind = ((dst >> 24) * (255 - coverage) + 127) / 255;
+            unsigned alpha = coverage + behind;
+            unsigned value = (tone * coverage + (dst & 255) * behind + alpha / 2) / alpha;
+            dst = (alpha << 24) | (value * 0x10101u);
+        }
         // A rounded silver lip with a dark outside keyline and an inset shadow.
         void frame(int x0, int y0, int w, int h, float scale, bool dim = false) {
-            const float r = std::max(3.f, 8.f * scale);
-            const float stroke = std::max(2.f, 5.75f * scale);
+            const float r = std::max(3.f, (field ? 10.f : 8.f) * scale);
+            const float stroke = std::max(2.f, (field ? 7.5f : 5.75f) * scale);
             for (int y = 0; y < h; ++y) {
                 float dy = std::max(0.f, r - std::min(y, h - 1 - y));
                 for (int x = 0; x < w; ++x) {
@@ -184,6 +204,19 @@ struct Commands {
                     float d = r - (dx && dy ? std::sqrt(dx * dx + dy * dy) : dx + dy);
                     if (d < -.5f)
                         continue;
+                    if (d >= stroke + 1.f) {
+                        dot(x0 + x, y0 + y, 0, 0, 0, backing);
+                        continue;
+                    }
+                    if (field) {
+                        // Same silver rim, dark keyline and rounded corner as
+                        // the nine-slice field windows in the game renderer.
+                        float t = std::abs(2.f * d / stroke - 1.f);
+                        float face = std::clamp((.75f - t) * 2.65f, 0.f, 1.f);
+                        int v = int(26 + face * (176 - 45 * t) * (dim ? .55f : 1.f));
+                        gray(x0 + x, y0 + y, v);
+                        continue;
+                    }
                     float edge = std::min(d - .75f * scale, stroke - d);
                     float coverage = std::clamp(edge / std::max(1.f, 1.35f * scale) + .38f, 0.f, 1.f);
                     // Catch the light at the outer rim and shade the inner wall.
@@ -198,6 +231,19 @@ struct Commands {
         // positions so the hilt and bevel survive a small Deck viewport.
         void pointer(float tip, float cy, float scale, bool active, unsigned ticks) {
             scale = std::max(.36f, scale);
+            if (field) {
+                // Field commands use the small triangular selector. The
+                // adventure book's sword belongs to the title screen.
+                const float width = 17.f * scale;
+                const int offset = std::max(1, int(scale * 2));
+                for (int y = int(cy - width); y <= cy + width; ++y)
+                    for (int x = int(tip - width - 1); x <= tip; ++x) {
+                        float edge = std::min(x - tip + width, (tip - x) * .68f - std::abs(y - cy));
+                        int a = int(255 * std::clamp(edge + .5f, 0.f, 1.f));
+                        letter(x, y, active ? 255 : 146, a, offset);
+                    }
+                return;
+            }
             if (active)
                 tip += scale * 2.5f * std::sin(ticks * .0062831853f);
             constexpr unsigned outline = 0x4a270c;
@@ -254,6 +300,15 @@ struct Commands {
         }
     };
 
+    // Game windows halve the scene before the display transfer. The host
+    // overlay is blended afterwards. For the stock Hyllian pass the beam
+    // and mask cancel in the ratio, leaving the exponent from display.wgsl.
+    bool hyllian = false;
+    Ink window(quickmenu::Picture &out, bool field) const {
+        static const unsigned filtered = unsigned(std::lround(255 * (1 - std::pow(127. / 255, 2.4 / 2.2))));
+        return {out, field, hyllian ? filtered : 128u};
+    }
+
     void text(Ink ink, unsigned id, int x, int center, int unit, int tone, std::string_view dynamic = {}) const {
         int y = center - unit / 2;
         if (line[id].empty()) {
@@ -272,14 +327,7 @@ struct Commands {
                     for (int v = 0; v < 4; ++v)
                         for (int u = 0; u < 4; ++u)
                             sum += glyph.mask[((j * 128 + v * 32 + 16) / unit) * 128 + (k * 128 + u * 32 + 16) / unit];
-                    if (sum) {
-                        const int px = start + k - ink.p.x, py = y + j - ink.p.y;
-                        if (unsigned(px) >= unsigned(ink.p.width) || unsigned(py) >= unsigned(ink.p.height))
-                            continue;
-                        auto &dst = ink.p.rgba[py * ink.p.width + px];
-                        int c = std::max(int(dst & 255), sum * tone / (255 * 16));
-                        dst = 0xff000000u | (c * 0x10101u);
-                    }
+                    ink.letter(start + k, y + j, tone, (sum + 8) / 16, std::max(1, unit / 15));
                 }
             pen += unit * glyph.advance;
         }
@@ -313,7 +361,7 @@ struct Commands {
         out.width = width;
         out.height = height;
         out.rgba.assign(size_t(width) * height, 0);
-        Ink ink{out};
+        Ink ink = window(out, view().page == game);
         ink.frame(out.x, out.y, width, height, g.scale);
         int a = cx - (rtl ? -1 : 1) * px(194), b = 2 * cx - a;
         if (chosen) {
@@ -365,7 +413,7 @@ struct Commands {
             out.height = std::max(1, std::min(h, b) - out.y);
             out.rgba.assign(size_t(out.width) * out.height, 0);
         };
-        Ink ink{out};
+        Ink ink = window(out, v.page == church);
         if (main || parent) {
             const int pad = grid.pad;
             const int bottom = rowY(5) + step + cap;

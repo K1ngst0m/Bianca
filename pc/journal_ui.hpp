@@ -135,7 +135,7 @@ struct Browser {
                     for (int i = 0; i < w; i++) {
                         int a = mask[((2 * j + 1) * 32 / unit) * 64 + (2 * i + 1) * 32 / w];
                         if (a)
-                            ink.gray(int(pen) + i, cy - unit / 2 + j, a);
+                            ink.letter(int(pen) + i, cy - unit / 2 + j, 255, a, std::max(1, unit / 15));
                     }
             }
             pen += item.advance * unit;
@@ -157,7 +157,7 @@ struct Browser {
         out.width = end - out.x;
         out.height = g.y(426) - out.y;
         out.rgba.assign(size_t(out.width) * out.height, 0);
-        books::Commands::Ink ink{out};
+        auto ink = font.window(out, books::view().page != books::home);
         auto text = [&](L::Id id, int left, int cy, int space, std::string str = {}, bool center = false,
                         int tone = 255) {
             float n = font.measure(id);
@@ -212,7 +212,7 @@ struct Browser {
                             for (int i = 0; i < w; i++) {
                                 int value = mask[((2 * j + 1) * 32 / h) * 64 + (2 * i + 1) * 32 / w];
                                 if (value > 0)
-                                    ink.gray(left + i, y + j, value);
+                                    ink.letter(left + i, y + j, 255, value, std::max(1, h / 15));
                             }
                     }
                 } else {
@@ -244,8 +244,23 @@ struct Browser {
         if (!d.time)
             text(L::emptySlot, split, cy, width, {}, true, 205);
         else {
-            int h = step * 7 - px(8), w = h * (d.wide ? 16 : 12) / 9;
-            image(ink, entry.photo, split + (width - w) / 2, g.top, w, h);
+            // A narrow keyline keeps a saved view distinct when it shows
+            // the same map as the live scene behind the window.
+            const int h = step * 7 - px(18), w = h * (d.wide ? 16 : 12) / 9;
+            const int left = split + (width - w) / 2, top = g.top + px(5);
+            const int rim = px(1);
+            for (int inset = rim * 2; inset > 0; --inset) {
+                const int value = inset > rim ? 26 : 180;
+                for (int i = -inset; i < w + inset; ++i) {
+                    ink.gray(left + i, top - inset, value);
+                    ink.gray(left + i, top + h - 1 + inset, value);
+                }
+                for (int j = -inset; j < h + inset; ++j) {
+                    ink.gray(left - inset, top + j, value);
+                    ink.gray(left + w - 1 + inset, top + j, value);
+                }
+            }
+            image(ink, entry.photo, left, top, w, h);
             int line = g.top + step * 7 + g.gap / 2 + step / 2;
             int col = split + px(214), room = width - px(236);
             text(L::site, split + px(24), line, px(155), {}, false, 207);

@@ -299,7 +299,7 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
     out.width = std::max(1, std::min(w, end) - out.x);
     out.height = std::max(1, std::min(h, hintY + px(84)) - out.y);
     out.rgba.assign(size_t(out.width) * out.height, 0);
-    books::Commands::Ink ink{out};
+    auto ink = font.window(out, !v.at_title);
     targets.clear();
     int commandSize = font.commandFont(g);
     auto label = [&](const Label &s, int x, int cy, int width, int tone = 255, int align = 0, int size = 34) {

@@ -4,6 +4,7 @@
 #include "quickmenu.hpp"
 #include "stick_map.hpp"
 #include "../pc/title.hpp"
+#include "../pc/journal_ui.hpp"
 #include "../pc/music.hpp"
 #include <cassert>
 #include <tuple>
@@ -277,6 +278,54 @@ static void button_panel(bool wide, int w, int h) {
     }
 }
 
+// Inspect straight RGBA, not a screenshot on black. Opaque black and a
+// half-transparent fill look identical at the title screen.
+static void field_windows(int w, int h, bool wide, bool retro) {
+    books::Grid grid(w, h, wide, retro);
+    quickmenu::Picture out;
+    auto pixel = [&](int x, int y) {
+        assert(x >= out.x && y >= out.y && x < out.x + out.width && y < out.y + out.height);
+        return out.rgba[(y - out.y) * out.width + x - out.x];
+    };
+    books::display = 0;
+    journey::Browser b;
+    const int middle = w / 2;
+    const int split = grid.x(books::Layout::split);
+    const int hint = grid.y(355) + grid.step / 2;
+    for (auto panel : {journey::Panel::write, journey::Panel::read}) {
+        b.panel = panel;
+        b.count = panel == journey::Panel::write ? journey::manual : journey::slots;
+        b.records[0].data.time = 1000;
+        b.records[0].photo = {{0x335577}, 1, 1, true};
+        b.draw(grid, out, 0);
+        assert(pixel(grid.left + grid.px(15), grid.top + grid.step / 2) == 0x80000000u);
+        assert(pixel(grid.left + grid.px(15), b.top + grid.step * 2) == 0x80000000u);
+        assert(pixel(split + grid.px(16), grid.top + grid.step) == 0x80000000u);
+        assert(pixel(grid.left + grid.px(15), hint) == 0x80000000u);
+        assert(pixel((split + grid.x(books::Layout::end)) / 2, grid.top + grid.step * 3) == 0xff335577u);
+        assert(pixel(middle, grid.y(325)) == 0);
+    }
+    b.panel = journey::Panel::history;
+    b.count = 1;
+    b.log.push_back({{}, 512, 127, true, {{30, 320, 15, 20, 0}}});
+    journey::masks.resize(1);
+    b.draw(grid, out, 0);
+    assert(pixel(middle, grid.y(210)) == 0x80000000u);
+    b.draw(grid, out, 0, books::labels::loadReady);
+    assert(pixel(grid.left + grid.px(15), grid.y(366) + grid.step / 2) == 0x80000000u);
+    auto ink = books::commands.window(out, true);
+    const int y = grid.y(366) + grid.step / 2;
+    const int x = grid.left + grid.px(15);
+    ink.letter(x, y, 255, 128, 2);
+    assert(pixel(x, y) == 0xc0aaaaaau);
+    ink.letter(x, y, 255, 255, 2);
+    assert(pixel(x, y) == 0xffffffffu);
+    books::commands.hyllian = true;
+    b.draw(grid, out, 0, books::labels::loadReady);
+    assert(pixel(x, y) == 0x88000000u);
+    books::commands.hyllian = false;
+}
+
 int main() {
     books::Cursor cursor;
     assert(cursor.move(0, 100, 40, 0) == 100);
@@ -286,6 +335,8 @@ int main() {
     assert(cursor.move(1, 120, 40, 96) == 120);
     assert(cursor.move(1, 280, 40, 112) == 280);
     for (bool wide : {false, true}) {
+        field_windows(1920, 1080, wide, false);
+        field_windows(1280, 800, wide, true);
         button_panel(wide, 1280, 800);
         button_panel(wide, 640, 480);
         adventure_books(1280, 800, wide);
