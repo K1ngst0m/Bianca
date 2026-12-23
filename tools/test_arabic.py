@@ -2,6 +2,7 @@
 
 import ast
 from pathlib import Path
+import unicodedata
 import unittest
 
 import arabic
@@ -19,6 +20,32 @@ class ArabicUI(unittest.TestCase):
             self.assertEqual(sequence, "".join(map(chr, range(0xFE80, 0xFEFD))))
             self.assertEqual(forms[bank + 0xBE], "\u061f")
         self.assertTrue(any("\u200d" in text for text in forms.values()))
+
+    def test_name_entry(self):
+        forms = dict(arabic.forms())
+
+        def read(*codes):
+            return unicodedata.normalize("NFKC", "".join(forms[c] for c in codes))
+
+        self.assertEqual(read(0xE7A4, 0xE868), "\u0645\u062d")
+        self.assertEqual(read(0xE7A4, 0xE867, 0xE7A5, 0xE860), "\u0645\u062d\u0645\u062f")
+        for offset, letter in enumerate("\u062c\u062c\u062d\u062d\u062e\u062e"):
+            self.assertEqual(read(0xE865 + offset), letter)
+
+    def test_connected_masks(self):
+        try:
+            cells = {key: ink for key, ink, _ in arabic.game_masks()}
+        except OSError as exc:
+            self.skipTest(f"Install Noto Sans Arabic Medium for the joining test ({exc})")
+        # Read from right to left. Each connected pair must have at least
+        # one common scanline of ink where the two letters meet.
+        codes = (0xE7A4, 0xE867, 0xE7A5, 0xE860)
+        letters = [cells[(11 << 16) | code] for code in codes]
+        for right, left in zip(letters, letters[1:]):
+            self.assertTrue(any(right.getpixel((0, y)) >= 128 and left.getpixel((127, y)) >= 128
+                                for y in range(right.height)))
+        for alias, canonical in ((0xE867, 0xE464), (0xE868, 0xE462)):
+            self.assertEqual(cells[(11 << 16) | alias], cells[(11 << 16) | canonical])
 
     def test_numeric_baseline(self):
         try:

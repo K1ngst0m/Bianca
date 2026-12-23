@@ -73,6 +73,7 @@ struct Ui {
         float width;
     };
     std::vector<Figure> figures;
+    std::vector<float> arabicWidths;
 
     static void alignFigure(Figure f, uint64_t clip, bool shadow, float &x, float &end, float y) {
         if (!f.code) return;
@@ -245,7 +246,18 @@ struct Ui {
         x = pen + (advance - width) * .5f;
         end = x + width;
     }
-    void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float y, float h) {
+    void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float &y,
+                 float &bottom) {
+        const float h = bottom - y;
+        const unsigned idx = (r[25] - firstMask) / 4096;
+        if (idx < arabicWidths.size() && arabicWidths[idx] > 0) {
+            end = x + (end - x) * arabicWidths[idx];
+            // The shared em includes space for hamza above and dots below.
+            // Expand into the line leading without moving the text origin.
+            y -= h * .1f;
+            bottom += h * .06f;
+            return;
+        }
         place(r, v, frame, clip, x, end, y, h);
         button(r, v, frame, clip, x, end, y, h);
     }
@@ -284,10 +296,11 @@ struct Ui {
                 !lookup.emplace(e.id, e).second)
                 return false;
         }
+        const bool joined = ar && lookup.count((11u << 16) | 0xe440);
         const bool tabular = ar && lookup.count((9u << 16) | 0x824f);
         struct Glyph {
             Entry entry;
-            unsigned group;
+            unsigned group, advance;
         };
         std::unordered_map<std::string, Glyph> glyph;
         const int size = zh ? 20 : 24;
@@ -300,13 +313,19 @@ struct Ui {
                 if (off > bytes - size * size / 2) return false;
                 // The Arabic disc carries both the old Japanese archive and an
                 // active replacement. Reuse unchanged Japanese cells only.
-                const unsigned style = ar ? (code >= 0xe400 ? 8 : 0) : zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
+                const unsigned style = ar ? (code >= 0xe400 ? (joined ? 11 : 8) : 0)
+                                          : zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
                 auto it = lookup.find((style << 16) | code);
                 if (tabular && (group == 48 || code == 0x1004)) {
                     auto number = lookup.find((9u << 16) | code);
                     if (number != lookup.end()) it = number;
                 }
-                if (it != lookup.end()) glyph[msf.substr(off, size * size / 2)] = {it->second, group};
+                if (it == lookup.end()) continue;
+                auto raw = msf.substr(off, size * size / 2);
+                // A later cluster may alias an existing positional form.
+                // Prefer the basic form regardless of table order.
+                if (ar && code >= 0xe4c2 && glyph.count(raw)) continue;
+                glyph[raw] = {it->second, group, (word(cursor) >> 16) & 255};
             }
         }
         if (glyph.empty() || glyph.size() > 4096) return false;
@@ -318,7 +337,7 @@ struct Ui {
             unsigned char src[16384];
             if (!in.seekg(12 + 16384ULL * e.mask).read(reinterpret_cast<char *>(src), sizeof(src))) return false;
             auto *dst = reinterpret_cast<unsigned char *>(masks.data() + 4096 * keys.size());
-            if ((e.flags & 2) || (e.id >> 16) == 9)
+            if ((e.flags & 2) || (e.id >> 16) == 9 || (e.id >> 16) == 11)
                 std::memcpy(dst, src, sizeof(src));
             else {
                 // Retain side bearings, alignment and baseline of the local cell.
@@ -348,6 +367,15 @@ struct Ui {
                         const int u = ((x - x0) * 128 + 64) / (x1 - x0), v = ((y - y0) * 128 + 64) / (y1 - y0);
                         dst[128 * y + x] = src[128 * v + u];
                     }
+            }
+            if (joined) {
+                float width = 0;
+                if ((e.id >> 16) == 11 && g.advance && g.advance <= 24) {
+                    // Small menu cells span 23 units. Dialogue samples 21
+                    // and advances an extra unit between letters.
+                    width = (16.f / e.advance) * (g.group == 48 ? g.advance / 23.f : (g.advance + 1) / 21.f);
+                }
+                arabicWidths.push_back(width);
             }
             if (tabular) {
                 const unsigned code = e.id & 65535;

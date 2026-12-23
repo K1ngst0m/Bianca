@@ -1709,7 +1709,7 @@ index e45bb27..4b97d7d 100644
  void browser_yield();
  std::uint64_t frames_run();
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..8785ae4 100644
+index 432d5a2..5b54ea3 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
 @@ -1,4 +1,7 @@
@@ -1896,7 +1896,7 @@ index 432d5a2..8785ae4 100644
 +        rec[1] = 1;
 +        skin::ui.mark(rec, c.tex0, attr, v);
 +        if ((rec[1] >> 16) == 32784u)
-+            skin::ui.typeset(rec, v[1], ps2::gs::present_frame(), c.scissor, x0, x1, y0, y1 - y0);
++            skin::ui.typeset(rec, v[1], ps2::gs::present_frame(), c.scissor, x0, x1, y0, y1);
          minx = std::max(0, std::max(scax0, static_cast<int>(std::ceil(std::min(x0, x1)))));
          maxx = std::min(2047, std::min(scax1, static_cast<int>(std::ceil(std::max(x0, x1))) - 1));
          miny = std::max(0, std::max(scay0, static_cast<int>(std::ceil(std::min(y0, y1)))));

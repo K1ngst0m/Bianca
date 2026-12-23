@@ -164,19 +164,19 @@ def command_masks(rows):
 # preserves the open edge of a cluster that joins the adjacent cell.
 CLUSTERS = {
     0xE4C2: (
-        "\u0627\u0644"
+        "\u0627\u0644\u200d"
     ),
     0xE4CA: (
         "\u0627"
     ),
     0xE4CE: (
-        "\u0643\u0627 \u064a\u200d \u0646\u0643\u0627 _ \u0627\u0639 \u0631\u0627 "
+        "\u0643\u0627 \u064a\u200d \u0646\u0643\u0627 _ \u0627\u0621 \u0631\u0627 "
         "\u200d\u0631\u0627 \u0648\u0627 \u0628\u0627 \u062a\u0627 \u062c\u0627 \u200d\u062c\u0627 "
         "\u0639\u0628\u200d \u0627\u0629 \u062f\u0629 \u200d\u0630\u0629 \u200d\u0631\u0629 \u200d\u064a\u0629 "
         "\u0642\u0629 \u200d\u0642\u0629 \u200d\u0644\u0629 \u200d\u0645\u0629 \u0627\u062a \u0646\u062c\u200d "
         "\u0627\u062d \u0627\u0631 \u0645\u0631 \u0647\u0631 \u064a\u0631 \u062a\u0632 "
         "\u062a\u063a \u200d\u064a\u0642 \u0627\u0644 \u0642\u0644 \u0627\u0645 \u200d\u0627\u0645 "
-        "\u200d\u064a\u0646 \u0631\u0648 \u200d\u0631\u0648 \u200d\u0631\u064a \u200d\u0644\u064a \u200d\u0642\u064a "
+        "\u200d\u064a\u0646 \u0631\u0648 \u200d\u064a\u0648 \u200d\u0631\u064a \u200d\u0644\u064a \u200d\u0642\u064a "
         "\u0623\u0635\u200d"
     ),
     0xE540: (
@@ -198,10 +198,10 @@ CLUSTERS = {
         "\u0633\u0627 \u062a\u063a\u200d \u0631\u0648 \u064a\u0648 \u062f\u0631 \u0623\u0630 "
         "\u0648\u0644 \u064a\u0631 \u062a\u0634\u200d \u0644\u064a\u200d \u0631\u064a \u063a\u064a\u200d "
         "\u0631\u064a\u200d \u063a\u064a\u200d \u0645\u0648 \u0633\u0648 \u062a\u064a\u200d \u0628\u064a\u200d "
-        "\u064a\u200d\u064a\u200d \u0643\u0648 \u200d\u062f \u200d\u0630 \u0631 \u0632 "
-        "\u0648 \u062c \u200d\u062c \u062c\u200d \u200d\u062c\u200d \u062e\u200d "
-        "\u200d\u062e\u200d \u0623 \u200d\u062a\u200d \u200d\u062b\u200d \u0635 \u0636 "
-        "\u0639 \u063a \u0641 \u0642 \u0627\u0621 \u0627\u062c\u200d "
+        "\u064a\u200d \u0643\u0648"
+    ),
+    0xE874: (
+        "\u0627\u0621 \u0627\u062c\u200d "
         "\u0627\u0644\u0623 \u0639\u062f \u200d\u064a\u0647\u200d \u200d\u0639\u0629"
     ),
 }
@@ -216,6 +216,12 @@ def forms():
         for i, char in enumerate("\u061f\u060c:."):
             yield lead + 0xbe + i, char
 
+    # These alternate codes repeat positional forms, including the final
+    # and medial forms of HAH. They must not change the underlying letter.
+    for i, low in enumerate((0x6a, 0x6c, 0x6e, 0x70, 0xaf, 0x60, 0x5e, 0x64, 0x62, 0x68,
+                             0x66, 0x42, 0x58, 0x5c, 0x7a, 0x7e, 0x8b, 0x8f, 0x95, 0x99)):
+        yield 0xe860 + i, chr(0xfe80 + low - 0x40 - (low > 0x7f))
+
     for start, values in CLUSTERS.items():
         for i, value in enumerate(values.split()):
             if value != "_":
@@ -225,15 +231,30 @@ def forms():
 
 
 def game_masks():
-    # The game already chose each letter's joining form and the order of
-    # the run. Render those forms directly, keeping the supplied advances.
+    # Use one baseline and em for every positional form. Keep the font's
+    # side bearings and the connecting stroke past the right pen boundary.
     font = ImageFont.truetype("NotoSansArabic-Medium.ttf", 280)
     for code, form in forms():
-        ink = Image.new("L", (720, 600))
-        ImageDraw.Draw(ink).text((40, 380), form, font=font, anchor="ls", fill=255)
-        if not ink.getbbox():
-            raise ValueError(hex(code))
-        yield (8 << 16) + code, ink.crop(ink.getbbox()).resize((128, 128), Image.Resampling.LANCZOS), 16
+        advance = round(font.getlength(form))
+        canvas = Image.new("L", (advance + 160, 420))
+        ImageDraw.Draw(canvas).text((80, 290), form, font=font, anchor="ls", fill=255)
+        left, top, right, bottom = canvas.getbbox()
+        if top == 0 or bottom == canvas.height or left == 0 or right == canvas.width:
+            raise ValueError(f"Clipped Arabic glyph {code:x}")
+        # A joining stroke reaches the right pen boundary at the baseline.
+        # Extend just that stroke to cover rounding in the disc's grid.
+        edge = 80 + advance
+        join = canvas.crop((edge - 1, 257, edge + 1, 292)).getbbox()
+        start = min(80, left)
+        stop = edge if join else max(edge, right)
+        span = stop - start
+        ink = canvas.crop((start, 0, stop + round(span * .26), canvas.height))
+        if join:
+            stroke = canvas.crop((edge - 1, 257, edge, 292))
+            ink.paste(stroke.resize((ink.width - span, 35)), (span, 257))
+        # Record the pen boundary in a 16-unit cell, excluding the overhang.
+        mask = ink.resize((128, 128), Image.Resampling.LANCZOS)
+        yield (11 << 16) + code, mask, 16 * span / ink.width
 
 
 def numeric_masks():
