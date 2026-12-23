@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.1.4-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.4-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.1.4-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.4-prev
 **Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.1.4-preview-Linux-x64.AppImage
-./DQ5-v0.1.4-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.1.3-preview-Linux-x64.AppImage
+./DQ5-v0.1.3-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
