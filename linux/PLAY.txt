@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.1.4-preview
+Bianca   /   Linux x64   /   v0.1.5-preview
 
 A Japanese PC playthrough reached the ending with boosts. This candidate
 has not been played end to end. Back up your saves before updating.

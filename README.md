@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Linux-x64.AppImage)
+**[Download v0.1.5-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.5-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.5-preview/DQ5-v0.1.5-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.5-preview/DQ5-v0.1.5-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.5-preview/DQ5-v0.1.5-preview-Linux-x64.AppImage)
 
 ## Play
 
@@ -28,6 +28,8 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 ## Features
 
 - Resume your latest save or pick an adventure log directly.
+- Quick-save with **F6**. Browse five manual saves and three autosaves with **F7**.
+- Set text speed separately and revisit dialogue with **F10**.
 - Play at 60 FPS or choose the original 30 FPS.
 - Play in 2× HD, Retro 240p or 240i.
 - Choose from five CRT filters in Settings. Toggle with **F3**.

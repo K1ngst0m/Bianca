@@ -1,6 +1,6 @@
-# Bianca v0.1.4-preview component sources
+# Bianca v0.1.5-preview component sources
 
-The [tagged tree](https://github.com/K1ngst0m/Bianca/tree/v0.1.4-preview) contains the player, [build instructions](README.md), [runtime changes](../tools/runtime.patch) and [packaging scripts](pack.sh). The player includes [NOTICE](NOTICE), third-party license texts and a package inventory in `licenses/`. No game disc is needed to build these two packages.
+The [tagged tree](https://github.com/K1ngst0m/Bianca/tree/v0.1.5-preview) contains the player, [build instructions](README.md), [runtime changes](../tools/runtime.patch) and [packaging scripts](pack.sh). The player includes [NOTICE](NOTICE), third-party license texts and a package inventory in `licenses/`. No game disc is needed to build these two packages.
 
 - [PS2 runtime, translators and CHD reader](https://github.com/exoteric33/ps2-native-recomp/tree/041bc897304148e6a39578b00655781008d6cdef) use the patch above and the compatibility edits in [assemble.sh](assemble.sh).
 - [build.sh](build.sh) pins SDL, fmt and the AppImage runtime by SHA-256. The [wgpu-native source](https://github.com/gfx-rs/wgpu-native/tree/v29.0.1.1) includes the Rust dependency lockfile. Each packaged crate notice lists the source archive URL.
