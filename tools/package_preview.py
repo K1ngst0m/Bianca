@@ -8,7 +8,7 @@ import re
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.1.3-preview-source"
+NAME = "Bianca-v0.1.4-preview-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5
 src/disc.cpp src/disc.hpp src/main.cpp
@@ -28,15 +28,18 @@ shaders/upstream/fetch.py shaders/upstream/sources.lock.json
 
 # Only these exact window captures can exceed the source file size limit.
 SHOWCASE = {
-    "docs/showcase/slimes-en.png": (3015718, "13a7e9a17eaac88f8122242ab9be5a4660b6f8b92e102c45f2921076f876a64e"),
-    "docs/showcase/sabrecub-zh.png": (2892127, "31f1aae28e6b12ce4f0e174f5d9cabb2ca75e1e8006562cf85e130a5b4d98903"),
-    "docs/showcase/B038.png": (2571618, "39362e3f3f9fa9c4ebd4cb414814913893cebf4eba171c19d1f09493767d43bd"),
-    "docs/showcase/shop-zh.png": (2662280, "88019df989f0a17528f15cab155d86c718f7455581c8899a1480e6048333beca"),
-    "docs/showcase/B072.png": (2193502, "99f81ed3811cb3a5d011d8d661d2c652efa743fc8c0095dbcc4844012aa8b667"),
-    "docs/showcase/town-en.png": (3136010, "954a9def63fd4d60e8f04a1b52f78ab3bdaf3a039d075f563ad87df30099d198"),
-    "docs/showcase/B008.png": (3084451, "6012f1af8be7630e3cb6f201b9534f54161af0415c69e5d054595dd41b39c555"),
-    "docs/showcase/lancers-en.png": (1983369, "ceffbca2a4c7dbe32a72e19c85f7a459a4f98e3bcad05f6d190180cca90f0067"),
-    "docs/showcase/overworld-zh.png": (3093500, "a0c85be7418268e333e55cde37c59423a60aa0d0ab4823cb48792def535f858b"),
+    "docs/showcase/deck.png": (3214414, "34294aeab171f341296e3baef96c7e4f28bb305c07f73a2bf580e29129a1feee"),
+    "docs/showcase/sabrecub-en.png": (2893228, "001de65ce11d4e1753bcf5a6f99da09bdad1eeeeac200be58017450ceda59351"),
+    "docs/showcase/slimes-crt.png": (3071171, "a48b6ff4de38bd2518fa6606b0ff560070a2a8d50ea8d8c856f150b858e79fc1"),
+    "docs/showcase/weapon-shop-zh.png": (2662280, "88019df989f0a17528f15cab155d86c718f7455581c8899a1480e6048333beca"),
+    "docs/showcase/ice-palace.png": (3286864, "efe598f737fb19b5552c9fe090822413683a80c4f7794be1458bbf3120282909"),
+    "docs/showcase/wagon.png": (2303952, "9f0193e82eee9ac2ee3fdf686d3172d6c1b89095352bd3fd057f24711f45fad1"),
+    "docs/showcase/lighthouse.png": (2874785, "6143b1e30aab8e601c884e7a830754feb24ccb7f1ceff170cc728e34bbc91c22"),
+    "docs/showcase/volcano.png": (3082267, "760963c2a191f7f7d719416cc230f66f4d318a1501443e01124e352793ec2c5f"),
+    "docs/showcase/mountain-pass.png": (2677984, "9a814d1147a3f6282e184242cca872c6b489f096c1ca942f0ed6db1b68e18771"),
+    "docs/showcase/dialogue-log-ar.png": (2557078, "d233f8a289694c53bb4c8049e04bc4abca513f04ffa8aa915b92d772cd29442e"),
+    "docs/showcase/boosts-en.png": (3020887, "7d9333d5f279cc88b96041a64230ad89f9cf9a718b40e8be2eb706940472d64c"),
+    "docs/showcase/quick-load-ja.png": (2801553, "cc3e50c73d02c4d48f15fe59a7bb9548cb4782b07ac6238a65e5887952c00571"),
 }
 
 

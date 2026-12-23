@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.1.4-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.4-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-prev
 **Linux** · For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.1.3-preview-Linux-x64.AppImage
-./DQ5-v0.1.3-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.1.4-preview-Linux-x64.AppImage
+./DQ5-v0.1.4-preview-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -116,11 +116,11 @@ Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or
 
 Use **F1 → Controls** to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
 
-F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. In current source builds, sound effects also keep their pitch when you speed up the game. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. Sound effects keep their pitch when you speed up the game. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
 
-## Quick saves and dialogue (source builds after v0.1.3-preview)
+## Quick saves and dialogue
 
-Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/run/hd-ui` and run [prepare](BUILD.md) again when upgrading a source checkout. These changes are not in the v0.1.3-preview downloads.
+Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/run/hd-ui` and run [prepare](BUILD.md) again when upgrading a source checkout.
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
@@ -137,7 +137,7 @@ Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/r
 
 ## Boosts
 
-Open **F1 → Boosts**, then use Left and Right. EXP, Gold and Game speed each range from 1× (default) to 8×. RecompLauncher remembers the values on the game page. In v0.1.3-preview, in-game boost changes last until you quit.
+Open **F1 → Boosts**, then use Left and Right. EXP, Gold and Game speed each range from 1× (default) to 8×. RecompLauncher remembers the values on the game page. Bianca remembers in-game changes until you change the corresponding launch setting.
 
 - **EXP** (`--exp 2`) and **Gold** (`--gold 3`) multiply rewards from won battles before the game awards them. Change these before the final hit. Turning boosts off keeps rewards you already earned.
 - **Game speed** (`--game-speed 2`) speeds up travel, dialogue, menus inside the game and battles. Streamed music stays at normal speed. Actual speed depends on your PC. F4 and optional R3 never stack with this setting.
@@ -185,7 +185,7 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ### CRT presets
 
-Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. In v0.1.3-preview, in-game CRT changes last until you quit.
+Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. Bianca remembers your preset and whether CRT is on.
 
 | Filter | Start with |
 | --- | --- |

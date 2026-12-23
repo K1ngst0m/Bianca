@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/4b23fe80-2c1f-421a-80ec-0c2410d80816
 
-**[Download v0.1.3-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.3-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.3-preview/DQ5-v0.1.3-preview-Linux-x64.AppImage)
+**[Download v0.1.4-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.4-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.4-preview/DQ5-v0.1.4-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.4-preview/DQ5-v0.1.4-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.4-preview/DQ5-v0.1.4-preview-Linux-x64.AppImage)
 
 ## Play
 
@@ -52,18 +52,23 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 
 <table>
   <tr>
-    <td width="33%"><a href="docs/showcase/slimes-en.png"><img src="docs/showcase/slimes-en.png" alt="English battle commands against three slimes" width="100%"></a></td>
-    <td width="33%"><a href="docs/showcase/sabrecub-zh.png"><img src="docs/showcase/sabrecub-zh.png" alt="Chinese dialogue as Bianca suggests a name for the sabrecub" width="100%"></a></td>
-    <td width="33%"><a href="docs/showcase/B038.png"><img src="docs/showcase/B038.png" alt="Japanese battle message after a heavy blow from the boss" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/deck.png"><img src="docs/showcase/deck.png" alt="The young hero on the sunlit deck of a ship" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/sabrecub-en.png"><img src="docs/showcase/sabrecub-en.png" alt="Bianca suggests a name for the sabrecub in English" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/slimes-crt.png"><img src="docs/showcase/slimes-crt.png" alt="Three slimes in Retro 240p with the CRT-Hyllian filter" width="100%"></a></td>
   </tr>
   <tr>
-    <td width="33%"><a href="docs/showcase/shop-zh.png"><img src="docs/showcase/shop-zh.png" alt="Chinese trading menu at a weapons stall" width="100%"></a></td>
-    <td width="33%"><a href="docs/showcase/B072.png"><img src="docs/showcase/B072.png" alt="Japanese battle commands facing the great sabrecat" width="100%"></a></td>
-    <td width="33%"><a href="docs/showcase/town-en.png"><img src="docs/showcase/town-en.png" alt="English dialogue after a runaway dog leads the party into town" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/weapon-shop-zh.png"><img src="docs/showcase/weapon-shop-zh.png" alt="Chinese buy and sell menu at an outdoor weapons stall" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/ice-palace.png"><img src="docs/showcase/ice-palace.png" alt="A treasure chest on the ice palace floor" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/wagon.png"><img src="docs/showcase/wagon.png" alt="The party and wagon passing a tower at sunset" width="100%"></a></td>
   </tr>
   <tr>
-    <td width="33%"><a href="docs/showcase/B008.png"><img src="docs/showcase/B008.png" alt="Japanese dialogue as a family thanks Pankraz at the docks" width="100%"></a></td>
-    <td width="33%"><a href="docs/showcase/lancers-en.png"><img src="docs/showcase/lancers-en.png" alt="English encounter message as lancers appear under the moon" width="100%"></a></td>
-    <td width="33%"><a href="docs/showcase/overworld-zh.png"><img src="docs/showcase/overworld-zh.png" alt="Chinese field menu beside a lakeside cabin" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/lighthouse.png"><img src="docs/showcase/lighthouse.png" alt="A sailing ship off the coast by a lighthouse" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/volcano.png"><img src="docs/showcase/volcano.png" alt="Four party status panels in a widescreen battle over lava" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/mountain-pass.png"><img src="docs/showcase/mountain-pass.png" alt="The party approaching a mountain pass under a purple sky" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/showcase/dialogue-log-ar.png"><img src="docs/showcase/dialogue-log-ar.png" alt="Arabic dialogue history with right-to-left text" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/boosts-en.png"><img src="docs/showcase/boosts-en.png" alt="In-game settings for rewards, encounters, text speed and autosave" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/quick-load-ja.png"><img src="docs/showcase/quick-load-ja.png" alt="Japanese quick load menu with a save preview, location and time" width="100%"></a></td>
   </tr>
 </table>
