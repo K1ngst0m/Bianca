@@ -4,15 +4,17 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.1.5-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.5-preview)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.5-preview/DQ5-v0.1.5-preview-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.5-preview/DQ5-v0.1.5-preview-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.1.5-preview/DQ5-v0.1.5-preview-Linux-x64.AppImage)
+**[Download v0.2.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.2.0)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.2.0/DQ5-v0.2.0-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.2.0/DQ5-v0.2.0-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.2.0/DQ5-v0.2.0-Linux-x64.AppImage)
 
 ## Play
 
 You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 
 - **Windows** · Extract the ZIP, open `dq5.exe` and select your disc.
-- **Linux** · Extract the tar.zst, run `./dq5 --prepare --game="disc.iso"`, then `./dq5`.
-- **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Games**, then choose **Set Up** and **Play**.
+- **Linux and Steam Deck** · Extract the tar.zst and open `dq5` to select your disc.
+- **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Recomps**, then choose **Set Up** and **Play**.
+
+[Add your own US or Japanese DS copy](PLAY.md#optional-ds-content) for Party Chat and extra scenes in new adventures.
 
 ## Supported languages
 
@@ -41,13 +43,9 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 - Hold **F4** for faster battles.
 - Swap adult Bianca’s [field model](docs/model-mods.md) without changing your save.
 
-*We reached the Japanese ending with boosts. This update was spot-checked on Linux and under Wine.*
+*We reached the Japanese ending with boosts. Windows testing used Wine.*
 
 [Player guide](PLAY.md) · [Build from source](BUILD.md)
-
-## Optional DS content
-
-[Import your own Japanese or US DS copy](BUILD.md#optional-ds-content) to talk to your party and choose Debora at the wedding. Currently available in source builds.
 
 ## Showcase
 

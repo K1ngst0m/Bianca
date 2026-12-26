@@ -36,4 +36,8 @@ __pycache__/
 
 *.nds
 *.bchat
+*.btext
+*.bchat.sha256
+*.bmodel.sha256
+*.glb
 *.7z

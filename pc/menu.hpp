@@ -4,7 +4,7 @@
 #include <cstdint>
 
 namespace books {
-enum Page : unsigned { game, home, name, list, load, save, scan, erase, saved, deleted, error, church };
+enum Page : unsigned { game, home, name, list, load, save, scan, erase, saved, deleted, error, church, repair };
 enum Action : unsigned { resume, select, create, manage, settings, leave };
 struct View {
     unsigned page, item, latest, empty, message;
@@ -37,6 +37,7 @@ struct Layout {
     static constexpr int x16(int raw) { return split * 16 + (raw - 16 * 16) * journalWidth / 480; }
     static constexpr int y16(int raw, bool wide) { return wide ? raw : 56 * 16 + raw * 3 / 4; }
 };
+inline constexpr unsigned missingExpansion = 255;
 inline std::atomic<std::uint64_t> display{};
 inline std::atomic<unsigned> request{}, pointer{};
 inline std::atomic<bool> restart{}, editing{};

@@ -86,6 +86,10 @@ template <class Library>
 std::map<unsigned, std::string> sceneText(const Library &lib, bool boat, bool englishDisc) {
     std::map<unsigned, std::string> out;
     auto add = [&](unsigned id) {
+        if (auto translated = lib.events.find(id); translated != lib.events.end()) {
+            out.emplace(id, translated->second);
+            return;
+        }
         auto it = lib.pages.find(id);
         if (it == lib.pages.end())
             return;

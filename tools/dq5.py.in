@@ -409,6 +409,9 @@ def main():
             env.pop(key, None)
         # A private save profile still uses the installed cartridge and rigs.
         env["BIANCA_COMPANIONS"] = str(WORK / "companions")
+        env["BIANCA_COMPANION_FONT"] = str(WORK / "hd-ui/companions.bft")
+        env["BIANCA_COMPANION_TEXT"] = str(WORK / "languages")
+        env["DQ5_LANGUAGE"] = lang
         if lang in registered and not a.profile:
             ready = [code for code in registered if code == lang or prepared(code)]
             env["DQ5_LANGUAGE"] = lang

@@ -105,7 +105,10 @@ def verify_launcher(manifest):
     """Check the portable player features shared by the Linux and Windows builds."""
     if manifest.get("repo") != "K1ngst0m/Bianca":
         raise ValueError("Missing or incorrect RecompLauncher project")
-    game, = manifest["inputs"]
+    game, extra = manifest["inputs"]
+    if (extra["id"] != "dlc1" or extra.get("role") != "dlc" or extra.get("optional") is not True
+            or extra["formats"] != [{"type": "file", "extensions": ["nds", "7z"]}]):
+        raise ValueError("The optional DS picker must accept NDS and 7z")
     if (game["id"] != "game" or game.get("role") != "game" or game.get("optional")
             or ".chd" not in game["label"].lower()
             or not any({"iso", "chd"} <= set(f.get("extensions", [])) for f in game["formats"])):
@@ -113,7 +116,7 @@ def verify_launcher(manifest):
     if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 5:
         raise ValueError("Expected four ISO fingerprints and the verified CHD")
     prepare = manifest["prepare"]
-    if (not prepare["keeps_copy"] or prepare["args"] != ["--prepare", "--game={input:game}", "--data={data}"]
+    if (not prepare["keeps_copy"] or prepare["args"] != ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"]
             or manifest["start"]["args"] != ["--data={data}"]):
         raise ValueError("Setup and Play must share one portable profile")
     # RecompLauncher skips child directories named 'mods' during backup.
@@ -184,7 +187,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.1.5-preview-Linux-x64"
+    stem = "DQ5-v0.2.0-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()
@@ -201,7 +204,7 @@ def verify(folder, previous=None):
         subprocess.run([image, "--appimage-extract"], cwd=base, check=True, stdout=subprocess.DEVNULL)
         unpacked = base / "squashfs-root"
         subprocess.run(["diff", "-qr", tree, unpacked], check=True)
-        prohibited = {".bhd", ".credits", ".msf", ".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
+        prohibited = {".nds", ".7z", ".bchat", ".btext", ".glb", ".bhd", ".credits", ".msf", ".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
                       ".py", ".jpg", ".bmp", ".ppm", ".png", ".sav", ".log"}
         files = 0
         for f in tree.rglob("*"):
@@ -222,7 +225,7 @@ def verify(folder, previous=None):
         verify_compiler(tree, base)
         if (tree/"AppRun").read_bytes() != (tree/"dq5").read_bytes():
             raise ValueError("AppRun and dq5 differ")
-        for entry in ("fonts.bft", "licenses/ui-fonts.txt", "NOTICE", "PLAY.txt", "licenses/ubuntu/packages.txt",
+        for entry in ("companions.bft", "licenses/cartridge/sources.txt", "fonts.bft", "licenses/ui-fonts.txt", "NOTICE", "PLAY.txt", "licenses/ubuntu/packages.txt",
                       "licenses/ps2-native-recomp.txt", "licenses/SDL2.txt",
                       "licenses/fmt.txt", "licenses/runtime.txt", "licenses/wgpu-Cargo.lock"):
             if not (tree/entry).stat().st_size:

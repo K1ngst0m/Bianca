@@ -1,9 +1,13 @@
-Bianca for Windows x64, v0.1.5-preview
+Bianca for Windows x64, v0.2.0
 
 This kit contains the portable host, offline build tools and their dependencies.
 No game, recompiled game units, game art, BIOS, keys or save data are included.
 
 Component                             Source and notices
+7-Zip LZMA SDK 26.06, cgltf,          licenses/cartridge/ includes the notices
+stb_image                             and the pinned source URLs with SHA-256
+Optional art (separate download)      https://github.com/K1ngst0m/Bianca-Assets
+                                     revision 122ff6f9517a05d748b8435eb4e322fa28bd7cae
 PS2 native runtime, EE / VU tools,    https://github.com/exoteric33/ps2-native-recomp
 CHD reader including FLAC and Zstd    commit 041bc897304148e6a39578b00655781008d6cdef
                                      licenses/ps2-native-recomp.txt

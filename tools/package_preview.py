@@ -13,10 +13,13 @@ else:
     from stage_runtime import HEADERS
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.1.5-preview-source"
+NAME = "Bianca-v0.2.0-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version
 src/disc.cpp src/disc.hpp src/main.cpp
+extras/archive.hpp extras/container.hpp extras/dialogue.hpp extras/library.hpp extras/rig.hpp extras/fetch.hpp extras/dialogs.hpp extras/install.hpp
+extras/codec.sh extras/deps.sh extras/decoders.c extras/import.cpp extras/import.sh
+docs/companion-text.md tools/companion_fonts.py tools/companion_text.py tools/test_companion_text.py
 tools/import_ds.py tools/build.py tools/dq5.py.in tools/mods.py tools/bindings.hpp tools/native_bind.cpp tools/options.inc tools/options.hpp tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py
 tools/stage_runtime.py tools/scene_query.cpp tools/scene_data.hpp

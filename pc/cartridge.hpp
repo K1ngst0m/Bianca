@@ -1,8 +1,10 @@
 #pragma once
 #include "ps2/os.hpp"
+#include "replies.hpp"
 #include <algorithm>
 #include <array>
 #include <set>
+#include "companion_text.hpp"
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -19,6 +21,7 @@ namespace companions {
 using Text = std::vector<uint16_t>;
 struct Page {
     Text name, line;
+    bool rtl{};
 };
 struct Rule {
     char map[16];
@@ -46,11 +49,24 @@ struct Library {
     std::vector<uint8_t> faces;
     std::vector<Glyph> glyphs;
     std::vector<Rule> rules;
-    std::map<uint32_t, Page> pages;
+    std::map<uint32_t, Page> pages, overlay;
+    std::map<uint32_t, std::string> events;
+    const Page &chat(unsigned id) const {
+        auto it = overlay.find(id);
+        return it == overlay.end() ? pages.at(id) : it->second;
+    }
     std::set<uint32_t> topicStarts, debora;
     std::array<Text, 16> speakers;
     std::map<unsigned, uint16_t> unicode, codes;
     std::map<std::pair<std::string, uint32_t>, uint32_t> links;
+    unsigned cue(std::string_view room, unsigned message) const {
+        if (!links.empty()) {
+            auto it = links.find({std::string(room), message});
+            if (it != links.end())
+                return it->second;
+        }
+        return response(room, message);
+    }
     std::array<uint8_t, 88> initial{};
     std::array<uint8_t, 3600> levels{};
 
@@ -195,6 +211,8 @@ inline std::filesystem::path companionFolder() {
 }
 inline const Library *library() {
     static const auto data = []() -> std::unique_ptr<Library> {
+        if (ps2::os::env("BIANCA_DS_DISABLED") == "1")
+            return {};
         auto file = ps2::os::env("BIANCA_DS");
         auto path = ps2::os::path(file);
         if (file.empty()) {
@@ -215,7 +233,13 @@ inline const Library *library() {
             std::fprintf(stderr, "[party] Invalid companion library, keeping original game\n");
             return {};
         }
-        std::fprintf(stderr, "[party] %s, %zu rules, %zu scene links\n",
+        const auto lang = ps2::os::env("DQ5_LANGUAGE");
+        if (lang == "zh" || lang == "ar") {
+            Translation<Library> text{*lib, lang == "zh" ? 1u : 2u};
+            text.load(ps2::os::path(ps2::os::env("BIANCA_COMPANION_FONT")),
+                      ps2::os::path(ps2::os::env("BIANCA_COMPANION_TEXT")));
+        }
+        std::fprintf(stderr, "[party] %s, %zu rules, built-in responses, %zu custom links\n",
                      lib->japanese ? "Japanese" : "English", lib->rules.size(), lib->links.size());
         return lib;
     }();

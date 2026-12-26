@@ -10,6 +10,9 @@ job=$(mktemp -d "$parent/build-XXXXXXXX")
 echo "Build directory: $job"
 cd "$job"
 mkdir AppDir
+cp -r "$root/extras" .
+mkdir -p deps
+cp -r "$(pkg-config --variable=includedir libcurl)/curl" deps/
 cp "$root"/{recomplauncher.json,config/keys.ini,shaders/display.wgsl} "$src"/{version,PLAY.txt,NOTICE,dq5.desktop,dq5.svg} AppDir/
 cp "$src"/{*.hpp,*.cpp,assemble.sh,toolchain.sh,licenses.sh,pack.sh} .
 python3 -B - <<'PY'
@@ -38,6 +41,7 @@ cp "$root"/tools/{bindings.hpp,editions.inc,options.inc,options.hpp} .
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang AppDir/crt --notices AppDir/licenses/crt
 bash "$root/tools/ui-fonts.sh" AppDir
+bash "$root/extras/deps.sh" deps AppDir/licenses
 mkdir -p AppDir/libexec
 cp "$root/tools/rewards.hpp" AppDir/libexec/
 bash native/scripts/fetch_wgpu.sh

@@ -22,6 +22,20 @@ bool handle_input(const SDL_Event &e) {
         if (SDL_GameControllerFromInstanceID(source) == g_pads[0])
             prompt_device(g_pads[0]);
     }
+    if (books::view().page == books::repair) {
+        if (g_menu.is_open() &&
+            ((e.type == SDL_KEYDOWN && !e.key.repeat &&
+              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE ||
+               e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_KP_ENTER)) ||
+             (e.type == SDL_CONTROLLERBUTTONDOWN &&
+              (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B)) ||
+             (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
+            books::restart = true;
+            ps2::halt("Return to title, DS content missing");
+            close_menu("Return to title");
+        }
+        return false;
+    }
     if (confirm_event(e) || menu_event(e))
         return true;
     if (!g_menu.is_open() && books::view().page == books::home &&

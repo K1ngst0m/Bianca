@@ -1,4 +1,4 @@
-// Portable player entry. No shell dispatch or network access.
+// Portable player entry. Only an explicit DS import can request optional art.
 #include <sys/stat.h>
 #include "options.hpp"
 #ifndef _WIN32
@@ -169,6 +169,10 @@ int run(const vector<string> &args, bool watch = false) {
 #include "build.hpp"
 #include "mods.hpp"
 #include "languages.hpp"
+#include "extras/install.hpp"
+#include "extras/dialogs.hpp"
+
+struct InvalidCartridge : invalid_argument { using invalid_argument::invalid_argument; };
 #include <cmath>
 
 #ifdef _WIN32
@@ -176,12 +180,15 @@ int wmain(int argc, wchar_t **argsW) try {
     vector<string> argv;
     for (int i = 0; i < argc; ++i) argv.push_back(utf8(argsW[i]));
     Path root = programRoot(), input, data;
-    bool interactive = argc == 1 && env("RECOMPLAUNCHER_DATA").empty();
 #else
 int main(int argc, char **argv) try {
     umask(0077);
     Path root = fs::canonical("/proc/self/exe").parent_path(), input, data;
 #endif
+    const bool controlled = !env("RECOMPLAUNCHER_DATA").empty();
+    bool interactive = false;
+    bool offline = false, ask = false;
+    Path cartridge, art;
     launch::Plan session;
     bool setup = false, configured = false, listLanguages = false;
     string language;
@@ -195,7 +202,29 @@ int main(int argc, char **argv) try {
             configured = true;
             continue;
         }
-        if (arg == "--list-languages")
+        auto file = [&](Path &path) {
+            const auto eq = arg.find('=');
+            if (!path.empty() || (eq == string::npos && i + 1 == argc))
+                throw invalid_argument("Choose one file for " + arg.substr(0, eq));
+            path = fromText(eq == string::npos ? string(argv[++i]) : arg.substr(eq + 1));
+            if (path.empty()) throw invalid_argument("A file path is required.");
+        };
+        auto suffix = fs::path(fromText(arg)).extension().u8string();
+        if (argc == 2 && !controlled && !arg.starts_with("-") &&
+            (suffix == u8".nds" || suffix == u8".NDS" || suffix == u8".7z" || suffix == u8".7Z")) {
+            cartridge = fromText(arg);
+            ask = true;
+        } else if (arg == "--ds" || arg.starts_with("--ds=") || arg.starts_with("--import-ds="))
+            file(cartridge);
+        else if (arg == "--import-ds") {
+            if (i + 1 < argc && !string(argv[i + 1]).starts_with("--"))
+                file(cartridge);
+            else ask = true;
+        } else if (arg == "--art" || arg.starts_with("--art="))
+            file(art);
+        else if (arg == "--offline")
+            offline = true;
+        else if (arg == "--list-languages")
             listLanguages = true;
         else if (arg == "--language" || arg.starts_with("--language=")) {
             if (!language.empty() || (arg == "--language" && i + 1 == argc))
@@ -216,7 +245,9 @@ int main(int argc, char **argv) try {
             cout << "dq5 --list-languages [--data=DIR]\n"
                     "dq5 --language ja|zh|en|ar|x-ID [--kana] (remember language for next launch)\n"
                     "dq5 --language TARGET --import-card-from SOURCE (experimental, empty target only)\n"
-                    "dq5 --prepare [--game=DISC] [--data=DIR] (omit DISC to reuse your copy)\n"
+                    "dq5 --prepare [--game=DISC] [--ds=FILE] [--data=DIR] (omit DISC to reuse your copy)\n"
+                    "dq5 --import-ds [FILE.nds|FILE.7z] [--art=DIR] [--offline] [--data=DIR]\n"
+                    "dq5 --art=DIR [--data=DIR] (install verified local companion art)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
                     "[--fps 60|30] [--fullscreen] [--r3-speed]\n"
                  << "    [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max\n"
@@ -228,13 +259,22 @@ int main(int argc, char **argv) try {
         } else
             options.push_back(arg);
     }
+    const bool importing = ask || !cartridge.empty() || !art.empty();
+    if (offline && !importing)
+        throw invalid_argument("Use --offline with --import-ds or --art.");
+    if (importing && (configured || listLanguages || !language.empty() || !options.empty() ||
+                      (ask && controlled)))
+        throw invalid_argument("Add DS content separately from play options.");
     if (!setup && !input.empty())
         throw invalid_argument("Use --prepare --game=DISC to change edition.");
     if (listLanguages && (!language.empty() || configured || setup || !options.empty()))
         throw runtime_error("Use --list-languages on its own or with --data.");
     if (setup && (configured || !options.empty() || !language.empty()))
-        throw runtime_error("Only --game and --data are supported during setup.");
-    if (!env("RECOMPLAUNCHER_DATA").empty())
+        throw runtime_error("Use only disc, DS, art and data options during setup.");
+    // Launch options (including Steam's fullscreen and data arguments) must
+    // not prevent a standalone first launch or an offline library upgrade.
+    interactive = !controlled && !setup && !importing && !listLanguages && language.empty() && options.empty();
+    if (controlled)
         data = fromText(env("RECOMPLAUNCHER_DATA"));
     if (data.empty()) {
 #ifdef _WIN32
@@ -289,15 +329,53 @@ int main(int argc, char **argv) try {
     if (packId(remembered) && !packs.contains(remembered)) remembered = library.primary;
     const auto complete = game / ("library-" + library.build);
     noLink(complete);
-#ifdef _WIN32
     if (interactive && (library.primary.empty() || !requestedImport.empty())) {
         if (!requestedImport.empty()) commitText(library.choice(), remembered);
-        input = pickDisc();
+        input = setupui::pick(setupui::disc);
         if (input.empty()) return 0;
+        if (library.primary.empty())
+            cartridge = setupui::offer();
         setup = true;
     }
-    if (interactive && !fs::is_regular_file(complete)) setup = true;
-#endif
+    if (interactive && !fs::is_regular_file(complete)) {
+        if (!setup && !library.primary.empty() && !fs::exists(game / "companions"))
+            cartridge = setupui::offer();
+        setup = true;
+    }
+    if (ask && cartridge.empty()) {
+        cartridge = setupui::pick(setupui::cartridge);
+        if (cartridge.empty()) return 0;
+    }
+    auto install = [&] {
+        if (cartridge.empty() && art.empty()) return;
+        auto import = [&] { extras::Install(game, cache, root).run(cartridge, art, offline); };
+        try {
+            import();
+        } catch (const invalid_argument &error) {
+            if (!interactive && !ask) {
+                throw InvalidCartridge(error.what());
+            }
+            setupui::warn(error.what());
+            if (!interactive) throw;
+        } catch (const runtime_error &error) {
+            if (!interactive && !ask) throw;
+            if (setupui::question(string(error.what()) + "\n\nUse a local copy of the art instead?")) {
+                auto chosen = setupui::pick(setupui::art);
+                if (!chosen.empty()) {
+                    art = chosen.parent_path();
+                    import();
+                    return;
+                }
+            }
+            if (!interactive) throw;
+        }
+    };
+    if (importing && !setup) {
+        install();
+        if (ask)
+            setupui::info("DS content installed. Start a new adventure and choose Remaster.");
+        return 0;
+    }
     if (setup) {
         if (library.primary.empty() && input.empty())
             throw invalid_argument("Select a PS2 ISO or CHD first.");
@@ -314,12 +392,13 @@ int main(int argc, char **argv) try {
         if (!added.empty()) remembered = added;
         if (remembered.empty()) remembered = library.primary;
         if (!packs.contains(remembered) && !library.ready(byLanguage(remembered))) remembered = library.primary;
+        if (!cartridge.empty() || !art.empty())
+            cout << "progress 0.97 Preparing optional content" << endl;
+        install();
         commitText(library.choice(), remembered);
         commitText(complete, library.primary);
-#ifdef _WIN32
-        if (!interactive)
-#endif
-            return 0;
+        cout << "progress 1 Ready to play" << endl;
+        if (!interactive) return 0;
     }
     string menu;
     for (const auto &entry : editions) {
@@ -575,7 +654,7 @@ int main(int argc, char **argv) try {
         put("PS2_BLIT_SHADER", shader(false));
     put("DQ5_CRT_SHADER", shader(true));
     if (custom.empty()) put("DQ5_CRT_DIR", root / "crt");
-    const bool launcher = !env("RECOMPLAUNCHER_DATA").empty();
+    const bool launcher = controlled;
     const auto ui = game / "hd-ui";
     const auto bank = ui / (language + ".bhd");
     if (env("BIANCA_HD_UI").empty() && fs::is_regular_file(bank)) {
@@ -592,9 +671,15 @@ int main(int argc, char **argv) try {
         put("BIANCA_FONT_LANGUAGE", language);
     }
     put("BIANCA_COMMAND_FONT", root / "fonts.bft");
+    put("BIANCA_COMPANION_FONT", root / "companions.bft");
+    put("BIANCA_COMPANION_TEXT", data / "languages");
     put("DQ5_LANGUAGE", language);
     put("DQ5_LANGUAGES", menu);
     put("DQ5_LANGUAGE_FILE", library.choice());
+    const auto script = extras::Install(game, cache, root).select(ed.lang == "ja");
+    put("BIANCA_DS_DISABLED", script.empty() ? "1" : "0");
+    if (!script.empty())
+        put("BIANCA_DS", script);
     unsetenv("DQ5_LANGUAGE_PINNED");
     unsetenv("DQ5_PICK_DISC");
     if (launcher && pinned) put("DQ5_LANGUAGE_PINNED", "1");
@@ -661,16 +746,15 @@ int main(int argc, char **argv) try {
             resume = false;
         }
     }
+} catch (const InvalidCartridge &e) {
+    cout << "wrong-input dlc1 " << e.what() << endl;
+    return 2;
 } catch (const invalid_argument &e) {
     cout << "wrong-input game " << e.what() << endl;
-#ifdef _WIN32
-    if (argc == 1) MessageBoxA(nullptr, e.what(), "Bianca - Check disc", MB_ICONWARNING);
-#endif
+    if (argc == 1) setupui::warn(e.what());
     return 2;
 } catch (const exception &e) {
     cerr << e.what() << endl;
-#ifdef _WIN32
-    if (argc == 1) MessageBoxA(nullptr, e.what(), "Bianca - Setup or launch failed", MB_ICONERROR);
-#endif
+    if (argc == 1) setupui::warn(e.what());
     return 3;
 }

@@ -353,7 +353,7 @@ struct Director {
                                           count, spoken[r.actor], r.key};
             if (best && order >= bestOrder)
                 continue;
-            auto page = lib.pages.at(r.message);
+            auto page = lib.chat(r.message);
             if (!team.fill(page, r.actor))
                 continue;
             best = &r;
@@ -372,15 +372,16 @@ struct Director {
                 auto it = lib.pages.find(id);
                 if (lib.topicStarts.contains(id) || it == lib.pages.end())
                     break;
-                auto reply = it->second;
+                auto reply = lib.chat(id);
                 if (!team.fill(reply, lastActor))
                     break;
                 int portrait = 0;
-                if (reply.name == speech.page.name)
+                // Portrait identity always comes from the untouched cartridge.
+                if (it->second.name == lib.pages.at(best->message).name || reply.name == speech.page.name)
                     portrait = speech.icon;
                 else
                     for (unsigned a = 1; a < lib.speakers.size(); ++a)
-                        if (!reply.name.empty() && lib.speakers[a] == reply.name) {
+                        if (!it->second.name.empty() && lib.speakers[a] == it->second.name) {
                             portrait = team.face(a, era);
                             break;
                         }
@@ -425,11 +426,13 @@ struct Director {
             Line line;
             if (s.line(stamp, line) && line.key.source == Source::scenario) {
                 lastLine = cursor;
-                auto it = lib.links.find({area, line.key.message});
                 trigger = detail::SceneBank::prompt({{memory, detail::BrideAdapter::size}}, line.key.message,
                                                     line.key.page);
-                if (!trigger && it != lib.links.end() && it->second < 500000)
-                    trigger = it->second;
+                if (!trigger) {
+                    auto cue = lib.cue(area, line.key.message);
+                    if (cue < 500000)
+                        trigger = cue;
+                }
             }
         }
         if (!v.message.state)
@@ -506,7 +509,7 @@ inline bool active(uint8_t *ram) {
             ready = false;
         }
     }
-    if (!use)
+    if (!use && !detail::GuestActor::needsExpansion(ram))
         detail::Wardrobe::fallback(ram);
     return use;
 }

@@ -36,7 +36,8 @@ class Boundaries(unittest.TestCase):
 
     def test_inventory(self):
         for directory in ("pc", "models"):
-            files = {p.relative_to(ROOT).as_posix() for p in (ROOT / directory).glob("*.hpp")}
+            files = {p.relative_to(ROOT).as_posix() for p in (ROOT / directory).iterdir()
+                     if p.suffix in (".hpp", ".inc")}
             self.assertEqual(files, {p for p in HEADERS if p.startswith(directory + "/")})
         for path in HEADERS:
             self.assertTrue((ROOT / path).is_file(), path)

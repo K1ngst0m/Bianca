@@ -35,6 +35,10 @@ In a 1920×1080 window, start with Widescreen and open the world map with Square
 
 For a frame comparison, use the [Japanese replay](../qa/README.md) at 1126668 (outdoors) and 1127019 (map). Compare the actual window, since the internal frame buffer does not include the presentation viewport.
 
+## Optional DS input
+
+A clean US or Japanese cartridge is optional. See [player instructions](../PLAY.md#optional-ds-content). Install libcurl development headers on the build host. The Linux launcher uses the system libcurl for optional art downloads only. The SDK, cgltf and stb_image source revisions are pinned in [deps.sh](../extras/deps.sh). The archive reader operates in memory.
+
 ## Identify inputs
 
 The manifest lists measured file sizes and CRC32 values for the client's disc picker. The bundled reader expands CHDs locally. The player identifies the edition by [full logical disc SHA-256](../tools/sources.py). A filename or serial alone cannot distinguish the editions.
@@ -49,11 +53,11 @@ The manifest lists measured file sizes and CRC32 values for the client's disc pi
 
 Keep `.chd` in the input label. RecompLauncher 0.95.0-beta.2 checks that text before accepting a compressed disc. See the [SDK guide](https://recomplauncher.com/sdk-files/guide.md), [ADD-SUPPORT](https://github.com/elripalda/RecompLauncher/blob/main/docs/ADD-SUPPORT.md) and [format 1 schema](https://recomplauncher.com/schema/recomplauncher.json).
 
-See [NOTICE](NOTICE) for credits and [component sources](SOURCES.md) for the exact preview dependencies. The player includes Ubuntu source package versions in `licenses/ubuntu/packages.txt`. For Retro and CRT checks, confirm that the game log reports WebGPU presentation. SDL fallback does not run the display filter.
+See [NOTICE](NOTICE) for credits and [component sources](SOURCES.md) for the exact build dependencies. The player includes Ubuntu source package versions in `licenses/ubuntu/packages.txt`. For Retro and CRT checks, confirm that the game log reports WebGPU presentation. SDL fallback does not run the display filter.
 
 ## Existing Steam Deck shortcut
 
-For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then falls back to `recomplauncher/DQ5-v0.1.5-preview-Linux-x64.AppImage`. Both use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
+For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then falls back to `recomplauncher/DQ5-v0.2.0-Linux-x64.AppImage`. Both use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
 
 Keep the complete AppImage. Its mounted `version`, executable, shaders, libraries and offline compiler must stay together. Copying a single `dq5` executable over a different extracted package produces a player/toolchain mismatch. After updating the package, use `bin/recomplauncher --prepare` while the game is closed to rebuild retained editions and regenerate their verified completion markers. Preserve the existing saves and caches. Avoid editing a marker to claim another build is installed.
 

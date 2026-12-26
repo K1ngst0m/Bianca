@@ -14,4 +14,6 @@ if [[ -z $font ]]; then
 fi
 python3 -B "$src/hd_ui.py" "$font" "$dest/fonts.bft.new"
 mv "$dest/fonts.bft.new" "$dest/fonts.bft"
+python3 -B "$src/companion_fonts.py" "$dest/companions.bft.new"
+mv "$dest/companions.bft.new" "$dest/companions.bft"
 cp "$src/ui-fonts.txt" "$dest/licenses/"

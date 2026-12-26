@@ -23,7 +23,8 @@ for action in ('prepare', 'start'):
         raise ValueError('Missing Windows entry')
 verify_launcher(manifest)
 verify_crt(tree, manifest)
-for name in ('licenses/ui-fonts.txt', 'licenses/toolchain/libffi.txt', 'licenses/toolchain/llvm-mingw.txt',
+for name in ('companions.bft', 'licenses/cartridge/sources.txt', 'licenses/cartridge/LZMA.txt',
+             'licenses/cartridge/stb_image.txt', 'licenses/cartridge/cgltf.txt', 'licenses/ui-fonts.txt', 'licenses/toolchain/libffi.txt', 'licenses/toolchain/llvm-mingw.txt',
              'licenses/toolchain/mingw-w64-libraries/winpthreads/COPYING', 'licenses/SDL2.txt',
              'licenses/ps2-native-recomp.txt', 'licenses/wgpu-Cargo.lock', 'licenses/crt/source.tar.gz',
              'libexec/LICENSE.TXT', 'libexec/libps2runtime.a', 'libexec/icon.o', 'libexec/rewards.hpp', 'libexec/bin/clang++.exe',
@@ -32,11 +33,11 @@ for name in ('licenses/ui-fonts.txt', 'licenses/toolchain/libffi.txt', 'licenses
         raise ValueError('Missing component ' + name)
 exe = {'dq5.exe', 'libexec/eerecomp.exe', 'libexec/vurecomp.exe', 'libexec/chdunpack.exe',
        'libexec/bin/clang++.exe', 'libexec/bin/clang-23.exe', 'libexec/bin/ld.lld.exe'}
-top = {'fonts.bft', 'dq5.exe', 'PLAY.txt', 'NOTICE', 'version', 'keys.ini', 'display.wgsl',
+top = {'companions.bft', 'fonts.bft', 'dq5.exe', 'PLAY.txt', 'NOTICE', 'version', 'keys.ini', 'display.wgsl',
        'recomplauncher.json', 'licenses', 'libexec', 'crt'}
 if {p.name for p in tree.iterdir()} != top:
     raise ValueError('Unexpected top-level inventory')
-output = Path('release/DQ5-v0.1.5-preview-Windows-x64.zip')
+output = Path('release/DQ5-v0.2.0-Windows-x64.zip')
 output.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
     for p in sorted(tree.rglob('*')):
@@ -45,7 +46,7 @@ with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
             raise ValueError('Unexpected path ' + name)
         if p.is_dir():
             continue
-        if p.suffix.lower() in {'.bmodel', '.bhd', '.msf', '.credits', '.iso', '.chd', '.elf', '.ps2', '.state', '.cpp', '.py', '.bat', '.cmd', '.sh', '.ps1'}:
+        if p.suffix.lower() in {'.nds', '.7z', '.bchat', '.btext', '.glb', '.bmodel', '.bhd', '.msf', '.credits', '.iso', '.chd', '.elf', '.ps2', '.state', '.cpp', '.py', '.bat', '.cmd', '.sh', '.ps1'}:
             raise ValueError('Unexpected file ' + name)
         data = p.read_bytes()
         if p.suffix.lower() == '.exe':

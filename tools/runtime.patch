@@ -1007,7 +1007,7 @@ index 419c9cc..a30c759 100644
 +        const bool resume = page == books::home && panel == journey::Panel::read;
 +        if (!resume && (page != books::game || books::opening)) return;
 +        journey::browser.open(panel, ps2::os::path(ps2::quick_folder("states")));
-+    } else if (!companions::dialog.active && books::enabled() && books::view().page != books::home) {
++    } else if (!companions::dialog.active && books::enabled() && books::view().page != books::home && books::view().page != books::repair) {
 +        field::shortcut = true;
 +        return;
 +    }
@@ -1225,7 +1225,7 @@ index 419c9cc..a30c759 100644
 +            } else if (!g_menu.is_open()) {
 +                journalNote = n.kind == 1   ? books::labels::saveReady
 +                              : n.kind == 2 ? books::labels::loadReady
-+                              : n.kind == 4 ? books::labels::slotError
++                              : n.kind == 6 ? books::labels::needDS : n.kind == 4 ? books::labels::slotError
 +                                            : books::labels::none;
                  g_note_text = n.text;
                  g_note_until = SDL_GetTicks() + 2500;
@@ -2909,7 +2909,7 @@ index 1c0a74c..591dbcd 100644
          notice(4, "The newest quick save cannot be used: " + os::utf8(file.filename()));
          return;
      }
-+    if (!diary::allow_load(file,slot,companion)) return;
++    if (!diary::allow_load(file, slot, companion, data)) return;
      // What the machine is now, so a load that fails half way (a bug, not a damaged file: that was checked above) can be undone.
      state::Writer before;
      std::string why;

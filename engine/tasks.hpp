@@ -1,8 +1,13 @@
 #pragma once
 #include "logs.hpp"
+#include "guest_actor.hpp"
 
 namespace bianca::native {
 using namespace ps2;
+using Adventure = detail::Adventure;
+inline void beginAdventure(Adventure::Mode mode) { Adventure::set(g_ram, mode); }
+inline bool expandedAdventure() { return detail::GuestActor::needsExpansion(g_ram); }
+
 struct Input {
     unsigned edge() const { return ld32(0x9cdaf0 + 84); }
     unsigned repeat() const { return ld32(0x9cdaf0 + 88); }
@@ -123,6 +128,8 @@ struct Index {
     unsigned latest = 0, empty = 0;
     bool blank = false, valid = false;
     bool used[43]{};
+    // Stable across slot moves and independent of directory timestamps.
+    std::uint64_t identities[43]{};
     // The directory entry used by the game's list renderer, not the save body.
     std::array<std::array<unsigned char, 68>, 43> summary{};
     bool indexed = false;
@@ -172,6 +179,10 @@ struct Index {
                 continue;
             }
             std::copy_n(body.data() + 4, 68, summary[id].begin());
+            auto &key = identities[id];
+            key = 14695981039346656037ull;
+            for (auto b : body)
+                key = (key ^ b) * 1099511628211ull;
             if (!latest || file.modified >= best) {
                 best = file.modified;
                 latest = id;

@@ -102,16 +102,3 @@ int finish(HANDLE child) {
     return int(status);
 }
 int run(const vector<Path> &args) { return finish(startProcess(args)); }
-Path pickDisc() {
-    wchar_t buf[32768]{};
-    OPENFILENAMEW box{};
-    box.lStructSize = sizeof(box);
-    box.lpstrTitle = L"Bianca - Select your Dragon Quest V PS2 disc";
-    box.lpstrFilter = L"PS2 disc (*.iso, *.chd)\0*.iso;*.chd\0All files\0*.*\0";
-    box.lpstrFile = buf;
-    box.nMaxFile = 32768;
-    box.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-    if (GetOpenFileNameW(&box)) return buf;
-    if (CommDlgExtendedError()) throw runtime_error("Cannot open file picker");
-    return {};
-}

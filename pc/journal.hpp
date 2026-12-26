@@ -124,10 +124,13 @@ struct Entry {
         return true;
     }
 };
-inline int oldest(const fs::path &dir) {
-    int n = manual;
+template<class Eligible>
+inline int oldest(const fs::path &dir, Eligible usable) {
+    int n = -1;
     std::uint64_t t = UINT64_MAX;
     for (int i = manual; i < slots; i++) {
+        if (!usable(path(dir, i)))
+            continue;
         Entry e;
         if (!e.read(path(dir, i), false))
             return i;
@@ -137,6 +140,9 @@ inline int oldest(const fs::path &dir) {
         }
     }
     return n;
+}
+inline int oldest(const fs::path &dir) {
+    return oldest(dir, [](const auto &) { return true; });
 }
 inline bool unpack(std::vector<unsigned char> &data, std::vector<unsigned char> &card) {
     if (data.size() < tailSize)

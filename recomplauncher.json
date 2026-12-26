@@ -16,16 +16,23 @@
       {"name": "Arabic patch ISO", "size": 3931742208, "crc32": "d1962d29"},
       {"name": "Chinese patch CHD", "size": 1216148756, "crc32": "7267dbea"}
     ]
+  }, {
+    "id": "dlc1",
+    "role": "dlc",
+    "optional": true,
+    "label": "Optional DS content (.nds or .7z)",
+    "help": "Use your US or Japanese DS game. Its contents stay on this PC. Setup downloads two verified models from Bianca-Assets unless already installed.",
+    "formats": [{"type": "file", "extensions": ["nds", "7z"]}]
   }],
   "prepare": {
-    "label": "Verify the disc and build Bianca offline",
-    "program": ["DQ5-v0.1.5-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
-    "args": ["--prepare", "--game={input:game}", "--data={data}"],
-    "done": ["{data}/game/ready-40", "{data}/game/library-40", "{data}/game/disc.iso", "{data}/game/play"],
+    "label": "Verify the disc and prepare Bianca",
+    "program": ["DQ5-v0.2.0-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "args": ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"],
+    "done": ["{data}/game/ready-41", "{data}/game/library-41", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.1.5-preview-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.2.0-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--data={data}"]
   },
   "settings": [

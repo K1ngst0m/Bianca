@@ -37,6 +37,12 @@ struct GuestActor {
     static constexpr std::string_view name = "\x83\x66\x83\x7b\x83\x89";
     static constexpr std::string_view latin = "Debora";
     static_assert(name.size() == latin.size() && name.size() < 10);
+    static bool legacy(Memory m, unsigned offset) {
+        if (m.half(offset) != 5 || m.half(offset + 2) != 5)
+            return false;
+        auto label = m.string(offset + 4, 10, true);
+        return label == name || label == latin;
+    }
     static bool saved(Memory m) {
         if (m.half(record + 54) != 5 || m.half(record + 56) != 5)
             return false;
@@ -44,8 +50,12 @@ struct GuestActor {
         if (mode != Adventure::unmarked)
             return mode == Adventure::debora;
         // Logs made before the story selector carried a fixed name only.
-        auto label = m.string(record + 58, 10, true);
-        return label == name || label == latin;
+        return legacy(m, record + 54);
+    }
+    static bool needsExpansion(const uint8_t *ram) {
+        const auto mode = Adventure::read(ram);
+        return mode == Adventure::remaster || mode == Adventure::debora ||
+               (mode == Adventure::unmarked && saved({{ram, Adventure::address + 1}}));
     }
     // This companion has a fixed name. Keep both spellings readable on
     // imported adventure logs without touching any player-named member.

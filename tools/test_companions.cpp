@@ -580,6 +580,7 @@ static void storyChoice() {
             Adventure::set(p, mode);
             Adventure::set(p, mode);
             assert(Adventure::read(p) == mode);
+            assert(GuestActor::needsExpansion(p) == (mode != Adventure::classic));
             assert(((bits ^ old) & ~Adventure::mask) == 0);
             assert(ram[Adventure::address - 1] == 0xff && ram.back() == 0xff);
         }
@@ -597,12 +598,22 @@ static void storyChoice() {
     GuestActor::localize(p, false);
     assert(GuestActor::saved({ram}) && !std::memcmp(person + 58, "Custom", 7));
     Adventure::set(p, Adventure::unmarked);
-    assert(!GuestActor::saved({ram}));
+    assert(!GuestActor::saved({ram}) && !GuestActor::needsExpansion(p));
     std::memcpy(person + 58, "Debora", 7);
-    assert(GuestActor::saved({ram}));
+    assert(GuestActor::saved({ram}) && GuestActor::needsExpansion(p));
+}
+
+static void reactionKeys() {
+    assert(!response("", 0));
+    assert(response("", 1) == 101 && response("", 4) == 104);
+    assert(!response("", 5));
+    assert(response("mhk1", 7822) == 11925);
+    assert(!response("mhk2", 7822));
+    assert(!response("", ~0u));
 }
 
 int main() {
+    reactionKeys();
     storyChoice();
     sharedCostume();
     wardrobe();

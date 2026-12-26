@@ -1,16 +1,35 @@
-Bianca   /   Windows x64   /   v0.1.5-preview
+Bianca   /   Windows x64   /   v0.2.0
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
 Open dq5.exe again to play. Allow at least 5 GB per disc. A Vulkan driver is required.
 Tested with Wine on Linux. Native Windows hardware has not been tested.
-A Japanese PC playthrough reached the ending with boosts. This candidate
-has not been played end to end. Back up your saves before updating.
+A Japanese PC playthrough reached the ending with boosts. The new routes
+were tested in sections. Back up your saves before updating.
 
 For RecompLauncher, import the extracted folder under Bring Your Games. Select
 the Japanese, Chinese, Arabic or English v1.2 DQ disc and choose Set Up, then Play.
 Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Setup works
 offline. No extra compiler, WSL, account or BIOS is needed.
+
+Optional DS content
+Open dq5.exe and choose both games, or drop your DS file on dq5.exe later.
+Use your own US or Japanese .nds or a .7z containing one game. The US version
+includes English and Japanese. The Japanese version includes Japanese.
+In RecompLauncher, open Game Settings, select your PS2 disc and click Next.
+Choose your DS copy under Add-ons. To preload the art for offline setup,
+run this command from the player folder first
+  .\dq5.exe --data="recompdata" --offline --art="Bianca-Assets"
+Your games stay local. Bianca downloads two verified models from Bianca-Assets
+once. To import after setup or use the extracted art archive offline, run
+  .\dq5.exe --import-ds "game.nds"
+  .\dq5.exe --import-ds "game.7z" --offline --art="Bianca-Assets"
+Use the same --data folder as your game. Keep a backup before updating.
+Offline art archive
+https://github.com/K1ngst0m/Bianca-Assets/archive/122ff6f9517a05d748b8435eb4e322fa28bd7cae.zip
+Choose Classic or Remaster when starting a new adventure. Each log remembers
+its choice. In Remaster, press T or click the left stick while walking for
+Party Chat. If the game asks for DS content, reimport your DS copy.
 
 Standalone data lives in %LOCALAPPDATA%\Bianca. RecompLauncher uses its own
 data folder. To choose a different standalone folder use --data=DIR every time.

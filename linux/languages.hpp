@@ -89,7 +89,7 @@ struct Library {
         const bool retained = fs::is_regular_file(disc) && fs::equivalent(input, disc);
         if (built && (retained || hashFile(disc) == ed.hash)) {
             fs::remove(staged);
-            cout << "progress 1 Already built" << endl;
+            cout << "progress 0.96 Already built" << endl;
             return ed.lang;
         }
         if (!retained && input != staged) {
@@ -119,7 +119,7 @@ struct Library {
                 fs::remove(entry.path());
         }
         commitText(stamp(dir), launch::receipt(build, ed.hash, hashFile(player)));
-        cout << "progress 1 Ready to play " << ed.name << endl;
+        cout << "progress 0.96 Built " << ed.name << endl;
         return ed.lang;
     }
 };

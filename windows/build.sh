@@ -42,5 +42,6 @@ cp -rL /usr/share/common-licenses Bianca/licenses/
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang Bianca/crt --notices Bianca/licenses/crt
 bash "$root/tools/ui-fonts.sh" Bianca
+bash "$root/extras/deps.sh" deps Bianca/licenses
 bash "$src/assemble.sh" "$root"
 python3 -B "$src/pack.py"

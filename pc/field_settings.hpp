@@ -105,6 +105,8 @@ void title_update() {
         } while (SDL_TICKS_PASSED(now, next_pulse));
     };
     const auto book = books::View::from(wanted);
+    if (book.page == books::repair && !g_menu.is_open())
+        open_menu("DS content missing");
     if (!confirm::picker.asked && confirm::connected && book.page == books::home && !g_menu.is_open())
         begin_confirm();
     if (confirm::picker.open &&

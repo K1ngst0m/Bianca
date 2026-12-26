@@ -1,10 +1,13 @@
-# Bianca v0.1.5-preview component sources
+# Bianca v0.2.0 component sources
 
-The [tagged tree](https://github.com/K1ngst0m/Bianca/tree/v0.1.5-preview) contains the player, [build instructions](README.md), [runtime changes](../tools/runtime.patch) and [packaging scripts](pack.sh). The player includes [NOTICE](NOTICE), third-party license texts and a package inventory in `licenses/`. No game disc is needed to build these two packages.
+The [tagged tree](https://github.com/K1ngst0m/Bianca/tree/v0.2.0) contains the player, [build instructions](README.md), [runtime changes](../tools/runtime.patch) and [packaging scripts](pack.sh). The player includes [NOTICE](NOTICE), third-party license texts and a package inventory in `licenses/`. No game disc is needed to build these two packages.
 
 - [PS2 runtime, translators and CHD reader](https://github.com/exoteric33/ps2-native-recomp/tree/041bc897304148e6a39578b00655781008d6cdef) use the patch above and the compatibility edits in [assemble.sh](assemble.sh).
 - [build.sh](build.sh) pins SDL, fmt and the AppImage runtime by SHA-256. The [wgpu-native source](https://github.com/gfx-rs/wgpu-native/tree/v29.0.1.1) includes the Rust dependency lockfile. Each packaged crate notice lists the source archive URL.
 - The [AppImage runtime source](https://github.com/AppImage/type2-runtime/tree/fedfad51acc2860b2916a1eef32ba4a500ff31ef) includes [build instructions](https://github.com/AppImage/type2-runtime/blob/fedfad51acc2860b2916a1eef32ba4a500ff31ef/BUILD.md), the [dependency recipes](https://github.com/AppImage/type2-runtime/blob/fedfad51acc2860b2916a1eef32ba4a500ff31ef/scripts/common/install-dependencies.sh) for [libfuse 3.15.0](https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz) and squashfuse, and the libfuse patch. To use a rebuilt runtime, put it in the build directory as `runtime` alongside `AppDir` and run `bash pack.sh`.
+
+- The [optional cartridge reader](../extras/deps.sh) pins the 7-Zip LZMA SDK, cgltf and stb_image. Both players include their notices and source digests under licenses/cartridge. The Linux player loads system libcurl for HTTPS. The Windows player uses WinHTTP.
+- Optional [model files](https://github.com/K1ngst0m/Bianca-Assets/tree/122ff6f9517a05d748b8435eb4e322fa28bd7cae) are fetched separately when requested. The player verifies each file before conversion.
 
 ## Ubuntu 22.04 source packages
 

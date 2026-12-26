@@ -3,7 +3,6 @@
 #pragma once
 #include "menu.hpp"
 #include "cartridge.hpp"
-#include "../engine/guest_actor.hpp"
 #include "../engine/tasks.hpp"
 #include "field.hpp"
 #include <array>
@@ -80,8 +79,33 @@ struct Session {
     unsigned action = 0, target = 0, lastTask = 0, lastMode = 0, lastState = 0;
     std::uint64_t warningUntil = 0;
     bool entered = false, back = false, haveBackup = false, ready = false;
-    unsigned storyChoice{};
-    using Adventure = bianca::detail::Adventure;
+    unsigned storyChoice{}, reading{};
+    // A hint only, keyed by the exact save body. The in-game flags remain
+    // authoritative after a restore, even on an imported or renamed card.
+    fs::path hint(unsigned slot) const {
+        if (!slot || slot > 42 || !index.identities[slot])
+            return {};
+        return folder() / "expanded-logs" / std::to_string(index.identities[slot]);
+    }
+    bool protectedLog(unsigned slot) const {
+        if (companions::library())
+            return false;
+        std::error_code ec;
+        const auto path = hint(slot);
+        return !path.empty() && fs::is_regular_file(path, ec);
+    }
+    void remember(unsigned slot) const {
+        const auto path = hint(slot);
+        if (path.empty())
+            return;
+        std::error_code ec;
+        fs::create_directories(path.parent_path(), ec);
+        if (ec || fs::is_symlink(path.parent_path(), ec) || ec ||
+            fs::is_symlink(path, ec) || fs::exists(path, ec) || ec)
+            return;
+        std::ofstream(path) << "DS\n";
+    }
+    using Adventure = bianca::native::Adventure;
     Adventure::Mode story = Adventure::unmarked;
     std::uint64_t touched = 0, restored = 0, camera = 0;
     void show(Page p, unsigned message = 0, unsigned row = 0, unsigned choice = 0) {
@@ -108,7 +132,7 @@ struct Session {
                 action = index.latest ? resume : index.empty ? create : settings;
             entered = true;
             ready = true;
-            storyChoice = 0;
+            storyChoice = reading = 0;
             story = Adventure::unmarked;
             target = 0;
             back = false;
@@ -240,7 +264,7 @@ struct Session {
         const unsigned state = task.state(), mode = task.mode();
         bool fresh = task.fresh();
         if (fresh && mode == 1 && story != Adventure::unmarked)
-            Adventure::set(g_ram, story);
+            bianca::native::beginAdventure(story);
         if (task.token() != lastTask || state != lastState || mode != lastMode) {
             std::fprintf(stderr, "[books] %llu mode %u step %u\n", (unsigned long long)frame_count(), mode, state);
             if (state == 1 || !lastTask || !index.valid) {
@@ -254,6 +278,18 @@ struct Session {
             }
             if (state == 9)
                 back = true;
+            if (mode == 0 && (state == 0x10 || state == 0x11)) {
+                reading = task.number();
+                if (!reading && action == resume)
+                    reading = target;
+            }
+            if (state == 0xf && (mode == 1 || mode == 2) && bianca::native::expandedAdventure()) {
+                auto before = index;
+                index.read();
+                for (unsigned i = 1; i <= 42; ++i)
+                    if (index.identities[i] && index.identities[i] != before.identities[i])
+                        remember(i);
+            }
             lastTask = task.token();
             lastState = state;
             lastMode = mode;
@@ -307,6 +343,17 @@ struct Session {
                 }
             } else {
                 const auto window = task.listWindow();
+                if ((mode == 2 || mode == 3) && window && (task.edge() & 0x340a)) {
+                    const auto slot = task.page() * 7 + window.row() + 1;
+                    // Never let the native overwrite/erase confirmation see
+                    // the input for a protected log with missing resources.
+                    if (protectedLog(slot)) {
+                        press(0);
+                        task.hold(0);
+                        show(error, missingExpansion);
+                        return;
+                    }
+                }
                 unsigned row = window && mode != 2 ? window.row() + 1 : 0;
                 show(list, mode == 3 ? 8 : mode == 2 ? 12 : 1, row <= 7 ? row : 0);
             }
@@ -355,6 +402,8 @@ struct Session {
             show(game);
     }
     void handle(Task task) {
+        if (view().page == repair)
+            return;
         touched = frame_count();
         opening = false;
         if (!task.valid())
@@ -381,8 +430,29 @@ void reset() {
     request = 0;
 }
 void tick() {
-    field::tick();
+    if (view().page == repair)
+        return;
     auto f = frame_count();
+    auto page = view().page;
+    // Card reads finish asynchronously. Test the restored flags once the
+    // scene is bound, before the load panel can expose any player controls.
+    if (enabled() && !opening && (page == game || (page == load && session.restored)) &&
+        game_view().active() != bianca::Scene::unknown) {
+        if (bianca::native::expandedAdventure()) {
+            if (session.reading)
+                session.remember(session.reading);
+            if (!companions::library()) {
+                std::fprintf(stderr, "[books] protected adventure. Reimport the DS game to continue.\n");
+                display = View{repair, 0, 0, 0, 0}.pack();
+                arrival = Arrival::idle;
+                if (!g_options.while_busy)
+                    ps2::halt("DS content required");
+                return;
+            }
+        }
+        session.reading = 0;
+    }
+    field::tick();
     // The card task exits well before the restored scene is on screen.
     // Keep the panel through the black interval. Bound the wait for
     // scenes without a normal field fade and for headless replays.

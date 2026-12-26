@@ -52,6 +52,11 @@ struct Panel {
         }
         auto text = [&](const Text &line, int left, int top, int font, int shade = 255) {
             float pen = float(left);
+            if (speech.page.rtl) {
+                pen = float(x + w - px(36));
+                for (auto c : line)
+                    pen -= font * lib.glyphs[c].advance / 46.f;
+            }
             int side = std::max(1, font * 56 / 46);
             for (unsigned c : line) {
                 const auto &glyph = lib.glyphs[c];
@@ -72,8 +77,13 @@ struct Panel {
         for (size_t i = 0; i < t.size();) {
             size_t stop = i, word = i;
             int sum = 0;
+            bool hard = false;
             while (stop < t.size()) {
                 auto &glyph = lib.glyphs[t[stop]];
+                if (glyph.code == '\n') {
+                    hard = true;
+                    break;
+                }
                 if (glyph.code == 32)
                     word = stop;
                 sum += glyph.advance * font;
@@ -81,14 +91,14 @@ struct Panel {
                     break;
                 ++stop;
             }
-            if (!lib.japanese && stop < t.size() && word > i)
+            if (!hard && (!lib.japanese || speech.page.rtl) && stop < t.size() && word > i)
                 stop = word;
             if (lib.japanese && stop < t.size() &&
                 std::u32string_view(U"\u3001\u3002\uff01\uff1f\u300d").find(lib.glyphs[t[stop]].code) !=
                     std::u32string_view::npos)
                 ++stop;
             lines.emplace_back(t.begin() + i, t.begin() + stop);
-            i = stop;
+            i = stop + unsigned(hard);
             while (i < t.size() && lib.glyphs[t[i]].code == 32)
                 ++i;
         }

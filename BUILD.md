@@ -42,14 +42,14 @@ Run `./dq5 help` to see the full option list. Windowed play uses widescreen in s
 
 ## Optional DS content
 
-Prepare your PS2 disc first. Install Pillow, Fontconfig and a Japanese font such as Noto Sans CJK JP. For a 7z archive, install `7z` or extract the .nds file yourself.
+Use [the player guide](PLAY.md#optional-ds-content) for the portable builds. In a source checkout, prepare your PS2 disc, then install a C++20 compiler, OpenSSL and curl development headers, 7-Zip, Fontconfig, Noto Sans CJK JP, Noto Sans Arabic and Pillow. The first build fetches the pinned [decoder sources](extras/deps.sh). The same C++ importer runs on both platforms.
 
 ```sh
 ./dq5 import-ds "path/to/cartridge.nds"
 ./dq5
 ```
 
-Import once per cartridge. The Japanese edition supplies Japanese text and the US edition supplies English. If you install both, the Japanese PS2 game uses Japanese and the other editions use English. The importer also matches NPC conversations when the original Japanese PS2 ISO is registered. If you add that disc later, repeat the import to update those links.
+Use `--art=DIR --offline` with a [local art checkout](PLAY.md#optional-ds-content) to avoid an art download. Add either version once. The Japanese cartridge supplies Japanese and the US cartridge supplies English and Japanese. All four PS2 editions use the same built-in response map. A Japanese PS2 disc is only required to play the Japanese PS2 edition. [Chinese and Arabic text packs](docs/companion-text.md) can override individual pages.
 
 Choose **New adventure** to pick a story for that log. **Classic** keeps the PS2 story. **Remaster** adds Party Chat and extra scenes from the DS edition. Both keep the PC display and gameplay options. You can cancel before naming the hero. Once saved, the choice stays with that adventure, including copies.
 
@@ -60,9 +60,9 @@ Without a DS library the game skips this question. Older logs keep the original 
 - **Proposal** — After returning the Water Ring, walk up to Debora, Flora (Nera) or Bianca and use Talk. Debora stands on the far left. You can back out at either question and talk to someone else.
 - **Saves** — Keep a separate log before proposing if you want to try another path. New logs record your choice of spouse independently of her name. Older logs still use Debora's original name to recognize her.
 
-Debora has her own proposal, wedding dialogue and family scenes. Her portrait, party chat, growth, spells and equipment rules come from the cartridge. The children inherit her hair color. Revisit her family after the wedding. Without local models, she wears a [costume](pc/bride.hpp) on the original animated rig. Scenes without a matching DS event keep the PS2 script.
+Debora has her own proposal, wedding dialogue and family scenes. Her portrait, party chat, growth, spells and equipment rules come from the cartridge. The children inherit her hair color. Revisit her family after the wedding. Special costumes use [the original animated rig](pc/bride.hpp). Scenes without a matching DS event keep the PS2 script.
 
-For custom field models, run `./dq5 import-debora FOLDER` with both `Debora-Young.glb` and `Debora-Adult.glb`. Use a painted, unlit mesh on the [21 named joints](docs/model-mods.md), one embedded PNG, vertex colors and inverse binds, Y up and +Z forward. Both ages follow their own in-game actors. Only the childhood and adult field outfits change. Remove the two `debora-*.bmodel` files from the companions folder to revert. The models are private and optional.
+For custom field models, run `./dq5 import-debora FOLDER` with both `Debora-Young.glb` and `Debora-Adult.glb`. Use a painted, unlit mesh on the [21 named joints](docs/model-mods.md), one embedded PNG, vertex colors and inverse binds, Y up and +Z forward. Both ages follow their own in-game actors. Only the childhood and adult field outfits change. Back up custom models before reimporting. Import the cartridge again to restore the default pair.
 
 The importer reads verified dumps and writes private files under `.local/run/companions/`. Keep those files local. To choose a library explicitly, set `BIANCA_DS` to its absolute path. This example pairs English Party Chat with the Japanese game.
 

@@ -21,6 +21,7 @@ rsvg-convert -w 256 -h 256 "$root/linux/dq5.svg" > icon.png
 magick icon.png -define icon:auto-resize=256,128,64,48,32,24,16 Bianca.ico
 cp "$src/icon.rc" .
 "$llvm/x86_64-w64-mingw32-windres" icon.rc -O coff -o Bianca/libexec/icon.o
-"$llvm/x86_64-w64-mingw32-clang++" -ffile-prefix-map="$PWD"=. -ffile-prefix-map="$root"=. \
+CC="$llvm/x86_64-w64-mingw32-clang" bash "$root/extras/codec.sh" deps/sdk codec
+"$llvm/x86_64-w64-mingw32-clang++" -I "$root" -Ideps -Ideps/sdk/C -ffile-prefix-map="$PWD"=. -ffile-prefix-map="$root"=. \
     -std=c++20 -O2 -static -s -municode -DDQ5_BUILD="$(cat Bianca/version)" -I "$root/pc" -I "$root/tools" "$root/linux/player.cpp" \
-    Bianca/libexec/icon.o -lbcrypt -lcomdlg32 -o Bianca/dq5.exe
+    codec/*.o Bianca/libexec/icon.o -lwinhttp -lbcrypt -lcomdlg32 -o Bianca/dq5.exe

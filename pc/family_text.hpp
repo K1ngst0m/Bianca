@@ -11,9 +11,9 @@ struct FamilyText {
     bool english;
     static constexpr std::string_view hero = "@\x8e\xe5@", son = "@\x8e\x71@", daughter = "@\x96\xba@";
     std::optional<unsigned> reaction(std::string_view area, unsigned id) const {
-        auto it = lib.links.find({std::string(area), id});
-        if (it != lib.links.end() && it->second >= 500000 && lib.debora.contains(it->second))
-            return it->second;
+        auto reply = lib.cue(area, id);
+        if (reply >= 500000 && lib.debora.contains(reply))
+            return reply;
         return {};
     }
     bool continues(unsigned key) const { return !lib.topicStarts.contains(key) && lib.pages.contains(key); }
@@ -28,6 +28,8 @@ struct FamilyText {
         return result;
     }
     std::string operator()(unsigned id) const {
+        if (auto translated = lib.events.find(id); translated != lib.events.end())
+            return translated->second;
         auto it = lib.pages.find(id);
         if (it == lib.pages.end())
             return {};

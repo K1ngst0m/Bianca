@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.1.5-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.5-preview). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.2.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.2.0). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -19,20 +19,38 @@ Get [v0.1.5-preview](https://github.com/K1ngst0m/Bianca/releases/tag/v0.1.5-prev
 .\dq5.exe --mode hd --wide --exp 2 --gold 2 --game-speed 2
 ```
 
-**Linux** · For the AppImage, make it executable first. To unpack it, use
+**Linux and Steam Deck** · Open `dq5` in Desktop Mode to use the system file picker (KDialog or Zenity), or use the setup command below. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.1.5-preview-Linux-x64.AppImage
-./DQ5-v0.1.5-preview-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.2.0-Linux-x64.AppImage
+./DQ5-v0.2.0-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
 
+## Optional DS content
+
+You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. The US game supplies English and Japanese, the Japanese game supplies Japanese. Bianca uses Japanese with the Japanese PS2 edition and English elsewhere when available. You only need one PS2 disc.
+
+Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Try again after speaking to someone.
+
+**Add it later** by dropping the DS file onto `dq5.exe`, launching `./dq5 --import-ds`, or using **Game Settings → Change** in RecompLauncher. On Steam Deck, run the command in Desktop Mode or set `--import-ds` as a launch option once. Remove that option before playing. Use the same data folder for setup and play.
+
+```sh
+./dq5 --prepare --game="disc.iso" --ds="game.nds"
+./dq5 --import-ds "game.7z"
+./dq5 --import-ds "game.nds" --offline --art="Bianca-Assets"
+```
+
+Both games stay on your device. The first import downloads two small, verified model files from [Bianca-Assets](https://github.com/K1ngst0m/Bianca-Assets/tree/122ff6f9517a05d748b8435eb4e322fa28bd7cae). For offline setup, extract [this art archive](https://github.com/K1ngst0m/Bianca-Assets/archive/122ff6f9517a05d748b8435eb4e322fa28bd7cae.zip) and point `--art` at its root. For offline art in RecompLauncher, run `./dq5 --data="recompdata" --offline --art="Bianca-Assets"` from the extracted player folder before Set Up. Use `dq5.exe` on Windows. No Python is needed.
+
+**Keep your saves.** Back up the data folder before an upgrade. If the expansion is missing or damaged, reimport the DS game into the same data folder. Existing expanded logs stay protected. Classic logs remain playable. Translation authors can add [Chinese or Arabic companion text](docs/companion-text.md).
+
 ## Play through RecompLauncher
 
 1. Keep the extracted player folder somewhere writable. The launcher stores your game and saves there.
-2. In RecompLauncher, open **Settings → Bring Your Games → Pick a Folder**. Choose the extracted folder, then **Go Through Them → Add Without Updates**. Look for **Dragon Quest V** in your library. These steps were tested with 0.95.0-beta.2 on Linux. The client may need to load its public catalog on first use.
-3. Select your disc and choose **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
+2. In **Library**, choose **Bring Your Recomps** or **Add a Recomp**. Pick the extracted folder and add **Bianca (Dragon Quest V PS2)**. The launcher needs its public catalog for this step. These steps use 0.95.0-beta.2 on Linux.
+3. Open **Game Settings → Insert It**. Select your PS2 disc and choose **Next**. Under **Add-ons**, choose your optional DS copy or leave it empty. Click **Set Up**. Bianca keeps a private ISO and compiles the game locally. When setup finishes, choose **Play**.
 4. The launcher remembers your display, battle speed button, boosts, language and mod choices. To add a language, select **Game Settings → Change**, pick another supported disc and choose **Set Up**. Switch between installed languages without rebuilding.
 
 Use the **Saves** tab to back up and restore regular and resource mod cards. The launcher excludes discs, caches and F5 snapshots. To copy your cards manually, quit the game and choose **Game Settings → Open Saves Folder**.

@@ -496,6 +496,23 @@ struct Commands {
             }
             return;
         }
+        if (v.page == repair) {
+            constexpr unsigned lines[]{labels::needDS, labels::keepLog, labels::backTitle};
+            float longest = 1;
+            for (auto id : lines)
+                longest = std::max(longest, measure(id));
+            unit = std::max(1, std::min(unit, int((canvas - px(90)) / longest)));
+            const int box = int(longest * unit) + px(52), height = 3 * step + 3 * cap;
+            const int x0 = (w - box) / 2, y0 = (h - height) / 2;
+            begin(x0, y0, x0 + box, y0 + height);
+            ink.frame(x0, y0, box, height, scale);
+            for (int i = 0; i < 3; ++i) {
+                auto id = lines[i];
+                text(ink, id, (w - int(measure(id) * unit)) / 2, y0 + (i == 2 ? 2 : 1) * cap +
+                     i * step + step / 2, unit, 255);
+            }
+            return;
+        }
         const bool title = v.page == name || v.page == list;
         unsigned id = v.page == name                      ? 11
                       : v.page == list || v.page == error ? v.message
@@ -505,6 +522,8 @@ struct Commands {
                       : v.page == saved                   ? 17
                       : v.page == deleted                 ? 18
                                                           : 13;
+        if (id == missingExpansion)
+            id = labels::needDS;
         unit = std::max(1, std::min(unit, int((canvas - px(210)) / measure(id))));
         const int boxWidth = int(measure(id) * unit) + px(52);
         const int x0 = title ? left : (w - boxWidth) / 2;

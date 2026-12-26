@@ -6,12 +6,15 @@ void compose_panel(int w, int h, unsigned page, bool book) {
                            g_retro && ps2::video_scale() == 1);
     };
     books::commands.hyllian = g_gpu_present && g_dq5_crt && !g_crt_custom && g_crt_preset == 0;
-    if (companions::dialog.active) {
+    if (page == books::repair) {
+        books::commands.draw(w, h, g_menu_picture, ps2::widescreen_wanted() && ps2::gs::dq5_ui_wide(),
+                             SDL_GetTicks(), g_retro && ps2::video_scale() == 1);
+    } else if (companions::dialog.active) {
         companions::dialog.draw(grid(), g_menu_picture);
     } else if (confirm::picker.open) {
         books::commands.chooseButton(grid(), g_menu_picture);
     } else if (journey::browser.active() ||
-               (!g_menu.is_open() && (!book || journalNote == books::labels::slotError) &&
+               (!g_menu.is_open() && (!book || journalNote == books::labels::slotError || journalNote == books::labels::needDS) &&
                 !g_note_text.empty() && journalNote != books::labels::none)) {
         journey::browser.draw(grid(), g_menu_picture, SDL_GetTicks(),
                               journey::browser.active() ? books::labels::none : journalNote);

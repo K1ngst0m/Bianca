@@ -1,12 +1,31 @@
-Bianca   /   Linux x64   /   v0.1.5-preview
+Bianca   /   Linux x64   /   v0.2.0
 
-A Japanese PC playthrough reached the ending with boosts. This candidate
-has not been played end to end. Back up your saves before updating.
+A Japanese PC playthrough reached the ending with boosts. The new routes
+were tested in sections. Back up your saves before updating.
 Use a PC with a Vulkan driver. The offline build kit targets Ubuntu 22.04 or newer.
 In RecompLauncher, import the extracted folder under Bring Your Games.
 Choose your Japanese, Chinese, Arabic or English v1.2 DQ PS2 disc.
 Setup verifies your ISO or DVD CHD and builds native code offline.
 Allow 5 GB per language plus room for mods. Use Play to start the game.
+
+Optional DS content
+Open dq5 in Desktop Mode with KDialog or Zenity, or use the command below.
+Use your own US or Japanese .nds or a .7z containing one game. The US version
+includes English and Japanese. The Japanese version includes Japanese.
+In RecompLauncher, open Game Settings, select your PS2 disc and click Next.
+Choose your DS copy under Add-ons. To preload the art for offline setup,
+run this command from the player folder first
+  ./dq5 --data="recompdata" --offline --art="Bianca-Assets"
+Your games stay local. Bianca downloads two verified models from Bianca-Assets
+once. To import after setup or use the extracted art archive offline, run
+  ./dq5 --import-ds "game.nds"
+  ./dq5 --import-ds "game.7z" --offline --art="Bianca-Assets"
+Use the same --data folder as your game. Keep a backup before updating.
+Offline art archive
+https://github.com/K1ngst0m/Bianca-Assets/archive/122ff6f9517a05d748b8435eb4e322fa28bd7cae.zip
+Choose Classic or Remaster when starting a new adventure. Each log remembers
+its choice. In Remaster, press T or click the left stick while walking for
+Party Chat. If the game asks for DS content, reimport your DS copy.
 
 Outside RecompLauncher, run these in the extracted directory
   ./dq5 --prepare --game="/path with spaces/disc.iso"

@@ -125,6 +125,25 @@ inline std::string place(const std::string &key) {
     return game_view().place(key, os::env("DQ5_LANGUAGE") == "zh");
 }
 
+// State versions 4 onward start with magic, version, the EE tag and
+// the CPU. Check the saved story flags before replacing the running
+// session. Never restore a state simply to find out if it can be used.
+inline constexpr size_t ramOffset = 8 + sizeof(std::uint32_t) + 8 + sizeof(g_cpu);
+inline bool requiresDS(const fs::path &file) {
+    using namespace bianca::detail;
+    std::ifstream f(file, std::ios::binary);
+    std::uint8_t value;
+    if (!f.seekg(ramOffset + Adventure::address).read(reinterpret_cast<char *>(&value), 1))
+        return false;
+    auto mode = Adventure::Mode((value & Adventure::mask) >> Adventure::shift);
+    if (mode != Adventure::unmarked)
+        return mode != Adventure::classic;
+    // Legacy expansion records have no explicit story flags.
+    std::array<std::uint8_t, 14> record;
+    if (!f.seekg(ramOffset + GuestActor::record + 54).read(reinterpret_cast<char *>(record.data()), record.size()))
+        return false;
+    return GuestActor::legacy({{record.data(), record.size()}}, 0);
+}
 inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
     const bool automatic = slot >= manual;
     auto dir = states_dir();
@@ -141,7 +160,15 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
     const unsigned id = ++serial;
     photoRequest = id;
     worker().post([dir, slot, automatic, id, f = footer, data = std::move(w.out), card = std::move(card)]() mutable {
-        const int target = automatic ? oldest(dir) : slot;
+        const auto usable = [](const fs::path &p) {
+            return !books::enabled() || companions::library() || !requiresDS(p);
+        };
+        const int target = automatic ? oldest(dir, usable) : slot;
+        if (target < 0 || (!automatic && !usable(path(dir, target)))) {
+            if (!automatic)
+                notice(6, "Save protected. Reimport your DS game.");
+            return;
+        }
         const auto file = path(dir, target);
         data.insert(data.end(), card.begin(), card.end());
         Photo shot;
@@ -178,7 +205,13 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
 }
 // A quick slot contains the card at capture time for comparison only.
 // A confirmed load always keeps the current writable card.
-inline bool allow_load(const fs::path &file,int slot,std::vector<uint8_t> &companion) {
+inline bool allow_load(const fs::path &file, int slot, std::vector<uint8_t> &companion,
+                       const std::vector<uint8_t> &data) {
+    if (books::enabled() && !companions::library() && data.size() >= ramOffset + kRamSize &&
+        bianca::detail::GuestActor::needsExpansion(data.data() + ramOffset)) {
+        notice(6, "Load cancelled. Reimport your DS game.");
+        return false;
+    }
     if (!os::env("DQ5_CARD_GUARD").empty() && !g_options.memcard_path.empty()) {
         auto &saved=companion;
         std::vector<std::uint8_t> current;
