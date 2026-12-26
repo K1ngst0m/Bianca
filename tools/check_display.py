@@ -28,7 +28,7 @@ CAMERAS = {
 
 def snapshot(path, lang, scene):
     raw = path.read_bytes()
-    if raw[:12] != b"PS2STATE\x0c\0\0\0" or len(raw) < 0x20045dc:
+    if raw[:8] != b"PS2STATE" or int.from_bytes(raw[8:12], "little") not in (12, 13) or len(raw) < 0x20045dc:
         raise ValueError("expected a native v12 snapshot")
     ram = memoryview(raw)[0x5c4:0x20005c4]
     if hashlib.sha256(ram[0x6db880:0x6db900]).hexdigest() != MARKERS[lang]:

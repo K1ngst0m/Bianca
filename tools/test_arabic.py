@@ -75,6 +75,9 @@ class ArabicUI(unittest.TestCase):
                 self.assertEqual(en, ar)
             else:
                 self.assertTrue(any("\u0600" <= c <= "\u06ff" for c in ar))
+                # This face has digits but no Latin alphabet. Inline initials
+                # in a shaped Arabic row would be rendered as missing glyphs.
+                self.assertNotRegex(ar, r"[A-Za-z]")
 
     def test_field_commands_have_hd_forms(self):
         forms = dict(arabic.forms())

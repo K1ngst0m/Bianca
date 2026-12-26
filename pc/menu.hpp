@@ -24,6 +24,7 @@ struct View {
                 unsigned(value >> 40)};
     }
     bool journal() const { return page == list && message != 12; }
+    bool story() const { return page == home && item == create && choice; }
     bool parent() const { return journal() || (page == scan && (item == select || item == manage)); }
 };
 // The PC commands and disc-rendered book share the same 512 x 448 grid.
@@ -54,6 +55,8 @@ inline bool enabled() {
 }
 inline View view() { return View::from(display.load()); }
 inline bool selectable(unsigned row, const View &v) {
+    if (v.story())
+        return row < 2;
     if (row == create)
         return v.empty;
     return (row != resume && row != select && row != manage) || v.latest;

@@ -1,15 +1,45 @@
 """Use full logical DVD digests for language selection, including converted CHDs."""
+import csv
 import hashlib
 import json
+import re
 import tempfile
 from pathlib import Path
 
-DIGESTS = {
-    "ar": "3a73c85b79d038f6948ad09d5e8939246d9e9c3f132eab134bf9aef4abf9d55d",
-    "ja": "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1",
-    "en": "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02",
-    "zh": "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c",
-}
+def records(filename, label):
+    prefix = label + "("
+    for row in Path(__file__).with_name(filename).read_text("ascii").splitlines():
+        if not (row.startswith(prefix) and row.endswith(")")):
+            raise ValueError(f"invalid {label} record")
+        yield next(csv.reader([row[len(prefix):-1]], skipinitialspace=True))
+
+
+OPTIONS = {name: (key, default or None, choices.split())
+           for name, key, default, choices in records("options.inc", "OPTION")}
+
+
+def editions():
+    for lang, name, disc, elf, sector, size in records("editions.inc", "EDITION"):
+        yield lang, (name, disc, elf, int(sector), int(size))
+
+
+EDITIONS = dict(editions())
+DIGESTS = {lang: row[1] for lang, row in EDITIONS.items()}
+LABELS = {lang: row[0] for lang, row in EDITIONS.items()}
+
+
+def build_version(root):
+    version = (root / "linux/version").read_text("ascii")
+    if not re.fullmatch(r"[1-9][0-9]{0,9}\n", version):
+        raise ValueError("invalid compatibility version")
+    return version.strip()
+
+
+def verified_edition(disc, elf):
+    for lang, (_, expected, program, _, _) in EDITIONS.items():
+        if disc == expected and elf == program:
+            return lang
+    raise ValueError("unrecognized logical disc and executable pair")
 
 
 def identity(path):
@@ -41,12 +71,3 @@ def fingerprint(path, work):
         raise ValueError("disc changed during identification")
     save(record, json.dumps({"identity": before, "sha256": digest}))
     return digest
-
-
-def register(iso, work):
-    digest = fingerprint(iso, work)
-    for lang, known in DIGESTS.items():
-        if known == digest:
-            save(work / f"{lang}.path", str(iso.resolve()))
-            print(f"Registered {lang} ({digest})")
-            return lang

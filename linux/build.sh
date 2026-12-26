@@ -33,12 +33,8 @@ git init -q native
 git -C native fetch --depth=1 https://github.com/exoteric33/ps2-native-recomp.git 041bc897304148e6a39578b00655781008d6cdef
 git -C native checkout -q --detach FETCH_HEAD
 git -C native apply "$root/tools/runtime.patch"
-cp "$root/shaders/chain.hpp" "$root/shaders/skin.hpp" native/runtime/src/gs/gpu/
-mkdir -p native/runtime/src/pc
-cp "$root"/pc/*.hpp native/runtime/src/pc/
-cp "$root/pc/rates.hpp" .
-mkdir -p native/runtime/src/gs/models
-cp "$root"/models/*.hpp native/runtime/src/gs/models/
+python3 -B "$root/tools/stage_runtime.py" native
+cp "$root"/tools/{bindings.hpp,editions.inc,options.inc,options.hpp} .
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang AppDir/crt --notices AppDir/licenses/crt
 bash "$root/tools/ui-fonts.sh" AppDir

@@ -57,10 +57,8 @@ struct Library {
 #ifndef _WIN32
         if (access(player.c_str(), X_OK)) return false;
 #endif
-        string version, hash, binary;
-        ifstream(marker) >> version >> hash >> binary;
-        return version == build && hash == ed.hash && binary.size() == 64 &&
-               (!verify || hashFile(player) == binary);
+        const auto binary = launch::preparedHash(marker, build, ed.hash);
+        return !binary.empty() && (!verify || hashFile(player) == binary);
     }
     // Verify before changing any installed language. Failed additions leave
     // the existing library playable, even if the compiler was interrupted.
@@ -120,7 +118,7 @@ struct Library {
                 readText(entry.path()).starts_with(name.substr(6) + "\n"))
                 fs::remove(entry.path());
         }
-        commitText(stamp(dir), build + "\n" + ed.hash + "\n" + hashFile(player));
+        commitText(stamp(dir), launch::receipt(build, ed.hash, hashFile(player)));
         cout << "progress 1 Ready to play " << ed.name << endl;
         return ed.lang;
     }

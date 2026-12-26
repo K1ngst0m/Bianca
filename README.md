@@ -1,6 +1,6 @@
 # Bianca
 
-Bianca is a native PC port of the PS2 remake of **Dragon Quest V**.
+Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
@@ -45,10 +45,9 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 
 [Player guide](PLAY.md) · [Build from source](BUILD.md)
 
-## Roadmap
+## Optional DS content
 
-- **Party Chat** — DS-style one-button conversations with your party.
-- **Maybe someday** — Debora as a fully playable third bride.
+[Import your own Japanese or US DS copy](BUILD.md#optional-ds-content) to talk to your party and choose Debora at the wedding. Currently available in source builds.
 
 ## Showcase
 

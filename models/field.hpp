@@ -1,6 +1,7 @@
 #pragma once
 
 #include "adult.hpp"
+#include "guest.hpp"
 #include "../gpu/gpu.hpp"
 #include <cstddef>
 #include <cstring>
@@ -14,6 +15,7 @@ extern "C" bool dq5_field_projection(float *camera);
 // both draw runs and the intervening transfers until the whole packet
 // matches. Any interruption replays the original commands in order.
 class Capture {
+    Resident guest;
     State runs[2]{};
     std::array<Vertex, adult::total> vertices{};
     std::array<Vec, adult::total> view{};
@@ -111,6 +113,10 @@ class Capture {
     }
 
     void draw(const State &s, int n, int path) {
+        if (guest.age >= 0) {
+            flush();
+            if (guest.draw(s, path)) return;
+        }
         if (mesh.target == adultNormal) {
             if (accept(s, path)) return;
             if (count) {
@@ -138,6 +144,7 @@ class Capture {
     }
 
     void data(const std::uint8_t *p, size_t n) {
+        guest.texture(p, n);
         if (count && n <= 65536 - bytes) {
             bytes += n;
             transfer([copy = std::vector<std::uint8_t>(p, p + n)] { gpu::image_data(copy.data(), copy.size()); });

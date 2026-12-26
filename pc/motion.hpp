@@ -231,7 +231,12 @@ inline U uv(float a, int n = 3) {
 }
 inline U identity(const Vertex *p, int n, const U *setup, U tag, bool fst) {
     U key = mix(mix(tag, setup[0]), setup[15]);
-    if (setup[0] & 2u) {
+    if (n == 3 && (tag >> 16)) {
+        // A replacement mesh uses the host material table. The GS texture
+        // bit is off, and hundreds of faces may share the same UVs. Pair
+        // the indexed triangle, not an arbitrary face near its centre.
+        for (int i = 0; i < 3; ++i) key = mix(key, p[i].u);
+    } else if (setup[0] & 2u) {
         for (int i = 0; i < n; ++i) {
             const auto &v = p[i];
             const float w = v.q != 0 ? 1.f / v.q : 0;
@@ -315,7 +320,7 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
             for (int i = 0; i < 3; ++i) {
                 U hash = mix(mix(v[i].x, v[i].y), v[i].z);
                 auto &c = corners[(hash ^ (hash >> 16)) % corners.size()];
-                if (previous) between(p[i], previous[i], !fst && (setup[0] & 2u));
+                if (previous) between(p[i], previous[i], !fst && ((setup[0] & 2u) || (rec[1] >> 16)));
                 if (c.generation == serial && c.x == v[i].x && c.y == v[i].y && c.z == v[i].z) {
                     p[i].x = c.mx;
                     p[i].y = c.my;

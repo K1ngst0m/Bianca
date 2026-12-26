@@ -2,8 +2,10 @@
 // The PC menu routes choices through the same adventure log tasks as the disc.
 #pragma once
 #include "menu.hpp"
+#include "cartridge.hpp"
+#include "../engine/guest_actor.hpp"
+#include "../engine/tasks.hpp"
 #include "field.hpp"
-#include "../iop/mcfs.hpp"
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -40,79 +42,6 @@ void configure(unsigned index, int step) {
         std::fprintf(stderr, "[books] cannot save defaults\n");
 }
 
-struct Index {
-    unsigned latest = 0, empty = 0;
-    bool blank = false, valid = false;
-    bool used[43]{};
-    // The directory entry used by the game's list renderer, not the save body.
-    std::array<std::array<unsigned char, 68>, 43> summary{};
-    bool indexed = false;
-    bool publish() const {
-        constexpr unsigned manager = 0x9aa850;
-        if (!indexed || !latest || ld32(manager + 0x15fa0))
-            return false;
-        for (unsigned slot = 1; slot <= 42; ++slot) {
-            st32(manager + 0x16bbc + 4 * slot, used[slot] ? 1 : 2);
-            if (used[slot])
-                for (unsigned i = 0; i < 68; ++i)
-                    st8(manager + 0x16050 + slot * 68 + i, summary[slot][i]);
-        }
-        st8(manager + 0x15fad, 1);
-        return true;
-    }
-    void read() {
-        *this = {};
-        std::vector<std::uint8_t> bytes;
-        if (!memory_card_image(bytes, true) || bytes.empty())
-            return;
-        blank = std::all_of(bytes.begin(), bytes.end(), [](auto c) { return c == 255; });
-        if (blank) {
-            valid = true;
-            empty = 1;
-            return;
-        }
-        iop::mcfs::Card card(bytes.data(), bytes.size());
-        std::vector<iop::mcfs::Entry> dirs;
-        std::string why;
-        if (!card.ok() || !card.list("", dirs, why))
-            return;
-        indexed = true;
-        std::uint64_t best = 0;
-        for (auto &dir : dirs) {
-            auto &s = dir.name;
-            if (!dir.folder() || s.size() != 15 || s.compare(0, 13, "BISLPM-65555-") || s[13] < '0' || s[13] > '4' ||
-                s[14] < '0' || s[14] > '9')
-                continue;
-            unsigned id = 10 * (s[13] - '0') + s[14] - '0';
-            if (!id || id > 42)
-                continue;
-            if (used[id]) indexed = false;
-            used[id] = true;
-            iop::mcfs::Entry file;
-            std::vector<std::uint8_t> body;
-            if (!card.find(s + "/" + s, file, why) || file.folder() || file.length != 0x15bb0 ||
-                !card.read(s + "/" + s, body, why) || body.size() != file.length ||
-                body[4] != 100 || body[5] || body[6] || body[7] ||
-                std::find(body.begin()+9, body.begin()+18, 0) == body.begin()+18 ||
-                std::find(body.begin()+40, body.begin()+72, 0) == body.begin()+72) {
-                indexed = false;
-                continue;
-            }
-            std::copy_n(body.data()+4, 68, summary[id].begin());
-            if (!latest || file.modified >= best) {
-                best = file.modified;
-                latest = id;
-            }
-        }
-        for (unsigned i = 1; i <= 42; i++)
-            if (!used[i]) {
-                empty = i;
-                break;
-            }
-        valid = true;
-    }
-};
-
 // The launcher verifies and indexes these copies by SHA-256 on its next run.
 static bool backup(unsigned slot) {
     std::vector<std::uint8_t> bytes;
@@ -146,10 +75,14 @@ static bool backup(unsigned slot) {
 }
 static constexpr unsigned Confirm = 0x2000, Cancel = 0x4000;
 struct Session {
-    Index index;
+    bianca::native::Index index;
+    using Task = bianca::native::Task;
     unsigned action = 0, target = 0, lastTask = 0, lastMode = 0, lastState = 0;
     std::uint64_t warningUntil = 0;
     bool entered = false, back = false, haveBackup = false, ready = false;
+    unsigned storyChoice{};
+    using Adventure = bianca::detail::Adventure;
+    Adventure::Mode story = Adventure::unmarked;
     std::uint64_t touched = 0, restored = 0, camera = 0;
     void show(Page p, unsigned message = 0, unsigned row = 0, unsigned choice = 0) {
         if (p == error)
@@ -165,7 +98,7 @@ struct Session {
             std::fprintf(stderr, "[books] %llu page %u action %u latest %u free %u target %u\n",
                          (unsigned long long)frame_count(), p, action, index.latest, index.empty, target);
     }
-    void homePage(unsigned p, unsigned keys) {
+    void homePage(Task task) {
         if (!ready) {
             configure(0, 0);
             index.read();
@@ -175,59 +108,77 @@ struct Session {
                 action = index.latest ? resume : index.empty ? create : settings;
             entered = true;
             ready = true;
+            storyChoice = 0;
+            story = Adventure::unmarked;
             target = 0;
             back = false;
             haveBackup = false;
             pointer = 0;
             show(home, index.valid ? 0 : 15);
-            st32(keys + 84, 0);
+            task.press(0);
             return;
         }
         unsigned hit = pointer.exchange(0);
         if (editing.load()) {
             // Keep the title task and its sound driver running. Only the
             // settings page can consume input while it is in front.
-            st32(keys + 84, 0);
-            st32(keys + 88, 0);
+            task.press(0);
+            task.hold(0);
             return;
         }
-        unsigned key = ld32(keys + 84);
-        unsigned repeat = ld32(keys + 88);
-        if (hit && selectable((hit - 1) & 7, view()))
-            action = (hit - 1) & 7;
-        else if (repeat & 0x50050) {
-            do
-                action = (action + ((repeat & 0x10010) ? 5 : 1)) % 6;
-            while (!selectable(action, view()));
+        unsigned key = task.edge();
+        unsigned repeat = task.repeat();
+        if (storyChoice) {
+            task.press(0);
+            task.hold(0);
+            if (key & Cancel) {
+                storyChoice = 0;
+                show(home);
+                return;
+            }
+            if (hit && ((hit - 1) & 7) < 2)
+                storyChoice = 1 + ((hit - 1) & 7);
+            else if (repeat & 0x50050)
+                storyChoice = 3 - storyChoice;
+            show(home, 0, 0, storyChoice);
+            if (!(key & 0x340a) && hit < 9)
+                return;
+            story = storyChoice == 2 ? Adventure::remaster : Adventure::classic;
+            storyChoice = 0;
+        } else {
+            if (hit && selectable((hit - 1) & 7, view()))
+                action = (hit - 1) & 7;
+            else if (repeat & 0x50050) {
+                do
+                    action = (action + ((repeat & 0x10010) ? 5 : 1)) % 6;
+                while (!selectable(action, view()));
+            }
+            task.press(0);
+            show(home, index.valid ? 0 : 15);
+            if (!(key & 0x340a) && hit < 9)
+                return;
+            if (action == settings || action == leave) {
+                request = action;
+                return;
+            }
+            if (!selectable(action, view()))
+                return;
+            if (action == create && companions::library()) {
+                storyChoice = 2;
+                show(home, 0, 0, storyChoice);
+                return;
+            }
         }
-        st32(keys + 84, 0);
-        show(home, index.valid ? 0 : 15);
-        if (!(key & 0x340a) && hit < 9)
-            return;
-        if (action == settings || action == leave) {
-            request = action;
-            return;
-        }
-        if (!selectable(action, view()))
-            return;
         unsigned row = action == create ? 1 : action == manage ? 2 : 0;
         target = action == create ? index.empty : index.latest;
-        if (!choose(p + 28, row))
+        if (!task.choose(Task::Control::command, row))
             return;
-        st32(p + 32, row);
-        st32(keys + 84, Confirm);
+        task.homeRow(row);
+        task.press(Confirm);
         show(action == create ? name : action == resume ? load : scan);
     }
-    // Window controls have a cursor in the same place on all three discs.
-    static bool choose(unsigned handle, unsigned value) {
-        unsigned w = ld32(handle);
-        if (w < 0x72e6b0 || w >= 0x743da0)
-            return false;
-        st16(w + 0x874, value);
-        return true;
-    }
-    void title(unsigned p, unsigned keys) {
-        unsigned phase = ld32(p), stage = ld32(p + 8);
+    void title(Task task) {
+        unsigned phase = task.state(), stage = task.stage();
         if (phase == 6)
             return;
         ready = false;
@@ -245,11 +196,11 @@ struct Session {
         configure(0, 0);
         switch (stage) {
         case 5:
-            if (!choose(p + 0xcac, audio[0]))
+            if (!task.choose(Task::Control::sound, audio[0]))
                 return;
             // The radio button updates the mixer on the non-confirming tick.
-            if (ld16(0x745388) != 1 - audio[0]) {
-                st32(keys + 84, 0);
+            if (task.stereo() != 1 - audio[0]) {
+                task.press(0);
                 return;
             }
             break;
@@ -257,38 +208,40 @@ struct Session {
             // Let the slider call its own volume handlers. Changing the
             // cursor alone would leave the actual mixer at its old gain.
             for (unsigned i = 0; i < 2; i++) {
-                auto current = ld32(p + 0xca0 + 4 * i), wanted = audio[1 + i].load();
+                auto current = task.level(i), wanted = audio[1 + i].load();
                 if (current == wanted)
                     continue;
-                if (!choose(p + 0xc98, i))
+                if (!task.choose(Task::Control::volume, i))
                     return;
-                st32(keys + 84, 0);
-                st32(keys + 88, current < wanted ? 0x20 : 0x80);
+                task.press(0);
+                task.hold(current < wanted ? 0x20 : 0x80);
                 return;
             }
             break;
         case 3:
-            if (!choose(p + 0xcc4, audio[3]))
+            if (!task.choose(Task::Control::tempo, audio[3]))
                 return;
             break;
         case 7:
             break;
         case 8:
-            if (!choose(p + 0xc8c, 0))
+            if (!task.choose(Task::Control::finish, 0))
                 return;
             break;
         default:
             return;
         }
-        st32(keys + 84, Confirm);
+        task.press(Confirm);
     }
     // Native I/O task: modes 0 load, 1 create, 2 church, 3 erase.
     // Leave user-facing choices (book, overwrite, deletion) to the game.
     // Only an entirely erased device may follow the format branch.
-    void card(unsigned p, unsigned keys) {
-        const unsigned state = ld32(p), mode = ld32(p + 0xc10);
-        bool fresh = p == 0x9c1528 && ld32(0x9c1500) == 8;
-        if (p != lastTask || state != lastState || mode != lastMode) {
+    void card(Task task) {
+        const unsigned state = task.state(), mode = task.mode();
+        bool fresh = task.fresh();
+        if (fresh && mode == 1 && story != Adventure::unmarked)
+            Adventure::set(g_ram, story);
+        if (task.token() != lastTask || state != lastState || mode != lastMode) {
             std::fprintf(stderr, "[books] %llu mode %u step %u\n", (unsigned long long)frame_count(), mode, state);
             if (state == 1 || !lastTask || !index.valid) {
                 index.read();
@@ -301,11 +254,11 @@ struct Session {
             }
             if (state == 9)
                 back = true;
-            lastTask = p;
+            lastTask = task.token();
             lastState = state;
             lastMode = mode;
         }
-        auto press = [&](unsigned mask) { st32(keys + 84, mask); };
+        auto press = [&](unsigned mask) { task.press(mask); };
         if (state == 7 && frame_count() < warningUntil) {
             press(0);
             return;
@@ -317,34 +270,34 @@ struct Session {
             pending = church;
         // Enter the original load task directly, retaining its file checks,
         // error handling, game-state restoration and IOP file ownership.
-        if (mode == 0 && p == 0x9c1528 && !back) {
+        if (mode == 0 && task.primary() && !back) {
             if (state == 3 && target && index.valid && index.used[target] && index.publish()) {
-                st32(p + 0xc00, 0);
+                task.firstDevice();
                 if (action == resume) {
-                    st32(p + 0xc04, target);
-                    st32(p, 16);
+                    task.book(target);
+                    task.load();
                 } else {
-                    st32(p, 5);
+                    task.list();
                 }
                 press(0);
                 std::fprintf(stderr, "[books] indexed card, opening %s\n", action == resume ? "log" : "list");
                 return;
             }
             if (state == 19) {
-                st32(p, 16);
+                task.load();
                 show(load);
                 return;
             }
         }
         if (state == 3) {
-            if (!choose(p + 8, 0))
+            if (!task.choose(Task::Control::device, 0))
                 return;
             press(back ? Cancel : Confirm);
             show(pending);
         } else if (state == 7) {
             if (fresh || (action == resume && mode == 0 && target)) {
-                auto listWindow = ld32(p + 20);
-                unsigned chosen = ld32(p + 0xbec) * 7 + (listWindow ? ld16(listWindow + 0x874) : 7) + 1;
+                auto listWindow = task.listWindow();
+                unsigned chosen = task.page() * 7 + (listWindow ? listWindow.row() : 7) + 1;
                 if (target && chosen == target && index.used[target] != fresh) {
                     press(Confirm);
                     show(pending);
@@ -353,14 +306,14 @@ struct Session {
                     show(error, 15);
                 }
             } else {
-                const auto window = ld32(p + 20);
-                unsigned row = window && mode != 2 ? ld16(window + 0x874) + 1 : 0;
+                const auto window = task.listWindow();
+                unsigned row = window && mode != 2 ? window.row() + 1 : 0;
                 show(list, mode == 3 ? 8 : mode == 2 ? 12 : 1, row <= 7 ? row : 0);
             }
         } else if (state == 0x19 || state == 0x1a) {
             if (index.blank && (mode == 1 || mode == 2)) {
                 if (state == 0x1a) {
-                    if (!choose(p + 0xbf8, 0))
+                    if (!task.choose(Task::Control::confirm, 0))
                         return;
                 }
                 press(Confirm);
@@ -370,9 +323,9 @@ struct Session {
                 show(error, 15);
             }
         } else if (state == 0x15 && mode == 3) {
-            unsigned number = ld32(p + 0xc04);
-            auto dialog = ld32(p + 0xbf8);
-            if (!haveBackup && (ld32(keys + 84) & 0x3402) && (!dialog || ld16(dialog + 0x874) == 0)) {
+            unsigned number = task.number();
+            auto dialog = task.dialog();
+            if (!haveBackup && (task.edge() & 0x3402) && (!dialog || dialog.row() == 0)) {
                 haveBackup = backup(number);
                 if (!haveBackup) {
                     press(Cancel);
@@ -380,7 +333,7 @@ struct Session {
                     return;
                 }
             }
-            const unsigned choice = dialog ? ld16(dialog + 0x874) : 2;
+            const unsigned choice = dialog ? dialog.row() : 2;
             show(list, 8, number && number <= 42 ? (number-1)%7 + 1 : 0, choice < 2 ? 1 + choice : 0);
         } else if (state == 0x14 || state == 0x15 || state == 8 || state == 10 || state == 11) {
             show(list, mode == 3 ? 8 : 12);
@@ -401,20 +354,19 @@ struct Session {
         else
             show(game);
     }
-    void handle(unsigned event, unsigned p) {
+    void handle(Task task) {
         touched = frame_count();
         opening = false;
-        auto keys = ld32(0x7058e8);
-        if (keys != 0x9cdaf0)
+        if (!task.valid())
             return;
-        if (event == 0x648220)
-            title(p, keys);
-        if (event == 0x6482b8)
-            homePage(p, keys);
-        if (event == 0x644010)
-            card(p, keys);
-        if ((event == 0x644470 || event == 0x644db0) && target && p == 0x9c1528)
-            st32(0x70579c, target - 1);
+        if (task.kind == Task::Kind::title)
+            title(task);
+        if (task.kind == Task::Kind::home)
+            homePage(task);
+        if (task.kind == Task::Kind::card)
+            card(task);
+        if (task.kind == Task::Kind::sync && target)
+            task.target(target);
     }
 };
 static Session session;
@@ -435,7 +387,7 @@ void tick() {
     // Keep the panel through the black interval. Bound the wait for
     // scenes without a normal field fade and for headless replays.
     if (session.restored && f >= session.touched && view().page == load) {
-        if (!session.camera && dq5_camera(true)) {
+        if (!session.camera && game_view().active() != bianca::Scene::unknown) {
             session.camera = f;
             arrival = Arrival::waiting;
         }
@@ -455,7 +407,4 @@ void tick() {
     }
 }
 } // namespace books
-extern "C" void dq5_books(unsigned event, unsigned p) {
-    if (books::enabled())
-        books::session.handle(event, p);
-}
+#include "../engine/dispatch.hpp"

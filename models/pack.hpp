@@ -32,20 +32,22 @@ struct Face {
 };
 static_assert(sizeof(Point) == 64 && sizeof(Face) == 16 && sizeof(Vec) == 12);
 static_assert(std::endian::native == std::endian::little);
-constexpr Word adultNormal = 1;
+constexpr Word adultNormal = 1, deboraYoung = 2, deboraAdult = 3;
 struct Mesh {
     Word target = 0;
     std::array<Vec, 21> pivot;
     std::vector<Point> points;
+    std::vector<Word> colors;
     std::vector<Face> faces;
 };
-inline Mesh mesh;
+inline Mesh mesh, daughter[2];
 
 // BIAMOD01 has no pointers, paths, compressed payloads or executable code.
 // Commit the atlas and the rig together only after validating the entire file.
-inline void load(const std::filesystem::path &path, std::vector<Word> &tables) {
+inline void load(const std::filesystem::path &path, std::vector<Word> &tables,
+                 Mesh &output = mesh, Word expected = adultNormal) {
     namespace fs = std::filesystem;
-    mesh = {};
+    output = {};
     const auto start = tables.size();
     try {
         auto check = [](bool ok, const char *what) {
@@ -62,11 +64,12 @@ inline void load(const std::filesystem::path &path, std::vector<Word> &tables) {
         };
         char magic[8];
         read(magic, 8);
-        check(std::string_view(magic, 8) == "BIAMOD01", "unsupported file version");
+        const bool painted = expected == deboraYoung || expected == deboraAdult;
+        check(std::string_view(magic, 8) == (painted ? "BIAMOD02" : "BIAMOD01"), "unsupported file version");
         Word header[5];
         read(header, 5);
         const auto [target, materials, points, faces, joints] = header;
-        check(target == adultNormal && joints == 21, "unsupported target or skeleton");
+        check(target == expected && joints == 21 && (!painted || materials == 1), "unsupported target or skeleton");
         check(materials >= 1 && materials <= 4 && points >= 3 && points <= 65535 && faces >= 1 && faces <= 65535,
               "bad mesh counts");
 
@@ -90,6 +93,10 @@ inline void load(const std::filesystem::path &path, std::vector<Word> &tables) {
             }
             check(std::abs(sum - 1) <= 0.001001f, "bad weight sum");
         }
+        if (painted) {
+            next.colors.resize(points);
+            read(next.colors.data(), points);
+        }
         next.faces.resize(faces);
         read(next.faces.data(), faces);
         for (auto f : next.faces)
@@ -98,7 +105,7 @@ inline void load(const std::filesystem::path &path, std::vector<Word> &tables) {
                   "bad face");
 
         std::array<Word, 12> directory{};
-        Word remaining = 8388608;
+        Word remaining = painted ? 1048576 : 8388608;
         for (Word i = 0; i < materials; ++i) {
             Word dims[2];
             read(dims, 2);
@@ -116,8 +123,9 @@ inline void load(const std::filesystem::path &path, std::vector<Word> &tables) {
         }
         check(in.peek() == EOF && !in.bad(), "unexpected trailing data");
         tables.insert(tables.end(), directory.begin(), directory.end());
-        mesh = std::move(next);
-        std::fprintf(stderr, "[model] loaded v1 target %u, %u vertices, %u triangles\n", target, points, faces);
+        output = std::move(next);
+        std::fprintf(stderr, "[model] loaded v%d target %u, %u vertices, %u triangles\n", painted ? 2 : 1,
+                     target, points, faces);
     } catch (const std::exception &e) {
         tables.resize(start);
         std::fprintf(stderr, "[model] %s, keeping original\n", e.what());

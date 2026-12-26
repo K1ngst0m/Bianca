@@ -4,7 +4,7 @@ import argparse
 import fcntl
 import shutil
 from mods import prepare
-from sources import DIGESTS, fingerprint, save
+from sources import DIGESTS, EDITIONS, LABELS, OPTIONS, build_version, fingerprint, save, verified_edition
 import hashlib
 import json
 import os
@@ -56,6 +56,19 @@ def replay(path, frames, origin):
 def sha(path):
     with path.open("rb") as fp:
         return hashlib.file_digest(fp, "sha256").hexdigest()
+
+
+def prepared(lang):
+    _, disc_hash, elf, _, _ = EDITIONS[lang]
+    version = build_version(ROOT)
+    folder = WORK / "ports" / elf
+    runner = folder / "build/ps2run"
+    helper = PROBE.with_name("native-bind")
+    marker = folder / ("ready-" + version)
+    if (not runner.is_file() or runner.is_symlink() or not os.access(runner, os.X_OK)
+            or not helper.is_file() or not marker.is_file()):
+        return ""
+    return subprocess.check_output([helper, "prepared", marker, version, disc_hash], text=True)
 
 
 def exclusive(path):
@@ -157,50 +170,50 @@ def resume_file(profile, keep):
     return newest
 
 
-CRT_PRESETS = ("hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced")
-
-
-def video(a, profile, env):
-    env["DQ5_FPS"] = a.fps
-    if a.mode != "native":
-        env["PS2_SCALE"] = "2" if a.mode == "hd" else "1"
-    env.pop("DQ5_CRT_SHADER", None)
-    for key in ("DQ5_CRT_ON", "DQ5_CRT_PRESET", "DQ5_CRT_DIR", "DQ5_CRT_CUSTOM", "DQ5_RETRO"):
-        env.pop(key, None)
-    if a.headless:
-        return
-    env.pop("PS2_BLIT_SHADER", None)
-    if a.mode == "240i":
-        env["PS2_PRESENT_SKIP"] = "0"
+def configure(a, profile, env):
+    display = "headless" if a.headless else "raw" if a.shader else "custom" if a.crt_template else "standard"
+    cmd = [PROBE.with_name("native-bind"), "plan", display]
+    for flag in (*OPTIONS, "scan", "mask", "model"):
+        value = getattr(a, flag.replace("-", "_"))
+        if value is not None:
+            cmd.extend(["--" + flag, str(value)])
+    for flag in ("crt", "fullscreen", "compat", "experimental-wide", "r3-speed"):
+        if getattr(a, flag.replace("-", "_")):
+            cmd.append("--" + flag)
+    source = b""
+    if display in ("custom", "standard"):
+        source = (a.crt_template or ROOT / "shaders/display.wgsl").read_bytes()
+    plan = subprocess.run(cmd, input=source, capture_output=True)
+    if plan.returncode:
+        raise ValueError(plan.stderr.decode().strip() or "Run ./dq5 prepare to refresh the launcher")
+    values, crt, base = plan.stdout.split(b"\0")
+    for line in values.decode("ascii").splitlines():
+        name, value = line.split("=", 1)
+        if value:
+            env[name] = value
+        else:
+            env.pop(name, None)
     if a.shader:
         env["PS2_BLIT_SHADER"] = str(a.shader.resolve(strict=True))
-        return
+    for data, path, key in ((crt, profile / "crt.wgsl", "DQ5_CRT_SHADER"),
+                            (base, profile / "display.wgsl", "PS2_BLIT_SHADER")):
+        if data:
+            path.write_bytes(data)
+            env[key] = str(path)
+    if display == "standard":
+        if (WORK / "crt").is_dir():
+            env["DQ5_CRT_DIR"] = str(WORK / "crt")
+        elif env["DQ5_CRT_PRESET"] != "0":
+            raise ValueError("Run ./dq5 prepare again to build the new CRT presets")
 
-    retro = a.mode.startswith("240")
-    template = (a.crt_template or LOCAL.parent / "shaders/display.wgsl").read_text()
-    if a.crt_template and "@" + "CRT" + "@" not in template:
-        raise ValueError("custom CRT template needs the CRT switch, see shaders/display.wgsl")
-    for key, value in {"RETRO": retro, "FIELDS": a.mode == "240i",
-                       "SCAN": a.scan, "MASK": a.mask}.items():
-        template = template.replace("@" + key + "@", str(value).lower())
-    # The unfiltered HD pass keeps the original F2 scaling options.
-    if a.crt_template:
-        shader = profile / "display.wgsl"
-        shader.write_text(template.replace("@" + "CRT" + "@", "false"))
-        env["PS2_BLIT_SHADER"] = str(shader)
-    crt = profile / "crt.wgsl"
-    crt.write_text(template.replace("@" + "CRT" + "@", "true"))
-    env["DQ5_CRT_SHADER"] = str(crt)
-    env["DQ5_CRT_ON"] = "1" if a.crt or a.crt_preset else "0"
-    env["DQ5_FIELDS"] = "1" if a.mode == "240i" else "0"
-    env["DQ5_RETRO"] = "1" if retro else "0"
-    if a.crt_template:
-        env["DQ5_CRT_CUSTOM"] = "1"
-    elif (WORK / "crt").is_dir():
-        env["DQ5_CRT_DIR"] = str(WORK / "crt")
-        env["DQ5_CRT_PRESET"] = str(CRT_PRESETS.index(a.crt_preset or "hyllian"))
-    elif a.crt_preset and a.crt_preset != "hyllian":
-        raise ValueError("Run ./dq5 prepare again to build the new CRT presets")
+
+class Once(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        flag = "_seen_" + self.dest
+        if getattr(namespace, flag, False):
+            parser.error("Specify only once: " + option_string)
+        setattr(namespace, flag, True)
+        setattr(namespace, self.dest, values)
 
 
 def main():
@@ -208,12 +221,11 @@ def main():
     source = p.add_mutually_exclusive_group()
     source.add_argument("--disc", type=Path)
     source.add_argument("--language", choices=DIGESTS)
-    for flag in ("exp", "gold", "game-speed"):
-        p.add_argument("--" + flag, choices=list("12345678"), default="1", metavar="1..8",
-                       help="offline " + flag.replace("-", " ") + " multiplier (default 1)")
-    for flag in ("encounter-rate", "drop-rate", "recruit-rate"):
-        p.add_argument("--" + flag, choices=("0", "0.25", "0.5", "1", "2", "4", "8", "16", "max"),
-                       default="1", help=flag.replace("-", " ") + " per eligible roll (default 1)")
+    for flag, (_, default, choices) in OPTIONS.items():
+        p.add_argument("--" + flag, choices=choices, default=default,
+                       action=Once if flag in ("fps", "ui-layout") else "store",
+                       type=str.lower if flag == "crt-preset" else str,
+                       help=flag.replace("-", " ") + (f" (default {default})" if default else ""))
     p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
     p.add_argument("--keys", type=Path, help="import a separate editable key layout from an INI file")
     p.add_argument("--crt-template", type=Path, help="alternate display.wgsl template with F3 switching")
@@ -225,9 +237,6 @@ def main():
     p.add_argument("--resume", action="store_true", help="load the newest F5 snapshot")
     p.add_argument("--keep-current-card", action="store_true",
                    help="allow --resume when the saved card differs or cannot be verified")
-    p.add_argument("--mode", choices=["native", "hd", "240p", "240i"], default="native")
-    p.add_argument("--fps", choices=("60", "30"), default="60", help="WebGPU scene render rate (default 60, original 30)")
-    p.add_argument("--ui-layout", choices=("wide", "compat"), help="position menus independently of the scene camera")
     aspect = p.add_mutually_exclusive_group()
     aspect.add_argument("--compat", action="store_true", help="start in original 4:3")
     aspect.add_argument("--experimental-wide", "--wide", action="store_true",
@@ -235,7 +244,6 @@ def main():
     p.add_argument("--fullscreen", action="store_true")
     filters = p.add_mutually_exclusive_group()
     filters.add_argument("--crt", action="store_true", help="enable CRT-Hyllian or the custom template")
-    p.add_argument("--crt-preset", type=str.lower, choices=CRT_PRESETS, help="enable a CRT filter (F1 to change, F3 to toggle)")
     filters.add_argument("--shader", type=Path, help="raw WGSL replacement, disables F3")
     p.add_argument("--scan", type=float, help="CRT scanlines 0..1 (default 0.72)")
     p.add_argument("--mask", type=float, help="CRT mask 0..1 (default 0.5)")
@@ -261,10 +269,6 @@ def main():
         p.error("raw --shader replaces the CRT pass, use --crt-template to keep F3 and CRT controls")
     if a.headless and (a.r3_speed or a.keys or a.crt_template or a.scan is not None or a.mask is not None):
         p.error("keyboard and presentation options require a window")
-    a.scan = .72 if a.scan is None else a.scan
-    a.mask = .5 if a.mask is None else a.mask
-    if not (0 <= a.scan <= 1 and 0 <= a.mask <= 1):
-        p.error("scan and mask must be in [0, 1]")
     manage = a.list_backups or a.restore_card is not None
     if manage and (a.headless or a.resume or a.fullscreen):
         p.error("card management runs separately from the game")
@@ -280,21 +284,21 @@ def main():
         p.error("--resume requires a window")
     if a.headless and (a.crt or a.shader or a.mode.startswith("240") or a.fullscreen):
         p.error("these presentation options require a window")
-    labels = {"ja": "Japanese", "zh": "Chinese", "en": "English", "ar": "Arabic"}
+    labels = LABELS
     choice = WORK / "language"
-    ready = []
+    registered = []
     for lang in labels:
         record = WORK / (lang + ".path")
         if record.is_file() and Path(record.read_text()).is_file():
-            ready.append(lang)
+            registered.append(lang)
     if not a.language and not a.disc:
         previous = choice.read_text().strip() if choice.is_file() else ""
-        if previous in ready:
+        if previous in registered:
             a.language = previous
-        elif len(ready) == 1:
-            a.language = ready[0]
+        elif len(registered) == 1:
+            a.language = registered[0]
         else:
-            p.error("choose --language from " + ", ".join(ready) if ready else "use ./dq5 prepare first")
+            p.error("choose --language from " + ", ".join(registered) if registered else "use ./dq5 prepare first")
     if a.language:
         record = WORK / (a.language + ".path")
         if not record.exists():
@@ -320,10 +324,12 @@ def main():
         if not disc.exists():
             p.error("this CHD has not been prepared")
     source_id = fingerprint(disc, WORK)
-    lang = next((k for k, h in DIGESTS.items() if h == source_id), "custom")
+    lang = verified_edition(source_id, info["elf_sha256"])
+    if not manage:
+        binary = prepared(lang)
+        if not binary or binary != sha(runner):
+            p.error("incomplete or outdated build, run ./dq5 prepare with the matching disc")
     event("source", language=lang, iso_sha256=source_id)
-    if (a.experimental_wide or a.r3_speed) and lang not in DIGESTS:
-        p.error("widescreen and battle speed require a verified disc")
     for path in (a.profile, a.capture):
         if path and LOCAL not in path.resolve().parents:
             p.error("private outputs belong under .local/")
@@ -370,15 +376,14 @@ def main():
         keys = profile / "keys.ini"
         if not keys.exists():
             shutil.copyfile(LOCAL.parent / "config/keys.ini", keys)
-    event("launch", profile=str(profile), binary_sha256=sha(runner))
+    event("launch", profile=str(profile), binary_sha256=binary)
     # MTXADPCM enables the SPU2 interrupt immediately after writing KON.
     # Fetching the first block inside the register write loses that IRQ
     # and prevents the original streaming thread from handling even STOP.
-    env = dict(os.environ, PS2_EE_LIVE="1", PS2_SPU2_KON_LATE="1")
+    env = dict(os.environ, PS2_EE_LIVE="1")
     env.pop("BIANCA_MODEL", None)
     if a.model:
         env["BIANCA_MODEL"] = str(WORK / "mods/models" / (a.model + ".bmodel"))
-    env.pop("PS2_TEST_CARD_DIRTY", None)
     if not a.headless:
         if a.keys:
             layouts = profile / "layouts"
@@ -389,30 +394,9 @@ def main():
                 keys.write_bytes(data)
         env["PS2_KEYS"] = str(keys)
         event("keys", file=str(keys))
-    env["DQ5_EXP_MULTIPLIER"] = a.exp
-    env["DQ5_GOLD_MULTIPLIER"] = a.gold
-    env["DQ5_GAME_SPEED"] = a.game_speed
-    env["DQ5_ENCOUNTER_RATE"] = a.encounter_rate
-    env["DQ5_DROP_RATE"] = a.drop_rate
-    env["DQ5_RECRUIT_RATE"] = a.recruit_rate
-    if not a.headless:
-        env["DQ5_CARD_GUARD"] = "1"
-    env["DQ5_BATTLE_SPEED"] = "1" if lang in DIGESTS and not a.headless else "0"
-    env["DQ5_R3_SPEED"] = "1" if a.r3_speed and lang in DIGESTS else "0"
-    # Keep the verified DQ5 camera capability available so F1 can switch
-    # from Compatibility 4:3 to Widescreen during the same run.
-    env.pop("DQ5_UI_LAYOUT", None)
-    if a.ui_layout:
-        env["DQ5_UI_LAYOUT"] = a.ui_layout
-    env.pop("DQ5_COMPAT", None)
-    env.pop("DQ5_EXPERIMENTAL_WIDE", None)
-    if lang in DIGESTS and (not a.headless or a.experimental_wide):
-        env["DQ5_EXPERIMENTAL_WIDE"] = "1"
-    if a.compat:
-        env["DQ5_COMPAT"] = "1"
     env["PS2_WINDOW_TITLE"] = f"Dragon Quest V [{lang.upper()}]"
-    video(a, profile, env)
-    if not a.headless and lang in DIGESTS:
+    configure(a, profile, env)
+    if not a.headless:
         bank = WORK / "hd-ui" / (lang + ".bhd")
         if bank.is_file():
             env.setdefault("BIANCA_HD_UI", str(bank))
@@ -423,7 +407,10 @@ def main():
     if not a.headless:
         for key in ("DQ5_PICK_DISC", "DQ5_LANGUAGE_PINNED", "DQ5_LANGUAGES", "DQ5_LANGUAGE_FILE"):
             env.pop(key, None)
-        if lang in ready and not a.profile:
+        # A private save profile still uses the installed cartridge and rigs.
+        env["BIANCA_COMPANIONS"] = str(WORK / "companions")
+        if lang in registered and not a.profile:
+            ready = [code for code in registered if code == lang or prepared(code)]
             env["DQ5_LANGUAGE"] = lang
             env["DQ5_LANGUAGE_FILE"] = str(choice)
             env["DQ5_LANGUAGES"] = " ".join(f"{code} {name} {int(code in ready)}"
@@ -431,10 +418,7 @@ def main():
             env["DQ5_IMPORT_HINT"] = "Quit and use ./dq5 prepare DISC"
             save(choice, lang + "\n")
         os.chdir(profile)
-        if lang not in DIGESTS:
-            os.execve(runner, cmd, env)
         env["DQ5_LANGUAGE"] = lang
-        env["DQ5_PC_MENU"] = "1"
         env["BIANCA_COMMAND_FONT"] = str(WORK / "hd-ui/fonts.bft")
         while True:
             status = subprocess.call(cmd, env=env, pass_fds=(lock.fileno(),))

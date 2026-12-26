@@ -4,13 +4,11 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import struct
 import shutil
 import subprocess
 import sys
 import tempfile
-from sources import register
-from projection import bind
+from sources import build_version, fingerprint, save, verified_edition
 
 REV = "041bc897304148e6a39578b00655781008d6cdef"
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,28 +24,6 @@ def run(*args):
 def digest(path):
     with path.open("rb") as fp:
         return hashlib.file_digest(fp, "sha256").hexdigest()
-
-
-def seeds(elf):
-    # Decode the LUI/ADDIU pairs in the startup routine, then follow the
-    # half-open array traversed by its JALR loop. Reject a different layout.
-    data = elf.read_bytes()
-    ph = struct.unpack_from("<I", data, 28)[0]
-    kind, start, va, _, length = struct.unpack_from("<5I", data, ph)
-    entry = struct.unpack_from("<I", data, 24)[0]
-    if kind != 1 or entry != va + 8 or start + length > len(data):
-        raise ValueError("unsupported program segment")
-    words = struct.unpack_from("<9I", data, start + 0x270)
-    if [w >> 16 for w in (*words[:2], *words[4:6])] != [0x3c04, 0x3c05, 0x2484, 0x24a5]:
-        raise ValueError("unknown constructor table setup")
-    begin, end = [((words[i] & 65535) << 16) +
-                  struct.unpack_from("<h", data, start + 0x280 + i * 4)[0] for i in range(2)]
-    if not va <= begin < end <= va + length or end - begin > 4096:
-        raise ValueError("invalid constructor table")
-    targets = [x for (x,) in struct.iter_unpack("<I", data[start+begin-va:start+end-va])]
-    if any(x % 4 or not va <= x < va + length for x in targets):
-        raise ValueError("invalid constructor address")
-    return targets
 
 
 def runtime_patch():
@@ -78,6 +54,7 @@ def runtime_patch():
 
 
 def build(args):
+    version = build_version(ROOT)
     disc = args.disc.resolve(strict=True)
     meta = json.loads(subprocess.check_output([args.probe, "--disc", disc, "--probe"]))
     work = WORK / "ports" / meta["elf_sha256"]
@@ -93,23 +70,8 @@ def build(args):
     if subprocess.check_output(["git", "-C", SRC, "rev-parse", "HEAD"], text=True).strip() != REV:
         raise ValueError("unexpected native runtime revision")
     runtime_patch()
-    pc_dir = SRC / "runtime/src/pc"
-    pc_dir.mkdir(exist_ok=True)
-    for src in (ROOT / "pc").glob("*.hpp"):
-        dest = pc_dir / src.name
-        if not dest.exists() or digest(src) != digest(dest):
-            shutil.copyfile(src, dest)
+    run(sys.executable, "-B", ROOT / "tools/stage_runtime.py", SRC)
     shaders = ROOT / "shaders"
-    for header in ("chain.hpp", "skin.hpp"):
-        target = SRC / "runtime/src/gs/gpu" / header
-        if not target.exists() or digest(target) != digest(shaders / header):
-            shutil.copyfile(shaders / header, target)
-    model_dir = SRC / "runtime/src/gs/models"
-    model_dir.mkdir(exist_ok=True)
-    for src in (ROOT / "models").glob("*.hpp"):
-        dest = model_dir / src.name
-        if not dest.exists() or digest(dest) != digest(src):
-            shutil.copyfile(src, dest)
     run(sys.executable, "-B", shaders / "upstream/fetch.py", WORK / "slang")
     run(sys.executable, "-B", ROOT / "tools/crt.py", WORK / "slang", WORK / "crt")
     if not (SRC / "third_party/wgpu-native/lib/libwgpu_native.a").is_file():
@@ -128,19 +90,22 @@ def build(args):
             partial = iso.with_suffix(".part")
             run(TOOLS / "chdunpack", disc, partial)
             partial.replace(iso)
+    disc_hash = fingerprint(iso, WORK)
+    lang = verified_edition(disc_hash, meta["elf_sha256"])
+    binder = args.probe.with_name("native-bind")
     elf = work / "elf" / meta["boot"]
     run(sys.executable, "-I", SRC / "scripts/disc.py", "extract", iso, elf.parent, elf.name)
     if digest(elf) != meta["elf_sha256"]:
         raise ValueError("boot file differs from probe")
     entries = work / "entries.txt"
-    entries.write_text("".join(f"{pc:x}\n" for pc in seeds(elf)))
+    run(binder, "entries", elf, entries)
     gen = work / "gen"
     gen.mkdir(exist_ok=True)
     # Compare only after applying the projection binding, so repeated
     # prepares leave all unchanged compilation units intact.
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         run(TOOLS / "eerecomp", elf, "--out", tmp, "--entries", entries)
-        bind(elf, Path(tmp))
+        run(binder, "bind", tmp, ROOT / "tools/rewards.hpp", disc_hash, meta["elf_sha256"])
         for src in Path(tmp).iterdir():
             dest = gen / src.name
             if not dest.is_file() or digest(src) != digest(dest):
@@ -151,12 +116,16 @@ def build(args):
     run(*config, "-B", work / "build", f"-DPS2_GENERATED={gen}",
         f"-DPS2_RUNTIME_LIB={TOOLS / 'libps2runtime.a'}")
     run("cmake", "--build", work / "build", "-j", args.jobs, "--target", "ps2run")
-    lang = register(iso, WORK)
+    if verified_edition(fingerprint(iso, WORK), meta["elf_sha256"]) != lang:
+        raise ValueError("source changed during preparation")
+    receipt = subprocess.check_output([binder, "receipt", version, disc_hash,
+                                       digest(work / "build/ps2run")], text=True)
+    save(work / ("ready-" + version), receipt)
+    save(WORK / f"{lang}.path", str(iso.resolve()))
     if lang == "ar":
         print("For HD Arabic and right-to-left menus, rebuild the font table once after upgrading.")
         print("  bash tools/ui-fonts.sh .local/run/hd-ui")
-    print(f"Ready. Run ./dq5 --language {lang}" if lang else
-          'Unregistered edition. Run ./dq5 --disc "path to your prepared disc"')
+    print(f"Ready. Run ./dq5 --language {lang}")
 
 
 if __name__ == "__main__":

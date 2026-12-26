@@ -14,11 +14,7 @@ git init -q native
 git -C native fetch --depth=1 https://github.com/exoteric33/ps2-native-recomp.git 041bc897304148e6a39578b00655781008d6cdef
 git -C native checkout -q --detach FETCH_HEAD
 git -C native apply "$root/tools/runtime.patch"
-cp "$root/shaders/chain.hpp" "$root/shaders/skin.hpp" native/runtime/src/gs/gpu/
-mkdir -p native/runtime/src/pc
-cp "$root"/pc/*.hpp native/runtime/src/pc/
-mkdir -p native/runtime/src/gs/models
-cp "$root"/models/*.hpp native/runtime/src/gs/models/
+python3 -B "$root/tools/stage_runtime.py" native
 # Never embed the developer's absolute path as a compiler fallback.
 sed -i '/set_property(SOURCE runtime\/src\/live_build.cpp .*PS2_LIVE_DEFAULT_CXX/d' native/CMakeLists.txt
 bash native/scripts/fetch_win_cross.sh

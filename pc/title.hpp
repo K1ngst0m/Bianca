@@ -137,7 +137,14 @@ struct Commands {
             }
     }
     int rowY(int i) const { return top + i * step + (i >= 4 ? gap : 0); }
+    int storyX() const { return left + width + gap / 2; }
     unsigned hit(int x, int y) const {
+        if (view().story()) {
+            const int dy = y - rowY(create);
+            if (step && x >= storyX() && x < storyX() + width && dy >= 0 && dy < 2 * step)
+                return 1 + dy / step;
+            return 0;
+        }
         if (x >= left && x < left + width)
             for (int i = 0; i < 6; ++i)
                 if (y >= rowY(i) && y < rowY(i) + step)
@@ -393,7 +400,7 @@ struct Commands {
         if (!loaded)
             read();
         const auto v = view();
-        const bool main = v.page == home, parent = v.parent();
+        const bool story = v.story(), main = v.page == home && !story, parent = v.parent() || story;
         const Grid grid(w, h, wide, retro);
         const auto scale = grid.scale;
         const int canvas = grid.canvas, cap = grid.cap;
@@ -419,26 +426,53 @@ struct Commands {
             const int bottom = rowY(5) + step + cap;
             const bool shortcut = main && confirm::connected;
             const int hintEnd = x(Layout::end), hintBottom = y(426);
-            const int hint = v.page == scan ? 13 : v.item == manage ? 22 : 21;
+            const int hint = story ? (v.choice == 1 ? labels::storyOriginal : labels::storyAdded)
+                                   : v.page == scan ? 13 : v.item == manage ? 22 : 21;
             const int hintWidth = std::min(px(1100), std::max(px(574), int(measure(hint) * unit) + px(80)));
             const bool explain = parent && ((v.row && !v.choice) || v.page == scan);
             const int hintY = y(355);
-            begin(left - px(19), top - cap,
-                  parent ? std::max(w / 2 + hintWidth / 2 + 1, x(v.choice ? 328 : Layout::split) + px(52))
-                         : shortcut ? hintEnd : left + width,
-                  shortcut ? hintBottom : explain    ? hintY + px(84)
-                  : v.choice ? y(297)
-                             : bottom);
+            if (story)
+                begin(left - px(19), top - cap, hintEnd, hintBottom);
+            else {
+                const int right = parent ? std::max(w / 2 + hintWidth / 2 + 1, x(v.choice ? 328 : Layout::split) + px(52))
+                                         : shortcut ? hintEnd : left + width;
+                const int end = shortcut ? hintBottom : explain ? hintY + px(84) : v.choice ? y(297) : bottom;
+                begin(left - px(19), top - cap, right, end);
+            }
             ink.frame(left, top - cap, width, 4 * step + cap * 2, scale, parent);
             ink.frame(left, rowY(4) - cap, width, 2 * step + cap * 2, scale, parent);
             unit = commandFont(grid);
             for (unsigned i = 0; i < 6; ++i) {
                 int cy = rowY(i) + step / 2;
-                int tone = selectable(i, v) ? (parent ? (v.item == i ? 209 : 149) : 255) : (parent ? 66 : 107);
+                int tone = selectable(i, story ? View{home, create, v.latest, v.empty, 0} : v)
+                               ? (parent ? (v.item == i ? 209 : 149) : 255)
+                               : (parent ? 66 : 107);
                 const int labelX = rtl ? left + width - px(12) - int(measure(i) * unit) : left + pad;
                 text(ink, i, labelX, cy, std::max(1, unit), tone);
                 if (v.item == i)
                     ink.pointer(left + pad - px(6), main ? cursor.move(0, cy, step, ticks) : float(cy), scale, main, ticks);
+            }
+            if (story) {
+                int l = storyX(), t = rowY(create);
+                ink.frame(l, t - cap, width, 2 * step + 2 * cap, scale);
+                for (unsigned i = 0; i < 2; ++i) {
+                    unsigned id = i ? labels::storyExtra : labels::storyClassic;
+                    int cy = t + (int(i) * 2 + 1) * step / 2;
+                    text(ink, id, rtl ? l + width - px(12) - int(measure(id) * unit) : l + pad, cy, unit, 255);
+                    if (v.choice == i + 1)
+                        ink.pointer(l + pad - px(6), cursor.move(2, cy, step, ticks), scale, true, ticks);
+                }
+                int box = hintEnd - left;
+                int height = step * 2 + 2 * cap;
+                ink.frame(left, hintBottom - height, box, height, scale);
+                auto help = [&](unsigned id, int row, int size, int tone) {
+                    int font = std::max(1, std::min(px(size), int((box - px(48)) / measure(id))));
+                    text(ink, id, (w - int(measure(id) * font)) / 2,
+                         hintBottom - height + cap + step * row + step / 2, font, tone);
+                };
+                help(hint, 0, 33, 255);
+                help(labels::storyFixed, 1, 29, 193);
+                return;
             }
             if (shortcut) {
                 int size = px(26);

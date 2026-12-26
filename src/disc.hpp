@@ -32,5 +32,6 @@ public:
     void read(Extent, uint8_t*);
     Bytes load(Extent);
     Extent find(const std::string&) const;
+    const auto& members() const { return files; }
     void probe();
 };

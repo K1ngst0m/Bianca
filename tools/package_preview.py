@@ -7,24 +7,26 @@ from pathlib import Path
 import re
 import tarfile
 
+if __package__:
+    from .stage_runtime import HEADERS
+else:
+    from stage_runtime import HEADERS
+
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "Bianca-v0.1.5-preview-source"
 FILES = """
-.gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5
+.gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version
 src/disc.cpp src/disc.hpp src/main.cpp
-tools/build.py tools/dq5.py.in tools/mods.py tools/projection.py tools/rewards.hpp
+tools/import_ds.py tools/build.py tools/dq5.py.in tools/mods.py tools/bindings.hpp tools/native_bind.cpp tools/options.inc tools/options.hpp tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py
-pc/rates.hpp pc/prompts.hpp pc/confirm.hpp pc/field.hpp pc/field_link.hpp pc/field_words.hpp
-pc/menu.hpp pc/title.hpp pc/books.hpp pc/settings.hpp pc/words.hpp pc/music.hpp pc/motion.hpp
-pc/preferences.hpp pc/journal.hpp pc/journal_game.hpp pc/journal_ui.hpp
-models/pack.hpp models/pose.hpp models/adult.hpp models/field.hpp
-tools/model_pack.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_figures.cpp docs/model-mods.md
-config/keys.ini shaders/display.wgsl shaders/chain.hpp tools/crt.py
-shaders/skin.hpp tools/hd_ui.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
+tools/stage_runtime.py tools/scene_query.cpp tools/scene_data.hpp
+tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_figures.cpp docs/model-mods.md
+config/keys.ini shaders/display.wgsl tools/crt.py
+tools/hd_ui.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
 shaders/upstream/GPL-2.0.txt shaders/upstream/README.md
 shaders/upstream/fetch.py shaders/upstream/sources.lock.json
-""".split()
+""".split() + list(HEADERS)
 
 # Only these exact window captures can exceed the source file size limit.
 SHOWCASE = {
@@ -61,7 +63,7 @@ def pack():
                 for link in re.findall(r"\]\(([^)]+)\)", data.decode("utf-8")):
                     if link.startswith("https://"):
                         continue
-                    target = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(name), link.partition("#")[0]))
                     if target not in FILES:
                         raise ValueError(f"{name} links outside the kit: {link}")
                 if name == "README.md":

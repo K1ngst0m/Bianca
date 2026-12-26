@@ -7,6 +7,8 @@ usage() {
     printf '%s\n' 'Bianca · v0.1.5-preview (Linux x86-64)' \
         '  ./dq5 doctor                       Check local build requirements' \
         '  ./dq5 prepare "/path/to/disc.iso"  Build from your ISO or CHD' \
+        '  ./dq5 import-ds CARTRIDGE.nds      Install optional party chat and Debora' \
+        '  ./dq5 import-debora FOLDER          Install both local GLB field rigs' \
         '  ./dq5 list                         Show registered editions' \
         '  ./dq5 [--language ja|zh|en|ar] [--mode hd|240p|240i] [--wide] [--crt] [--fps 60|30]' \
         '  ./dq5 [--exp 1..8] [--gold 1..8] [--game-speed 1..8]' \
@@ -31,6 +33,18 @@ doctor() {
 case ${1:-} in
     doctor) doctor; exit ;;
     -h|--help|help) usage; exec python3 -B "$root/tools/dq5.py.in" --help ;;
+    import-debora)
+        [[ $# == 2 ]] || { echo "Supply a folder with the Young and Adult GLBs" >&2; exit 2; }
+        exec python3 -B "$root/tools/field_rig.py" "$2" --install "$root/.local/run/companions" ;;
+    import-ds)
+        if [[ $# != 2 || ! -f $2 || ! -r $2 ]]; then
+            echo 'Supply a readable .nds or .7z file with ./dq5 import-ds FILE' >&2
+            exit 2
+        fi
+        extras=()
+        jp="$root/.local/run/ja.path"
+        if [[ -r $jp && -r $(<"$jp") ]]; then extras+=(--jp-iso "$(<"$jp")"); fi
+        exec python3 -B "$root/tools/import_ds.py" "$2" --install "$root/.local/run/companions" "${extras[@]}" ;;
     list)
         found=0
         for lang in ja zh en ar; do

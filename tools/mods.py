@@ -10,12 +10,10 @@ from sources import fingerprint, save
 
 
 def prepare(probe, source, source_hash, folder, cache):
+    listing = subprocess.check_output([probe.with_name("native-bind"), "resources", folder])
     base = folder.resolve(strict=True)
-    if not (base / "DATA").is_dir():
-        raise ValueError("mod needs a DATA directory")
-    files = sorted(p for p in (base / "DATA").rglob("*") if p.is_file())
-    if not files:
-        raise ValueError("empty mod")
+    # Keep the established per-component sort order for existing profile hashes.
+    files = sorted(base / os.fsdecode(path) for path in listing.split(b"\0") if path)
     paths = [p.relative_to(base).as_posix() for p in files]
     listing = subprocess.check_output([probe, "--disc", source, "--locate", *paths], text=True)
     entries = []

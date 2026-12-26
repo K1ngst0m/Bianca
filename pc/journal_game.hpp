@@ -28,25 +28,23 @@ struct Events {
             unsigned step = hurry ? 32 : rate.load();
             // Advance only the reveal pen. The interpreter still handles
             // line breaks, cue waits and the player's page turn itself.
-            float pen;
-            unsigned bits = ld32(0x745a78);
-            std::memcpy(&pen, &bits, 4);
-            unsigned limit = ld16(0x745a74);
+            auto reveal = game_view().reveal();
+            float pen = reveal.pen;
+            unsigned limit = reveal.length;
             // Follow the native step including each edition's text setting.
             // Never advance while the script is holding the pen still.
             fastest = std::max(step, fastest);
             float delta = pen - previousPen;
             if (step > 1 && delta > 0 && pen >= 0 && pen < limit && limit <= 512) {
                 pen = std::min(float(limit), pen + (step >= 8 ? 512.f : delta * float(step - 1)));
-                std::memcpy(&bits, &pen, 4);
-                st32(0x745a78, bits);
+                set_reveal(pen);
             }
             previousPen = pen;
         }
         if (state == 2 && message == 1 && os::env("DQ5_SAMPLE_LOG") == "1")
             std::fprintf(stderr, "[dialogue] step %u in %llu frames, length %u\n", fastest,
-                         (unsigned long long)(g_frames - began), ld16(0x745a74));
-        if (state == 2 && message != 2 && ld8(0x745a7c))
+                         (unsigned long long)(g_frames - began), unsigned(game_view().reveal().length));
+        if (state == 2 && message != 2 && game_view().reveal().started)
             wait = 4;
         if (wait && !--wait)
             pageRequest = ++serial;
@@ -58,32 +56,33 @@ struct Events {
         if (g_frames < previous)
             reset();
         previous = g_frames;
-        const auto camera = dq5_camera(true);
+        const auto game = game_view();
+        const auto camera = game.active();
         const bool ready = books::view().page == books::game && !books::opening;
-        const unsigned state = ready ? ld16(0x7454b2) : 0;
+        const unsigned state = ready ? game.reveal().state : 0;
         speech(state);
         if (!ready) {
             stable = 0;
             return false;
         }
-        if (camera == 0x81a9a0) {
+        if (camera == bianca::Scene::battle) {
             location = "BATTLE";
             battle = true;
             stable = 0;
             return false;
         }
         std::string map;
-        if (camera == 0x81a770)
+        if (camera == bianca::Scene::world)
             map = "WORLD";
-        if (camera == 0x81b480) {
+        if (camera == bianca::Scene::field) {
             for (unsigned i = 0; i < 19; i++) {
-                auto c = ld8(0x7b7840 + i);
+                auto c = game.mapPrefix()[i];
                 if (!c)
                     break;
                 if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
                     return false;
                 map += char(c);
-                if (ld8(0x8271cc + i) != c) {
+                if (game.loadingPrefix()[i] != c) {
                     stable = 0;
                     return false;
                 }
@@ -99,7 +98,7 @@ struct Events {
             stable = 0;
         }
         changed = !last.empty() && map != last;
-        if (state || ld16(0x7451f8) || (ld32(0x7b7804) & 3) != 3) {
+        if (state || !game.canWalk()) {
             stable = 0;
             return false;
         }
@@ -122,53 +121,8 @@ struct Events {
 };
 inline Events events;
 
-// Resolve labels from this edition's own map directory. Some patch
-// editions translate only the enclosing region. Never print asset IDs.
 inline std::string place(const std::string &key) {
-    if (key.empty() || key == "BATTLE" || key == "WORLD")
-        return {};
-    auto text = [](unsigned p) {
-        std::string s;
-        if (p < 0x480000 || p >= 0x1ffffc0)
-            return s;
-        for (unsigned i = 0; i < 63; i++) {
-            unsigned c = ld8(p + i);
-            if (!c)
-                return s;
-            if (c < 32)
-                return std::string{};
-            s += char(c);
-        }
-        return std::string{};
-    };
-    bool chinese = os::env("DQ5_LANGUAGE") == "zh";
-    std::string region;
-    for (unsigned i = 0x6d28f0; i < 0x6d3a90; i += 8) {
-        auto id = text(ld32(i));
-        if (id.empty())
-            continue;
-        bool exact = id == key;
-        if (!exact && id != key.substr(0, 2) && id != key.substr(0, 2) + "out")
-            continue;
-        auto name = text(ld32(i + 4));
-        if (name.empty())
-            continue;
-        if (chinese) {
-            bool localized = true;
-            for (size_t j = 0; j < name.size(); j++)
-                if ((unsigned char)name[j] >= 128) {
-                    unsigned c = (unsigned char)name[j++];
-                    if (c < 0x88 && c != 0x81)
-                        localized = false;
-                }
-            if (!localized)
-                continue;
-        }
-        if (exact)
-            return name;
-        region = name;
-    }
-    return region;
+    return game_view().place(key, os::env("DQ5_LANGUAGE") == "zh");
 }
 
 inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
@@ -221,5 +175,32 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
         if (!automatic)
             notice(1, "Recorded");
     });
+}
+// A quick slot contains the card at capture time for comparison only.
+// A confirmed load always keeps the current writable card.
+inline bool allow_load(const fs::path &file,int slot,std::vector<uint8_t> &companion) {
+    if (!os::env("DQ5_CARD_GUARD").empty() && !g_options.memcard_path.empty()) {
+        auto &saved=companion;
+        std::vector<std::uint8_t> current;
+        const bool verified =
+            (slot < 0 ? read_whole(with_suffix(file, ".ps2"), saved) : !saved.empty()) && memory_card_image(current, true);
+        if (!verified || saved != current) {
+            static fs::path pending;
+            static std::chrono::steady_clock::time_point until;
+            const auto now = std::chrono::steady_clock::now();
+            if (file != pending || now >= until) {
+                pending = file;
+                until = now + std::chrono::seconds(6);
+                const std::string reason = verified ? "Card differs" : "Card unverified";
+                notice(slot >= 0 ? 5 : 4, reason + (slot >= 0 ? ". Select this slot again within 6s to keep your current card."
+                                                              : ". Load cancelled. F8 again within 6s loads with current card."));
+                std::fprintf(stderr, "[state] %s for %s; load cancelled, repeat within 6 seconds to keep current card.\n",
+                             reason.c_str(), os::utf8(file.filename()).c_str());
+                return false;
+            }
+            pending.clear();
+        }
+    }
+    return true;
 }
 } // namespace diary

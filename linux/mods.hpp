@@ -27,25 +27,13 @@ auto resourceIndex(const Path &disc, const Edition &ed) {
 
 string modImage(Path &disc, const Edition &ed, const Path &base, const Path &cache, bool translation = false) {
     auto files = resourceIndex(disc, ed);
-    if (fs::is_symlink(base) || fs::is_symlink(base / "DATA") || !fs::is_directory(base / "DATA"))
-        throw runtime_error("Expected a mods/DATA directory.");
     map<string, string> items;
-    for (auto &p : fs::recursive_directory_iterator(base / "DATA")) {
-        if (p.is_symlink())
-            throw runtime_error("Mod entries cannot be links.");
-        if (p.is_directory())
-            continue;
-        auto name = p.path().lexically_relative(base).generic_string();
-        if (!p.is_regular_file() || !files.contains(name) || files.at(name).second != p.file_size())
+    for (const auto &name : launch::resources(base, translation)) {
+        const auto file = base / name;
+        if (!files.contains(name) || files.at(name).second != fs::file_size(file))
             throw runtime_error("Unknown resource or wrong size: " + name);
-        if (translation && !(name.starts_with("DATA/MAP/") || name.starts_with("DATA/FIELD/") ||
-                             name == "DATA/FONT/dq5.msf" || name == "DATA/FONT/system.msd" ||
-                             name == "DATA/BTL/btldata.dat" || name == "DATA/EVENTFLAG/flaglist.tbl"))
-            throw runtime_error("Unsupported language resource: " + name);
-        items[name] = hashFile(p.path());
+        items[name] = hashFile(file);
     }
-    if (items.empty())
-        throw runtime_error("No Mod files under mods/DATA.");
     string manifest = ed.hash;
     for (auto &[name, sum] : items)
         manifest += "\n" + name + " " + sum;

@@ -240,6 +240,18 @@ static void adventure_books(int w, int h, bool wide) {
     assert(!c.hit(c.left - 1, c.top));
     assert(!selectable(create, title));
     assert(!selectable(resume, {home, create, 0, 1, 0}));
+    draw({home, create, 1, 2, 0, 0, 2}, 450);
+    assert(view().story() && !view().journal());
+    assert(!c.hit(x, c.rowY(create)));
+    assert(selectable(0, view()) && selectable(1, view()) && !selectable(2, view()));
+    const int pick = c.storyX() + c.width / 2;
+    assert(c.hit(pick, c.rowY(create) - 1) == 0);
+    assert(c.hit(pick, c.rowY(create)) == 1);
+    assert(c.hit(pick, c.rowY(create) + c.step) == 2);
+    assert(c.hit(pick, c.rowY(create) + 2 * c.step) == 0);
+    const auto extras = frame.rgba;
+    draw({home, create, 1, 2, 0, 0, 1}, 650);
+    assert(frame.rgba != extras);
     draw(title, 750);
     assert(first != frame.rgba);
     auto origin = std::make_pair(c.left, c.top);

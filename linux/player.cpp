@@ -1,6 +1,6 @@
 // Portable player entry. No shell dispatch or network access.
 #include <sys/stat.h>
-#include "rates.hpp"
+#include "options.hpp"
 #ifndef _WIN32
 #include <openssl/evp.h>
 #include <sys/file.h>
@@ -55,15 +55,14 @@ string hashFile(const Path &file) {
 #endif
 
 struct Edition {
-    string lang, name, hash;
+    string lang, name, hash, elf;
     unsigned sector;
     uintmax_t bytes;
 };
 const Edition editions[] = {
-    {"ja", "Japanese", "d878416ff6f135de5ea98ef08f2b28e94f5705c75b86d2e1f360a2c86d1864a1", 524941, 2549121024},
-    {"zh", "Chinese", "9eeebaf246322b7c2fa0d4e3999a355f67bb97a85d8f83df43286066f7b3217c", 293, 2558394368},
-    {"en", "English", "e51796e3677f6b5b96a9f3c90159d8cc2cc54d0dc607ac1ce314bffc32d2ce02", 524941, 2654199808},
-    {"ar", "Arabic", "3a73c85b79d038f6948ad09d5e8939246d9e9c3f132eab134bf9aef4abf9d55d", 524941, 3931742208ULL},
+#define EDITION(lang, name, disc, elf, sector, size) {lang, name, disc, elf, sector, size},
+#include "editions.inc"
+#undef EDITION
 };
 const Edition &identify(const string &hash) {
     for (const auto &ed : editions)
@@ -183,26 +182,17 @@ int main(int argc, char **argv) try {
     umask(0077);
     Path root = fs::canonical("/proc/self/exe").parent_path(), input, data;
 #endif
-    string frequency[3]{"1", "1", "1"};
-    string expRate = "1", goldRate = "1", speed = "1";
-    bool setup = false, boosted = false, listLanguages = false;
+    launch::Plan session;
+    bool setup = false, configured = false, listLanguages = false;
     string language;
     vector<string> options;
     for (int i = 1; i < argc; ++i) {
         string arg(argv[i]);
-        auto rate = std::find(std::begin(rates::flags), std::end(rates::flags), arg);
-        if (rate != std::end(rates::flags)) {
-            if (++i >= argc || rates::parse(argv[i]) == rates::choices.size())
-                throw runtime_error(arg + " needs 0, 0.25, 0.5, 1, 2, 4, 8, 16 or max");
-            frequency[rate - std::begin(rates::flags)] = argv[i];
-            boosted = true;
-            continue;
-        }
-        if (arg == "--exp" || arg == "--gold" || arg == "--game-speed") {
-            if (++i >= argc || string(argv[i]).size() != 1 || argv[i][0] < '1' || argv[i][0] > '8')
-                throw runtime_error(arg + " needs a whole number from 1 to 8");
-            (arg == "--exp" ? expRate : arg == "--gold" ? goldRate : speed) = argv[i];
-            boosted = true;
+        if (session.consume(arg, [&] {
+                if (++i >= argc) throw invalid_argument("Missing value for " + arg);
+                return string(argv[i]);
+            })) {
+            configured = true;
             continue;
         }
         if (arg == "--list-languages")
@@ -240,9 +230,9 @@ int main(int argc, char **argv) try {
     }
     if (!setup && !input.empty())
         throw invalid_argument("Use --prepare --game=DISC to change edition.");
-    if (listLanguages && (!language.empty() || boosted || setup || !options.empty()))
+    if (listLanguages && (!language.empty() || configured || setup || !options.empty()))
         throw runtime_error("Use --list-languages on its own or with --data.");
-    if (setup && (boosted || !options.empty() || !language.empty()))
+    if (setup && (configured || !options.empty() || !language.empty()))
         throw runtime_error("Only --game and --data are supported during setup.");
     if (!env("RECOMPLAUNCHER_DATA").empty())
         data = fromText(env("RECOMPLAUNCHER_DATA"));
@@ -362,59 +352,16 @@ int main(int argc, char **argv) try {
         return 5;
     }
     auto disc = library.slot(ed) / "disc.iso", player = library.slot(ed) / playName;
-    string mode = "native", crtPreset, layout, fps;
-    const vector<string> filters{"hyllian", "zfast-crt", "crt-beans-fast-rgb", "crt-beans-rgb", "crt-guest-advanced"};
-    bool wide = true, crt = false, full = false, r3 = false, listing = false, resume = false, keep = false;
+    bool listing = false, resume = false, keep = false;
     bool kana = false;
-    string importFrom, restore, scan = "0.72", mask = "0.5";
+    string importFrom, restore;
     Path keys, custom, mod;
-    string model;
-    auto strength = [](const string &arg) {
-        size_t n = 0;
-        double val = stod(arg, &n);
-        if (n != arg.size() || !isfinite(val) || val < 0 || val > 1)
-            throw runtime_error("Expected a strength from 0 to 1");
-        return to_string(val);
-    };
     for (size_t i = 0; i < options.size(); ++i) {
         const auto &arg = options[i];
-        if (arg == "--mode" && i + 1 < options.size())
-            mode = options[++i];
-        else if (arg == "--wide")
-            wide = true;
-        else if (arg == "--compat")
-            wide = false;
-        else if (arg == "--fps") {
-            if (!fps.empty() || i+1 == options.size())
-                throw invalid_argument("Choose one render rate, 60 or 30.");
-            fps = options[++i];
-            if (fps != "60" && fps != "30")
-                throw invalid_argument("Render rate must be 60 or 30.");
-        } else if (arg == "--ui-layout") {
-            if (!layout.empty() || i + 1 >= options.size())
-                throw invalid_argument("Choose one UI layout: wide or compat.");
-            layout = options[++i];
-            if (layout != "wide" && layout != "compat")
-                throw invalid_argument("UI layout must be wide or compat.");
-        } else if (arg == "--crt")
-            crt = true;
-        else if (arg == "--crt-preset" && i + 1 < options.size()) {
-            crtPreset = options[++i];
-            for (auto &ch : crtPreset) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-            if (crtPreset.empty()) throw runtime_error("Missing CRT preset");
-            crt = true;
-        } else if (arg == "--fullscreen")
-            full = true;
-        else if (arg == "--r3-speed")
-            r3 = true;
-        else if (arg == "--keys" && i + 1 < options.size())
+        if (arg == "--keys" && i + 1 < options.size())
             keys = fromText(options[++i]);
         else if (arg == "--crt-template" && i + 1 < options.size())
             custom = fromText(options[++i]);
-        else if (arg == "--scan" && i + 1 < options.size())
-            scan = strength(options[++i]);
-        else if (arg == "--mask" && i + 1 < options.size())
-            mask = strength(options[++i]);
         else if (arg == "--kana")
             kana = true;
         else if (arg == "--import-card-from" && i + 1 < options.size())
@@ -427,14 +374,7 @@ int main(int argc, char **argv) try {
             resume = true;
         else if (arg == "--keep-current-card")
             keep = true;
-        else if (arg == "--models" || arg == "--model") {
-            if (!model.empty() || (arg == "--model" && i+1 == options.size()))
-                throw runtime_error("Choose --models or one --model SLUG.");
-            model = arg == "--models" ? "active" : options[++i];
-            if (model.empty() || model.size() > 32 ||
-                model.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != string::npos)
-                throw runtime_error("Model names must use 1-32 lowercase letters, digits or hyphens.");
-        } else if (arg == "--mods") {
+        else if (arg == "--mods") {
             mod = data / "mods" / ed.lang;
             // A v002 installation's unqualified DATA belongs only to the original disc.
             if (ed.lang == library.primary && !fs::exists(mod / "DATA") && fs::exists(data / "mods/DATA"))
@@ -445,14 +385,8 @@ int main(int argc, char **argv) try {
         else
             throw runtime_error("Unknown argument " + arg);
     }
-    size_t preset = 0;
-    if (!crtPreset.empty()) {
-        if (!custom.empty()) throw runtime_error("Use either --crt-preset or --crt-template");
-        while (preset < filters.size() && filters[preset] != crtPreset) ++preset;
-        if (preset == filters.size()) throw runtime_error("Unknown CRT preset. See --help.");
-    }
-    if (mode != "native" && mode != "hd" && mode != "240p" && mode != "240i")
-        throw runtime_error("Invalid mode");
+    const auto display = custom.empty() ? launch::Display::standard : launch::Display::custom;
+    session.validate(display);
     if (listing && !restore.empty())
         throw runtime_error("List and restore are separate operations.");
     if (keep && !resume)
@@ -460,7 +394,7 @@ int main(int argc, char **argv) try {
     if (resume && (listing || !restore.empty()))
         throw runtime_error("Card management runs separately from the game.");
     Path save = data / "saves" / ed.lang, profile = cache / ed.lang / library.build;
-    if (!importFrom.empty() && (!pinned || pack || options.size() != 2 || boosted || importFrom == language ||
+    if (!importFrom.empty() && (!pinned || pack || options.size() != 2 || configured || importFrom == language ||
                                 !library.ready(byLanguage(importFrom))))
         throw runtime_error("Use --language TARGET --import-card-from SOURCE with two installed editions only.");
     if (pack && !mod.empty()) throw runtime_error("Turn off Mods before using a language pack.");
@@ -584,15 +518,10 @@ int main(int argc, char **argv) try {
             fs::copy_file(keys, imported);
         keys = imported;
     }
-    // The upstream card test deliberately modifies a page. It must never
-    // be inherited from a development session by a player's process.
-    unsetenv("PS2_TEST_CARD_DIRTY");
-    // Cosmetic packs never redirect the disc, card or snapshot directory.
     unsetenv("BIANCA_MODEL");
-    if (!model.empty())
-        put("BIANCA_MODEL", data / "mods" / "models" / (model + ".bmodel"));
+    if (!session.model.empty())
+        put("BIANCA_MODEL", data / "mods" / "models" / (session.model + ".bmodel"));
     put("PS2_KEYS", keys);
-    put("DQ5_CARD_GUARD", "1");
     Path newest;
     if (resume) {
         const auto states = profile / "states";
@@ -632,38 +561,12 @@ int main(int argc, char **argv) try {
 #endif
     put("PS2_EE_LIVE", profile / "ee");
     put("PS2_VU_LIVE", profile / "vu");
-    put("PS2_SPU2_KON_LATE", "1");
     put("PS2_WINDOW_TITLE", "Dragon Quest V [" + language + "]");
-    put("DQ5_FPS", fps.empty() ? "60" : fps);
-    put("DQ5_EXP_MULTIPLIER", expRate);
-    put("DQ5_GOLD_MULTIPLIER", goldRate);
-    put("DQ5_GAME_SPEED", speed);
-    for (unsigned i = 0; i < std::size(frequency); ++i) put(rates::variables[i], frequency[i]);
-    put("DQ5_BATTLE_SPEED", "1");
-    put("DQ5_R3_SPEED", r3 ? "1" : "0");
-    if (layout.empty()) unsetenv("DQ5_UI_LAYOUT");
-    else put("DQ5_UI_LAYOUT", layout);
-    put("DQ5_EXPERIMENTAL_WIDE", "1");
-    if (wide) unsetenv("DQ5_COMPAT");
-    else put("DQ5_COMPAT", "1");
-    if (mode != "native")
-        put("PS2_SCALE", mode == "hd" ? "2" : "1");
-    const bool retro = mode.starts_with("240");
-    if (mode == "240i")
-        put("PS2_PRESENT_SKIP", "0");
+    session.configure(display, [](const char *key, const string &value) { put(key, value); },
+                      [](const char *key) { unsetenv(key); });
+    const auto source = readText(custom.empty() ? root / "display.wgsl" : custom);
     auto shader = [&](bool filter) {
-        auto text = readText(custom.empty() ? root / "display.wgsl" : custom);
-        auto replace = [&](string key, string value) {
-            auto at = text.find(key);
-            if (at == string::npos)
-                throw runtime_error("Incomplete display template");
-            text.replace(at, key.size(), value);
-        };
-        replace("@CRT@", filter ? "true" : "false");
-        replace("@RETRO@", retro ? "true" : "false");
-        replace("@FIELDS@", mode == "240i" ? "true" : "false");
-        replace("@SCAN@", scan);
-        replace("@MASK@", mask);
+        auto text = session.shader(source, filter);
         auto target = profile / (filter ? "crt.wgsl" : "display.wgsl");
         writeText(target, text);
         return target;
@@ -671,13 +574,7 @@ int main(int argc, char **argv) try {
     if (!custom.empty())
         put("PS2_BLIT_SHADER", shader(false));
     put("DQ5_CRT_SHADER", shader(true));
-    put("DQ5_CRT_ON", crt ? "1" : "0");
-    put("DQ5_CRT_CUSTOM", custom.empty() ? "0" : "1");
-    put("DQ5_FIELDS", mode == "240i" ? "1" : "0");
-    put("DQ5_RETRO", retro ? "1" : "0");
-    put("DQ5_CRT_PRESET", to_string(preset));
     if (custom.empty()) put("DQ5_CRT_DIR", root / "crt");
-    else unsetenv("DQ5_CRT_DIR");
     const bool launcher = !env("RECOMPLAUNCHER_DATA").empty();
     const auto ui = game / "hd-ui";
     const auto bank = ui / (language + ".bhd");
@@ -694,7 +591,6 @@ int main(int argc, char **argv) try {
         put("BIANCA_FONT_DISC", library.slot(ed) / "disc.iso");
         put("BIANCA_FONT_LANGUAGE", language);
     }
-    put("DQ5_PC_MENU", "1");
     put("BIANCA_COMMAND_FONT", root / "fonts.bft");
     put("DQ5_LANGUAGE", language);
     put("DQ5_LANGUAGES", menu);
@@ -728,15 +624,15 @@ int main(int argc, char **argv) try {
     close(log);
 #endif
     fs::current_path(profile);
-    cerr << "Play " << language << " mode=" << mode << " wide=" << wide << " crt=" << crt
-         << " fullscreen=" << full << " r3_speed=" << r3 << endl;
+    cerr << "Play " << language << " mode=" << session.mode() << " wide=" << session.wide << " crt=" << session.filtered()
+         << " fullscreen=" << session.full << " r3_speed=" << session.r3 << endl;
 #ifdef _WIN32
     vector<Path> args = {
 #else
     vector<string> args = {
 #endif
         player,        "--disc", disc,        "--game-dir", profile,
-        "--quick-dir", profile,  "--memcard", card,         full ? "--fullscreen" : "--window"};
+        "--quick-dir", profile,  "--memcard", card,         session.full ? "--fullscreen" : "--window"};
     if (resume)
         args.insert(args.end(), {"--load-state", newest});
 #ifdef _WIN32

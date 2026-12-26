@@ -48,6 +48,23 @@ int main() {
     m::Pose pose;
     Vertex actor[] = {point(10, 12), point(14, 12), point(10, 18)};
     Vertex wall[] = {point(50, 12), point(54, 12), point(50, 18)};
+    // The statue has more faces than the bounded UV search and never
+    // moves. A half frame must reproduce even its first face exactly.
+    {
+        U material[40]{};
+        m::Pose mesh;
+        auto key = [&] { return m::identity(actor, 3, material, 7u << 16, false); };
+        U first = key();
+        mesh.add(first, actor, 3);
+        for (U i = 1; i <= 1800; ++i) {
+            actor[2].u = i;
+            assert(key() != first);
+            mesh.add(key(), wall, 3);
+        }
+        actor[2].u = 0;
+        auto *same = mesh.match(key(), actor, 3, nullptr);
+        assert(same && same[0].x == actor[0].x && same[2].y == actor[2].y);
+    }
     pose.add(10, actor, 3);
     pose.add(20, wall, 3);
     assert(pose.match(10, actor, 3, wall)->x == actor[0].x);

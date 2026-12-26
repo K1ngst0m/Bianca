@@ -33,3 +33,7 @@ __pycache__/
 *.wav
 *.vag
 *.log
+
+*.nds
+*.bchat
+*.7z

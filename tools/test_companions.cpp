@@ -1,0 +1,621 @@
+// c++ -std=c++20 -I.local/run/native/runtime/include tools/test_companions.cpp -o test_companions
+// All fixtures are synthetic. No disc, cartridge, card or graphics device needed.
+#include "../pc/companion_game.hpp"
+#include <cassert>
+#include <sstream>
+
+using namespace companions;
+
+static void milestoneOn(Story &s, Milestone id) {
+    unsigned i = unsigned(id);
+    s.banks[i / 8] |= 1 << (i % 8);
+}
+
+static void conversationTopics() {
+    using namespace bianca::detail;
+    std::vector<uint8_t> ram(0x2000000), bytes;
+    Memory m{ram};
+    SceneBank bank{m, 0x480000, {}};
+    assert(bank.set(410, "first", 120));
+    assert(bank.append(410, "second", 125));
+    assert(bank.set(411, "ambient"));
+    assert(bank.set(412, "reply", 500010));
+    assert(bank.encode(bytes));
+    assert(!SceneBank::prompt(m, 410, 0));
+    SceneBank::commit(ram.data(), bytes);
+    assert(SceneBank::prompt(m, 410, 0) == 120);
+    assert(SceneBank::prompt(m, 410, 1) == 125);
+    assert(!SceneBank::prompt(m, 410, 2));
+    assert(!SceneBank::prompt(m, 411, 0));
+    assert(!SceneBank::prompt(m, 412, 0));
+    // Earlier checkpoints and truncated indexes use the original room link.
+    ram[SceneBank::start + 12] = 1;
+    assert(!SceneBank::prompt(m, 410, 0));
+    std::memset(&ram[SceneBank::start + 12], 0, 4);
+    assert(!SceneBank::prompt(m, 410, 1));
+}
+
+static void neighborhood() {
+    using namespace bianca::detail;
+    std::vector<uint8_t> ram(0x2000000), bytes;
+    Memory m{ram};
+    constexpr unsigned origin = 0x490000;
+    constexpr char first[] = "a\0b\0";
+    std::memcpy(ram.data() + origin, first, sizeof(first));
+    SceneBank bank{m, 0x480000, {}};
+    bank.rows.emplace(6247, SceneBank::Row{0xcccc0102, origin, {}});
+    bank.rows.emplace(6538, SceneBank::Row{0xcccc0101, origin, {}});
+    bank.rows.emplace(6246, SceneBank::Row{0xcccc0101, origin, {}});
+    auto text = [](unsigned n) { return std::to_string(n); };
+    assert(!Household::neighbors(bank, "unknown", text));
+    assert(Household::neighbors(bank, "mhm1f2", text));
+    assert(bank.rows.at(6247).flags == 0xcccc0104);
+    assert(bank.rows.at(6246).offset == origin);
+    assert(bank.rows.at(6247).text == std::string("a\0b\0"
+                                                  "9873\0"
+                                                  "9887",
+                                                  13));
+    assert(bank.encode(bytes));
+    SceneBank::commit(ram.data(), bytes);
+    assert(!SceneBank::prompt(m, 6247, 1) && SceneBank::prompt(m, 6247, 2) == 9873);
+    assert(SceneBank::prompt(m, 6247, 3) == 9887 && SceneBank::prompt(m, 6538, 1) == 10380);
+    assert(!std::memcmp(ram.data() + origin, first, sizeof(first)));
+    bank.rows.at(6246).offset = unsigned(ram.size() - 1);
+    assert(!bank.follow(6246, "unreadable", 0));
+}
+
+static void realmChat() {
+    std::vector<uint8_t> ram(0x2000000);
+    Story story;
+    story.stamp.generation = 1;
+    milestoneOn(story, Milestone::secondGeneration);
+    milestoneOn(story, Milestone::floraRoute);
+    View v;
+    v.map = "town"; // The last doorway isn't the terrain.
+    v.scene = Scene::world;
+    Supplies team;
+    team.active = 3;
+    team.party.resize(3);
+    team.party[0].character = 6;
+    team.party[1].character = 7;
+    team.party[2].character = 5;
+    for (auto &p : team.party)
+        p.stats.hp = 1;
+    Library lib;
+    auto topic = [&](const char *map, unsigned actor, uint16_t id) {
+        Rule r{};
+        std::strcpy(r.map, map);
+        r.actor = actor;
+        r.era = 2;
+        r.key = r.message = id;
+        lib.topicStarts.insert(id);
+        lib.pages.emplace(id, companions::Page{{}, {id}});
+        lib.rules.push_back(r);
+    };
+    topic("world", 13, 20);
+    topic("ocean", 13, 21); // Legacy import of the second fairy visit.
+    topic("fairy", 14, 22);
+    topic("dark", 13, 31);
+    topic("dark", 14, 32);
+    topic("dark", 13, 33);
+    topic("dark", 14, 34);
+    topic("dark", 7, 35);
+    auto old = lib.rules.front();
+    old.era = 0;
+    old.actor = 3;
+    assert(old.area() == "fairy");
+    companions::Group group(lib, v, team, story, true);
+    auto visit = [&](uint8_t layer, std::initializer_list<uint16_t> expected) {
+        ram[0x818b70] = layer;
+        auto realm = bianca::detail::worldRealm({ram});
+        Director state;
+        for (auto line : expected) {
+            state.chat(lib, v, story, group, realm);
+            assert(bool(ready) == bool(line));
+            if (line)
+                assert(next.page.line == Text{line});
+            ready = false;
+        }
+    };
+    visit(0, {20});
+    visit(1, {21, 22});
+    visit(3, {21, 22});
+    visit(2, {31, 32, 35, 33, 34});
+    visit(255, {0});
+}
+
+static void family() {
+    Story story;
+    story.stamp.generation = 1;
+    milestoneOn(story, Milestone::secondGeneration);
+    milestoneOn(story, Milestone::floraRoute);
+    assert(milestone(story, 504, true) == false);
+    milestoneOn(story, Milestone::reinhartChildrenReunited);
+    assert(milestone(story, 504, true) == true);
+    View v;
+    v.map = "town";
+    v.scene = Scene::field;
+    Supplies team;
+    team.party.resize(2);
+    team.party[0].character = 6;
+    team.party[1].character = 5;
+    for (auto &p : team.party)
+        p.stats.hp = 1;
+    team.active = 1; // Only the son is present.
+    Library lib;
+    lib.unicode['?'] = 16;
+    lib.unicode['.'] = 17;
+    lib.speakers[6] = {30};
+    lib.speakers[7] = {31};
+    Story childhoodFriend;
+    milestoneOn(childhoodFriend, Milestone::biancaRoute);
+    companions::Group blond(lib, v, team, childhoodFriend, false);
+    assert(blond.face(9, 2) == 12);
+    assert(blond.face(13, 2) == 13 && blond.face(14, 2) == 16);
+    assert(blond.face(16, 0) == 19 && blond.face(17, 1) == 20);
+    assert(blond.face(18, 2) == 21 && blond.face(19, 2) == 22);
+    auto topic = [&](unsigned id, unsigned gate, unsigned trigger = 0) {
+        Rule r{};
+        std::strcpy(r.map, "town");
+        r.actor = 13;
+        r.era = 2;
+        r.key = r.message = id;
+        r.trigger = trigger;
+        r.check = 1;
+        r.a = gate;
+        lib.pages.emplace(id, companions::Page{{}, {uint16_t(id)}});
+        lib.rules.push_back(r);
+    };
+    topic(20, 236);
+    topic(21, 601);
+    topic(22, 601, 32);
+    topic(23, 65535);
+    topic(24, 601, 45);
+    lib.rules.back().period = 4;
+    v.clock = Clock{387, Clock::Phase::day, true, true};
+    for (bool debora : {false, true}) {
+        companions::Group son(lib, v, team, story, debora);
+        assert(!son.present[6] && !son.present[7]);
+        companions::Page reference{{}, {5}};
+        assert(son.fill(reference, 13) && reference.line[0] == (debora ? 31 : 30));
+        Director state;
+        auto show = [&](unsigned expected) {
+            state.chat(lib, v, story, son);
+            assert(ready && next.icon == (debora ? 15 : 14));
+            assert(son.face(14, 2) == (debora ? 18 : 17));
+            assert(next.page.line == Text{uint16_t(expected)});
+            ready = false;
+        };
+        state.trigger = 32;
+        show(debora ? 22 : 20);
+        show(debora ? 21 : 20);
+        state.trigger = 0;
+        show(debora ? 21 : 20);
+        state.trigger = 45;
+        show(debora ? 21 : 20);
+        v.clock = Clock{1380, Clock::Phase::night, false, true};
+        show(debora ? 24 : 20);
+        v.clock = Clock{387, Clock::Phase::day, true, true};
+        team.active = 2;
+        companions::Group together(lib, v, team, story, debora);
+        assert(together.present[7] == debora && together.present[6] != debora);
+        team.party[1].stats.hp = 0;
+        companions::Group fallen(lib, v, team, story, debora);
+        assert(!fallen.present[6] && !fallen.present[7]);
+        team.party[1].stats.hp = 1;
+        team.active = 1;
+    }
+}
+
+static void proposal() {
+    using Adapter = bianca::detail::BrideAdapter;
+    Story story;
+    story.stamp.generation = 1;
+    Field f;
+    f.count = 2;
+    for (auto &a : f.cast) {
+        a.attached = true;
+        a.role = Role::resident;
+        a.actor.pose.valid = true;
+        a.actor.pose.xyz[2] = 63;
+    }
+    f.cast[0].actor.model = 67;
+    f.cast[0].actor.pose.xyz[0] = -50;
+    f.cast[1].actor.model = 74;
+    f.cast[1].actor.pose.xyz[0] = -90;
+    assert(!Adapter::atChoice(story, f));
+    milestoneOn(story, Milestone::waterRing);
+    assert(Adapter::atChoice(story, f));
+    f.cast[0].attached = false;
+    assert(!Adapter::atChoice(story, f));
+    f.cast[0].attached = true;
+    milestoneOn(story, Milestone::spouseChosen);
+    assert(!Adapter::atChoice(story, f));
+
+    Adapter actor;
+    std::vector<uint8_t> ram(Adapter::size);
+    assert(!actor.chosen(ram.data()));
+    assert(costume(false, {}).empty());
+    std::array<uint8_t, 1024> colors;
+    colors.fill(180);
+    auto paint = costume(false, colors);
+    assert(paint.size() == colors.size());
+    for (unsigned i = 3; i < colors.size(); i += 4)
+        assert(uint8_t(paint[i]) == colors[i]);
+    actor.edit(ram.data(), 0x480000, paint);
+    assert(ram[0x480003] == 180);
+    actor.undo(ram.data());
+    assert(!ram[0x480003]);
+    actor.edit(ram.data(), 0x480000, paint);
+    ram[0x480003] = 3; // Memory now belongs to the next map.
+    actor.undo(ram.data());
+    assert(ram[0x480003] == 3);
+
+    // A family gate alone must never turn an existing marriage into a new one.
+    milestoneOn(story, Milestone::floraChosen);
+    assert(story.route() == Route::flora);
+    auto r = ram.data() + Adapter::record;
+    r[54] = r[56] = 5;
+    std::memcpy(r + 58, Adapter::name.data(), Adapter::name.size());
+    story.elderDaughter = actor.chosen(ram.data());
+    assert(story.route() == Route::debora && story.spouse() == Route::undecided);
+    milestoneOn(story, Milestone::floraRoute);
+    assert(milestone(story, 504, true) == false);
+    milestoneOn(story, Milestone::reinhartChildrenReunited);
+    assert(milestone(story, 504, true) == true);
+    assert(story.spouse() == Route::debora);
+    using Guest = bianca::detail::GuestActor;
+    Guest::localize(ram.data(), true);
+    assert(actor.chosen(ram.data()) && !std::memcmp(r + 58, "Debora", 7));
+    r[64] = 'h';
+    Guest::localize(ram.data(), false);
+    assert(!actor.chosen(ram.data()) && !std::memcmp(r + 58, "Deborah", 7));
+    r[64] = 0;
+    Guest::localize(ram.data(), false);
+    assert(actor.chosen(ram.data()) && !std::memcmp(r + 58, Guest::name.data(), Guest::name.size()));
+    r[56] = 4;
+    assert(!actor.chosen(ram.data()));
+}
+
+static void household() {
+    using namespace bianca::detail;
+    std::vector<uint8_t> ram(0x2000000);
+    Memory memory{ram};
+    Story story;
+    story.stamp.generation = 1;
+    constexpr unsigned code = 0x490000;
+    auto check = [&](unsigned page, unsigned question = 0, int member = -1) {
+        for (unsigned key : {0u, 4u}) {
+            for (bool missing : {false, true}) {
+                Member relative{};
+                relative.record = uint16_t(member);
+                SceneBank bank{memory, 0x510000, {}};
+                GuestEvents::Plan plan{memory, code, bank.original, {}, {}};
+                Household::conversation(
+                    plan, bank, key, story, {&relative, member < 0 ? 0u : 1u}, [&](unsigned id) {
+                        return std::string(missing && id == (page == 11417 ? 11418 : page) ? "" : "page");
+                    });
+                assert(plan.fit != missing);
+                if (missing)
+                    continue;
+                unsigned at = code + (key ? 255 : 0);
+                for (const auto &[pos, bytes] : plan.writes) {
+                    assert(pos == at);
+                    std::memcpy(ram.data() + pos, bytes.data(), bytes.size());
+                    at += bytes.size();
+                }
+                assert(at == code + (key ? 462 : 167));
+                unsigned start = plan.writes.front().first;
+                assert(memory.half(start + 10) == 33);
+                assert(memory.word(start + 12) == FamilyEvents::extra + page);
+                auto second = start + Household::follow;
+                assert(memory.half(second) == (question ? 33 : 0));
+                if (question)
+                    assert(memory.word(second + 2) == FamilyEvents::extra + question);
+            }
+        }
+    };
+    check(9876, 9880);
+    milestoneOn(story, Milestone::fireRing);
+    check(10372, 10382);
+    check(10376, 0, 2);
+    milestoneOn(story, Milestone::waterRing);
+    check(11417, 11421);
+    milestoneOn(story, Milestone::spouseChosen);
+    check(11467);
+    milestoneOn(story, Milestone::spouseJoined);
+    check(12024);
+    milestoneOn(story, Milestone::floraRoute);
+    check(12337);
+    milestoneOn(story, Milestone::secondGeneration);
+    check(24344, 24349, 5);
+    check(24339, 24349, 7);
+    milestoneOn(story, Milestone::watchtowerVictory);
+    check(24339, 24364, 6);
+    milestoneOn(story, Milestone::endingJourney);
+    check(27384);
+
+    GuestEvents::Plan visit{memory, code, 0, {}, {}};
+    FamilyEvents::introduction(visit);
+    assert(visit.fit && visit.writes.size() == 3);
+    for (const auto &[pos, bytes] : visit.writes)
+        std::memcpy(ram.data() + pos, bytes.data(), bytes.size());
+    const auto ask = code + memory.word(code + 1439);
+    assert(memory.half(ask) == 2 && memory.half(ask + 3) == FamilyEvents::introduced);
+    assert(memory.word(ask + 5) == 1443);
+    const auto prompt = ask + 15;
+    assert(memory.half(prompt) == 34 && memory.word(prompt + 20) == prompt - code);
+    const auto yes = code + memory.word(prompt + 2);
+    assert(memory.half(yes + 18) == 9 && memory.half(yes + 21) == FamilyEvents::introduced);
+    assert(memory.word(yes + 25) == 1443);
+}
+
+static void resident(bool boat, bool remarks = false) {
+    using Events = bianca::detail::GuestEvents;
+    using Actor = bianca::detail::GuestActor;
+    std::vector<uint8_t> ram(0x2000000);
+    bianca::detail::Memory m{ram};
+    auto put = [&](unsigned at, unsigned value) { std::memcpy(ram.data() + at, &value, 4); };
+    constexpr unsigned code = 0x490000, archive = 0x500000, total = 40;
+    put(archive, 0x4144534d);
+    put(archive + 8, total);
+    put(archive + 12, archive + 16);
+    for (unsigned i = 0; i < total; ++i) {
+        auto row = archive + 16 + 12 * i;
+        put(row, (boat ? 9 : 6188) + i);
+        put(row + 8, archive + 1024 + i * 128);
+    }
+    Library lib;
+    lib.glyphs.resize(17);
+    lib.glyphs[16].sjis = 'a';
+    for (unsigned id : {184, 187, 261, 264})
+        lib.pages[id].line = {16};
+    for (unsigned id = 11426; id <= 11459; ++id)
+        lib.pages[id].line = {16};
+    auto lines = sceneText(lib, boat, true);
+    assert(lines.size() == (boat ? 4 : 23));
+    if (remarks)
+        for (unsigned id : {11461u, 11462u, 11496u, 11497u, 11498u})
+            lines.emplace(id, "extra");
+    lib.pages.erase(261);
+    assert(sceneText(lib, true, true).empty());
+    Events::Plan plan{m, code, archive, {}, {}};
+    assert(plan.dialogue(lines, boat));
+    if (boat)
+        Events::crossing(plan);
+    else
+        Events::reception(plan);
+    assert(plan.fit);
+    auto hook = code + (boat ? 1674 : 8878);
+    put(Actor::program, code);
+    Actor actor{code, 0, 0, 74, boat ? Events::child : Events::adult, 0, {}, std::move(plan.writes)};
+    unsigned args[8]{};
+    assert(actor.take(m, args) && args[2] == actor.key);
+    assert(!actor.take(m, args));
+    // Neither a queued request nor a failed construction may redirect execution.
+    actor.bound(ram.data());
+    assert(!m.word(hook) && !m.word(archive + 1024));
+    put(Actor::registry + 17256, 1);
+    put(0x7fb7b8, 1);
+    put(Actor::registry + 144, actor.key);
+    put(Actor::registry + 148, actor.model);
+    put(0x7b7880, 0x9363a0);
+    actor.bound(ram.data());
+    assert(actor.changes.empty() && m.half(hook) == 4 && m.word(hook + 2) == (boat ? 293 : 620));
+    if (!boat) {
+        assert(m.half(code + Events::offer) == 21);
+        assert(m.word(code + 8975) == Events::split);
+        assert(m.word(code + Events::split + 20) == Events::engaged);
+        assert(!m.word(code + 8982) && !m.word(code + 9824));
+        if (remarks) {
+            auto pc = m.word(code + 9186);
+            assert(m.half(code + 9184) == 4 && pc >= 780 && pc + 30 <= 892);
+            assert(m.half(code + pc) == 33 && m.word(code + pc + 2) == 7307);
+            for (unsigned id : {11496u, 11497u, 11498u}) {
+                pc += 6;
+                assert(m.half(code + pc) == 33 && m.word(code + pc + 2) == plan.keys.at(id));
+            }
+            assert(m.half(code + pc + 6) == 4 && m.word(code + pc + 8) == 9190);
+        } else {
+            assert(!m.word(code + 9184));
+        }
+    }
+    lines.begin()->second.assign(769, 'x');
+    Events::Plan bad{m, code, archive, {}, {}};
+    assert(!bad.dialogue(lines, boat) && bad.writes.empty());
+}
+
+static void growth() {
+    std::array<uint8_t, 3600> levels{};
+    for (unsigned i = 1; i <= 99; ++i) {
+        unsigned xp = i * (i - 1) / 2;
+        std::memcpy(levels.data() + i * 36, &xp, 4);
+        for (unsigned j : {12, 14, 4, 6, 32, 8, 10})
+            levels[i * 36 + j] = uint8_t(i + j);
+    }
+    Growth curve;
+    assert(curve.load(bianca::detail::Progression::differences(levels)));
+    for (unsigned i = 1; i <= 99; ++i)
+        assert(curve.threshold(i) == i * (i - 1) / 2);
+    auto hp = curve.gain(10, Attribute::hp, 22, 0);
+    assert(hp && hp->nominal == 1 && hp->reference == 23);
+}
+
+static void wardrobe() {
+    using W = bianca::detail::Wardrobe;
+    using Actor = bianca::detail::GuestActor;
+    std::vector<uint8_t> buf(0x2000000);
+    auto ram = buf.data();
+    bianca::detail::Memory m{buf};
+    auto put = [&](unsigned addr, unsigned n) { std::memcpy(ram + addr, &n, 4); };
+    constexpr unsigned base = 0xa00020;
+    put(W::pointer, base);
+    put(W::pointer - 4, base - 32);
+    put(W::pointer + 4, base + W::count * W::stride);
+    put(base - 32, 0x52504d49);
+    put(Actor::record + 54, 5 + 65536u * 5);
+    put(base + W::prototype[0] * W::stride + 72, 44);
+    W::fallback(ram);
+    assert(m.word(W::pointer) == base);
+    std::memcpy(ram + Actor::record + 58, Actor::name.data(), Actor::name.size());
+    put(W::stamp + 2, 42);
+    W::fallback(ram);
+    assert(m.word(W::pointer) == base);
+    put(W::stamp + 2, 0);
+    W::fallback(ram);
+    assert(W::active(m) && W::limit(m) == 264);
+    assert(m.word(W::data + W::count * W::stride + 72) == 44);
+    assert(m.word(W::data + W::count * W::stride + 64) == 32);
+    assert(m.word(base + W::prototype[0] * W::stride + 64) == 0);
+    constexpr unsigned goods = 0x6b53f0 + W::sundries * 11, extra = W::shelf + 12;
+    put(goods, 10 + (6 << 8) + (2 << 16));
+    for (unsigned i = 0; i < 6; ++i) {
+        ram[goods + 3 + i] = 20 + i;
+        ram[W::shelf + 2 * i] = 20 + i;
+    }
+    W::stock(ram, W::sundries);
+    assert(m.word(extra) == 0); // A card loaded without the cartridge.
+    put(W::stamp + 8, 0xb00000);
+    W::stock(ram, W::sundries + 1);
+    assert(m.word(extra) == 0);
+    ++ram[W::shelf];
+    W::stock(ram, W::sundries);
+    assert(m.word(extra) == 0);
+    --ram[W::shelf];
+    put(extra, 91);
+    W::stock(ram, W::sundries);
+    assert(m.word(extra) == 91);
+    put(extra, 0);
+    W::stock(ram, W::sundries);
+    W::stock(ram, W::sundries);
+    assert(m.word(extra) == 263 && m.half(W::shelf + 10) == 25 && !m.bytes[goods + 9]);
+    {
+        constexpr unsigned window = 0x73087c, context = W::shop, qty = context + 4758;
+        put(context + 4752, W::shelf);
+        put(context + 4680, window);
+        put(context + 4756, 2);
+        put(window + 2160, 6);
+        for (unsigned i = 0; i < 6; ++i)
+            ram[qty + 2 * i] = i + 1;
+        put(qty + 12, 0x12345678);
+        auto select = [&](unsigned row) {
+            put(window + 2164, row);
+            auto r = W::scroll(ram, context, row);
+            assert(m.half(window + 2164) == r && m.word(qty + 12) == 0x12345678);
+            return m.half(m.word(context + 4752) + 2 * r);
+        };
+        for (unsigned i = 0; i < 6; ++i)
+            assert(select(i) == 20 + i);
+        assert(m.half(qty) == 2 && m.half(qty + 10) == 1);
+        assert(select(5) == 263);
+        ram[qty + 10] = 9;
+        assert(select(0) == 20 && m.half(qty) == 1 && m.half(qty + 10) == 6);
+        assert(select(5) == 263 && m.half(qty + 10) == 9);
+        for (int i = 4; i >= 0; --i)
+            assert(select(i) == 21 + i);
+        assert(select(0) == 20 && m.word(context + 4752) == W::shelf);
+        put(window + 2160, 1);
+        assert(select(5) == 25 && m.word(context + 4752) == W::shelf);
+        put(window + 2160, 6);
+        put(context + 4756, 5);
+        assert(select(5) == 25 && m.word(context + 4752) == W::shelf);
+    }
+    put(W::stamp + 8, 0);
+    unsigned bag = Actor::record + 264;
+    put(bag, 58u + (87u << 16));
+    put(bag + 4, 120u + (140u << 16));
+    put(bag + 8, 147u);
+    W::equip(ram);
+    assert(m.half(bag) == 260 && m.half(bag + 2) == 262 && m.half(bag + 4) == 140 && m.half(bag + 6) == 147);
+    put(Actor::record + 58, 0);
+    W::fallback(ram);
+    assert(!W::active(m) && m.word(W::pointer) == base && m.half(bag) == 260);
+    assert(!W::spell(0) && W::spell(31) == 48 && W::spell(5) == 16);
+}
+
+static void sharedCostume() {
+    using Events = bianca::detail::GuestEvents;
+    std::vector<uint8_t> ram(0x2000000);
+    bianca::detail::Memory m{ram};
+    auto put = [&](unsigned at, uint32_t x) { std::memcpy(ram.data() + at, &x, sizeof(x)); };
+    constexpr unsigned follower = 0x9363a0, dancer = follower + 656;
+    constexpr unsigned material = 0x900000, texture = 0x1300000;
+    put(0x7fb7b8, 2);
+    put(material + 84, texture);
+    put(texture, 0x43505854);
+    for (unsigned i : {0u, 1u}) {
+        unsigned a = Events::player + 992 * i, n = follower + 656 * i;
+        put(a - 640, n);
+        put(a + 288, 74);
+        put(a + 296, i);
+        put(n - 10, 2);
+        put(n + 436, material);
+        put(n + 440, 0x1200000 + i * 0x5000);
+        put(n + 464, 39);
+        put(n + 500, 0x3f800000);
+    }
+    auto palette = bianca::detail::companionHash(m.bytes.subspan(texture + 0x41c0, 1024));
+    auto draw = [&] { return Events::drawNode(m, 74, 39, palette); };
+    assert(!draw());
+    put(follower + 496, 0x3f800000);
+    put(follower + 500, 0);
+    assert(draw() == dancer);
+    put(dancer - 10, 0);
+    assert(!draw());
+    put(follower + 496, 0);
+    put(follower + 500, 0x3f800000);
+    assert(draw() == follower);
+    put(Events::player + 296, 1);
+    assert(!draw());
+}
+
+static void storyChoice() {
+    using namespace bianca::detail;
+    std::vector<uint8_t> ram(Adventure::address + 2, 0xff);
+    auto *p = ram.data();
+    auto &bits = ram[Adventure::address];
+    for (unsigned old = 0; old < 256; ++old) {
+        for (auto mode : {Adventure::classic, Adventure::remaster, Adventure::debora}) {
+            bits = uint8_t(old);
+            Adventure::set(p, mode);
+            Adventure::set(p, mode);
+            assert(Adventure::read(p) == mode);
+            assert(((bits ^ old) & ~Adventure::mask) == 0);
+            assert(ram[Adventure::address - 1] == 0xff && ram.back() == 0xff);
+        }
+    }
+    auto *person = p + GuestActor::record;
+    std::memset(person, 0, 348);
+    person[54] = person[56] = 5;
+    std::memcpy(person + 58, "Debora", 7);
+    for (auto mode : {Adventure::classic, Adventure::remaster}) {
+        Adventure::set(p, mode);
+        assert(!GuestActor::saved({ram}));
+    }
+    Adventure::set(p, Adventure::debora);
+    std::memcpy(person + 58, "Custom", 7);
+    GuestActor::localize(p, false);
+    assert(GuestActor::saved({ram}) && !std::memcmp(person + 58, "Custom", 7));
+    Adventure::set(p, Adventure::unmarked);
+    assert(!GuestActor::saved({ram}));
+    std::memcpy(person + 58, "Debora", 7);
+    assert(GuestActor::saved({ram}));
+}
+
+int main() {
+    storyChoice();
+    sharedCostume();
+    wardrobe();
+    std::istringstream incomplete("B5TALK01");
+    assert(!Library{}.load(incomplete));
+    conversationTopics();
+    neighborhood();
+    realmChat();
+    family();
+    proposal();
+    household();
+    resident(true);
+    resident(false);
+    resident(false, true);
+    growth();
+}

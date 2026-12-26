@@ -33,27 +33,15 @@ static string keyName(const string &s, unsigned limit) {
     }
     return out;
 }
-static void writeLine(unsigned a, const string &text) {
-    // The game reserves 64 bytes for each of the first twelve rows.
-    // Drop an invalid line whole rather than splitting a double-byte glyph.
-    if (text.size() >= 64) {
-        st8(a, 0);
-        return;
-    }
-    static const bool english = os::env("DQ5_LANGUAGE") == "en";
-    for (unsigned char c : text)
-        st8(a++, english && c == ' ' ? 0xaf : c);
-    st8(a, 0);
-}
 enum class Page { root, picture, boost, keys, confirm, records };
 struct Session {
     Page page = Page::root, parent = Page::root;
     int origin = 0, offset = 0;
     C confirm = C::none;
-    unsigned window = 0;
+    bianca::native::Window window{};
     std::uint64_t touched = 0, until = 0;
     bool direct = false, cue = false;
-    void select(int index) { st16(window + 0x874, index); }
+    void select(int index) { window.select(index); }
     void send(C choice, int step = 1) {
         if (command == C::none) {
             argument = step;
@@ -76,7 +64,7 @@ struct Session {
             page = Page::root;
         }
     }
-    bool update(unsigned w, bool init) {
+    bool update(bianca::native::Window w, bool init) {
         std::lock_guard guard(lock);
         if (init || w != window || !active) {
             *this = {};
@@ -88,9 +76,9 @@ struct Session {
         touched = frame_count();
         until = 0;
         const auto &v = values;
-        const int row = ld16(w + 0x874);
-        const unsigned edge = init ? 0 : ld32(0x9cdaf0 + 84);
-        const unsigned repeat = init ? 0 : ld32(0x9cdaf0 + 88);
+        const int row = w.row();
+        const unsigned edge = init ? 0 : w.edge();
+        const unsigned repeat = init ? 0 : w.repeat();
         const bool ok = edge & 0x3402;
         const int step = repeat & 0x80080 ? -1 : (repeat & 0x20020 || ok) ? 1 : 0;
         constexpr int batch = 8;
@@ -101,7 +89,7 @@ struct Session {
             select(origin);
         } else if (direct || (edge & 0xc100)) {
             if (direct)
-                st32(0x9cdaf0 + 84, 0x4000);
+                w.press(0x4000);
             if (direct || page == Page::root)
                 handled = false;
             else
@@ -204,7 +192,7 @@ struct Session {
                 text.append(std::max(1, (english ? 13 : arabic ? 10 : 7) - cells), ' ');
                 text += value;
             }
-            writeLine(window + 0x108 + 64 * rows++, text);
+            window.line(rows++, text);
         };
         auto yesno = [](bool x) { return (x ? on : off).text(); };
         auto times = [](int n) { return std::to_string(n) + "x"; };
@@ -299,15 +287,10 @@ struct Session {
             line(back.text());
             break;
         }
-        writeLine(window + 0x8b4, heading->text());
+        window.title(heading->text());
         // Match the disc's 22-pixel line height and title/border insets.
-        st16(window + 0x862, 288);
-        st16(window + 0x864, 38 + 22 * rows);
-        st16(window + 0x866, 38 + 22 * rows);
-        st16(window + 0x86c, 206);
-        st16(window + 0x86e, 92);
-        st16(window + 0x870, rows);
-        if (ld16(window + 0x874) >= rows)
+        window.layout(206,92,288,38+22*rows,rows);
+        if (window.row() >= unsigned(rows))
             select(0);
     }
 };
@@ -328,40 +311,3 @@ static void tick() {
     }
 }
 } // namespace field
-
-extern "C" bool dq5_tactics(unsigned pc) {
-    using namespace ps2;
-    using namespace field;
-    if (!books::enabled() || ld32(0x7058e8) != 0x9cdaf0)
-        return false;
-    if (pc == 0x4e6a04) {
-        bool keep = session.cue;
-        session.cue = false;
-        return keep;
-    }
-    const int depth = ld16(0x7451f8);
-    if (pc == 0x4e69c8 || pc == 0x4e11b0) {
-        auto w = ld32(0x745240);
-        if (depth != 3 || ld16(0x7451fe) != 40 || w < 0x720000 || w > 0x740000)
-            return false;
-        return session.update(w, pc == 0x4e11b0);
-    }
-    // Drive the original field command handlers. Never push a task during
-    // battle, dialogue, or a cutscene where the game disallows the menu.
-    if (!session.until || frame_count() > session.until)
-        return false;
-    if (pc == 0x4dd4ec)
-        return depth == 0;
-    if (pc != 0x4dd638 && pc != 0x4e10d4)
-        return false;
-    const bool root = pc == 0x4dd638;
-    if (depth != (root ? 1 : 2) || ld16(0x7451f8 + 2 * depth) != (root ? 1 : 7))
-        return false;
-    auto w = ld32(root ? 0x74522c : 0x745230);
-    if (w < 0x720000 || w > 0x740000 || ld16(w + 0x870) != (root ? 6 : 7))
-        return false;
-    st16(w + 0x874, root ? 5 : 6);
-    if (!root)
-        session.until = 0;
-    return true;
-}

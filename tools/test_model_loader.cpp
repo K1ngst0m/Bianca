@@ -29,15 +29,16 @@ int main() {
     for (size_t i = vertex; i < face; i += 16) good[i + 5] = good[i + 12] = one;
     good[vertex + 16] = good[vertex + 33] = one;
     good.insert(good.end(), {0, 1, 2, 0, 1, 1, 0xff00ffff});
-    auto test = [&](const std::vector<Word> &words, bool valid) {
+    auto test = [&](const std::vector<Word> &words, bool valid, Word target = adultNormal) {
         {
             std::ofstream out(file, std::ios::binary);
             out.write(reinterpret_cast<const char *>(words.data()), words.size() * 4);
             if (!out) throw std::runtime_error("Cannot write fixture");
         }
         std::vector<Word> table{42};
-        load(file, table);
-        bool accepted = mesh.target == adultNormal && mesh.points.size() == 3 && mesh.faces.size() == 1 &&
+        load(file, table, mesh, target);
+        bool accepted = mesh.target == target && mesh.colors.size() == (target == adultNormal ? 0u : 3u) &&
+                        mesh.points.size() == 3 && mesh.faces.size() == 1 &&
                         table.size() == 14 && table[1] == good.back() && table[2] == 1 && table[3] == 1 &&
                         table[4] == 1;
         bool rejected = !mesh.target && mesh.points.empty() && mesh.faces.empty() && table.size() == 1;
@@ -72,6 +73,22 @@ int main() {
     copy = good;
     copy.push_back(0);
     test(copy, false);
+    test(good, true);
+    // Painted targets have their own identity, vertex colors and version.
+    copy = good;
+    copy[1] = 0x3230444f;
+    copy[2] = deboraYoung;
+    copy.insert(copy.begin() + face, 3, 0xffffffff);
+    test(copy, true, deboraYoung);
+    test(copy, false, deboraAdult);
+    test(copy, false);
+    copy[2] = deboraAdult;
+    test(copy, true, deboraAdult);
+    copy[3] = 2;
+    test(copy, false, deboraAdult);
+    copy[3] = 1;
+    copy.erase(copy.begin() + face);
+    test(copy, false, deboraAdult);
     test(good, true);
     std::cout << "Model validation and atlas rollback passed\n";
 }

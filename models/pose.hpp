@@ -66,7 +66,8 @@ struct Camera {
 
 // The target adapter owns the landmark selection. Everything below works
 // in the author's normalized rest space with the same 21 joint hierarchy.
-inline bool skin(const Pose &pose, const Camera &cam, std::vector<Vertex> &out) {
+inline bool skin(const Pose &pose, const Camera &cam, std::vector<Vertex> &out, const Mesh &rig = mesh,
+                 bool stone = false) {
     constexpr int parent[] = {-1, 0, 1, 2, 3, 4, 3, 6, 7, 3, 9, 10, 1, 12, 13, 1, 15, 16, 3, 18, 1};
     auto &r = pose.axes;
     Vec shift[21];
@@ -74,14 +75,14 @@ inline bool skin(const Pose &pose, const Camera &cam, std::vector<Vertex> &out) 
     for (int i = 0; i < 21; ++i) {
         if (!(r[i].x.dot(r[i].x) > .99f && r[i].y.dot(r[i].y) > .99f && r[i].z.dot(r[i].z) > .99f)) return false;
         if (i == 0) continue;
-        Vec pivot = mesh.pivot[i] * pose.scale;
+        Vec pivot = rig.pivot[i] * pose.scale;
         shift[i] = shift[parent[i]] + r[parent[i]] * pivot - r[i] * pivot;
     }
 
     float bottom = 1e30f;
-    out.resize(mesh.points.size());
+    out.resize(rig.points.size());
     for (size_t i = 0; i < out.size(); ++i) {
-        const Point &in = mesh.points[i];
+        const Point &in = rig.points[i];
         Vec p{}, n{};
         for (int j = 0; j < 4; ++j) {
             if (!in.weight[j]) continue;
@@ -91,13 +92,29 @@ inline bool skin(const Pose &pose, const Camera &cam, std::vector<Vertex> &out) 
         }
         bottom = std::min(bottom, p.dot(cam.up));
         auto &g = out[i];
+        // Model materials use perspective STQ, leaving integer U free to
+        // identify this vertex across poses, even on mirrored UV islands.
+        g.u = static_cast<Word>(i);
         // Carry the camera-space normal through the interpolated color.
         n = unit(n) * 126 + Vec{128, 128, 128};
         g.r = static_cast<unsigned char>(n.x);
         g.g = static_cast<unsigned char>(n.y);
         g.b = static_cast<unsigned char>(n.z);
+        if (!rig.colors.empty()) {
+            auto color = rig.colors[i];
+            g.r = color;
+            g.g = color >> 8;
+            g.b = color >> 16;
+        }
         g.a = 128;
+        // The statue has no fog. Use the spare interpolant for the
+        // stone relief, keeping the original painted vertex tint intact.
         g.f = cam.brightness;
+        if (stone) {
+            Vec normal = (n - Vec{128, 128, 128}) * (1.f / 126);
+            float light = std::clamp(normal.dot(Vec{-0.38f, 0.77f, 0.5f}), 0.f, 1.f);
+            g.f = static_cast<unsigned char>(light * 255.f);
+        }
         g.s = p.x;
         g.t = p.y;
         g.q = p.z;
@@ -114,8 +131,8 @@ inline bool skin(const Pose &pose, const Camera &cam, std::vector<Vertex> &out) 
         g.y = Word(std::round(y));
         g.z = Word(std::round(z));
         g.q = q;
-        g.s = mesh.points[i].u * q;
-        g.t = mesh.points[i].v * q;
+        g.s = rig.points[i].u * q;
+        g.t = rig.points[i].v * q;
     }
     return true;
 }

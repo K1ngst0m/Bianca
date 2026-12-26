@@ -24,7 +24,7 @@ bash tools/ui-fonts.sh .local/run/hd-ui
 ./dq5
 ```
 
-After upgrading, repeat preparation for each language to rebuild its runtime menu. The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
+After upgrading, repeat preparation for each language. The launcher checks the build version, disc and executable before play. If preparation is incomplete, you can still inspect the disc and manage card backups. The first build downloads pinned dependencies and can take several minutes. You can retry after an interruption. The original disc is opened read-only. CHDs expand locally. Keep the ISO in place and repeat preparation if you move it. Each recognized disc gets a language shortcut after a full SHA-256 check.
 
 Use `./dq5 prepare` once per disc. Choose a language below for the first launch. Later, `./dq5` follows the last windowed selection. Under **F1 → Language**, use Left or Right, then Enter to select the next launch or Esc to cancel. Save and quit normally. Each edition uses its own executable, resources and saves.
 
@@ -39,6 +39,38 @@ The source launcher uses registered files in place. To use the card import, lang
 ```
 
 Run `./dq5 help` to see the full option list. Windowed play uses widescreen in supported scenes. Use `--compat` for 4:3. Press Tab to skip supported intros, Enter to confirm and F11 to toggle full screen.
+
+## Optional DS content
+
+Prepare your PS2 disc first. Install Pillow, Fontconfig and a Japanese font such as Noto Sans CJK JP. For a 7z archive, install `7z` or extract the .nds file yourself.
+
+```sh
+./dq5 import-ds "path/to/cartridge.nds"
+./dq5
+```
+
+Import once per cartridge. The Japanese edition supplies Japanese text and the US edition supplies English. If you install both, the Japanese PS2 game uses Japanese and the other editions use English. The importer also matches NPC conversations when the original Japanese PS2 ISO is registered. If you add that disc later, repeat the import to update those links.
+
+Choose **New adventure** to pick a story for that log. **Classic** keeps the PS2 story. **Remaster** adds Party Chat and extra scenes from the DS edition. Both keep the PC display and gameplay options. You can cancel before naming the hero. Once saved, the choice stays with that adventure, including copies.
+
+Without a DS library the game skips this question. Older logs keep the original story unless you already married Debora in an earlier build. Keep the library installed to continue an enhanced adventure.
+
+- **Party Chat** — Press **T** or click the **left stick** while walking. Try it after talking to a villager. Confirm to advance, or cancel to close. The active party, location, time and story affect who responds. Some DS events have no matching trigger and the party may stay quiet.
+- **First meeting** — Look for Debora on the ship and at the gathering in Mostroferrato. Talk to her upstairs as the story progresses. If you imported a cartridge before build 39, repeat the import once to add the new scenes.
+- **Proposal** — After returning the Water Ring, walk up to Debora, Flora (Nera) or Bianca and use Talk. Debora stands on the far left. You can back out at either question and talk to someone else.
+- **Saves** — Keep a separate log before proposing if you want to try another path. New logs record your choice of spouse independently of her name. Older logs still use Debora's original name to recognize her.
+
+Debora has her own proposal, wedding dialogue and family scenes. Her portrait, party chat, growth, spells and equipment rules come from the cartridge. The children inherit her hair color. Revisit her family after the wedding. Without local models, she wears a [costume](pc/bride.hpp) on the original animated rig. Scenes without a matching DS event keep the PS2 script.
+
+For custom field models, run `./dq5 import-debora FOLDER` with both `Debora-Young.glb` and `Debora-Adult.glb`. Use a painted, unlit mesh on the [21 named joints](docs/model-mods.md), one embedded PNG, vertex colors and inverse binds, Y up and +Z forward. Both ages follow their own in-game actors. Only the childhood and adult field outfits change. Remove the two `debora-*.bmodel` files from the companions folder to revert. The models are private and optional.
+
+The importer reads verified dumps and writes private files under `.local/run/companions/`. Keep those files local. To choose a library explicitly, set `BIANCA_DS` to its absolute path. This example pairs English Party Chat with the Japanese game.
+
+```sh
+BIANCA_DS="$PWD/.local/run/companions/en.bchat" ./dq5 --language ja
+```
+
+For a custom font or a standalone output file, see `python3 tools/import_ds.py --help`.
 
 ## Character models
 
