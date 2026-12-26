@@ -32,6 +32,24 @@ class ArabicUI(unittest.TestCase):
         for offset, letter in enumerate("\u062c\u062c\u062d\u062d\u062e\u062e"):
             self.assertEqual(read(0xE865 + offset), letter)
 
+    def test_compact_inventory_and_roster(self):
+        forms = dict(arabic.forms())
+
+        def logical(*cells):
+            # The compact cells are stored in visual order.
+            value = "".join(forms[c] for c in reversed(cells))
+            return unicodedata.normalize("NFKC", value).replace("\u200d", "")
+
+        self.assertEqual(logical(0xE4DF, 0xE4F7, 0xE464, 0xE4C2),
+                         logical(0xE454, 0xE452, 0xE4B5, 0xE499, 0xE464, 0xE4C2))
+        self.assertEqual(logical(0xE568, 0xE4A8, 0xE4F3, 0xE4F4),
+                         "\u0628\u0648\u0631\u0648\u0646\u063a\u0648")
+        self.assertEqual(forms[0xE4CF], forms[0xE85E])
+        self.assertEqual(forms[0xE4CF], "\u0628\u064a\u200d")
+        self.assertEqual(forms[0xE4F4], forms[0xE84F])
+        self.assertEqual(forms[0xE4EC] + "\u200d", forms[0xE84D])
+        self.assertTrue(forms[0xE4F7].endswith("\u200d"))
+
     def test_connected_masks(self):
         try:
             cells = {key: ink for key, ink, _ in arabic.game_masks()}
