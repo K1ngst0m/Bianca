@@ -14,7 +14,20 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 - **Linux and Steam Deck** · Extract the tar.zst and open `dq5` to select your disc.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Recomps**, then choose **Set Up** and **Play**.
 
-[Add your own US or Japanese DS copy](PLAY.md#optional-ds-content) for Party Chat and extra scenes in new adventures.
+## Optional DS features
+
+[Add your US or Japanese DS game](PLAY.md#optional-ds-content) and choose **Remaster** when you start a new adventure.
+
+- Meet **Debora** on the opening voyage. Later, you can choose her, Bianca or Nera as your bride.
+- Press **T** or click the **left stick** for **Party Chat** as you explore.
+
+<table>
+  <tr>
+    <td width="33%"><a href="docs/showcase/ds-voyage.png"><img src="docs/showcase/ds-voyage.png" alt="Young Debora boarding the ship" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/ds-brides.png"><img src="docs/showcase/ds-brides.png" alt="Debora, Nera and Bianca together in Mostroferrato" width="100%"></a></td>
+    <td width="33%"><a href="docs/showcase/ds-party-chat.png"><img src="docs/showcase/ds-party-chat.png" alt="Debora sharing her thoughts by the river in Party Chat" width="100%"></a></td>
+  </tr>
+</table>
 
 ## Supported languages
 
