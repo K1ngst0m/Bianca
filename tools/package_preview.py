@@ -13,7 +13,7 @@ else:
     from stage_runtime import HEADERS
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.2.0-source"
+NAME = "Bianca-v0.2.1-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version
 src/disc.cpp src/disc.hpp src/main.cpp
