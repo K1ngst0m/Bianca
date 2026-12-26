@@ -38,7 +38,53 @@ static void draw(U bp, U x) {
     if (x == 16) assert(std::bit_cast<float>(sample[4]) == 13.f);
 }
 
+static void dialogue(bool hd) {
+    m::reset();
+    U setup[40]{}, rec[28]{}, out[28]{};
+    setup[0] = 2;
+    setup[2] = 8;
+    setup[10] = 511u << 16;
+    setup[11] = 447u << 16;
+    setup[12] = 0x3f6c;
+    setup[14] = 20;
+    setup[15] = 0x505;
+    rec[1] = 1 | (hd ? 32784u << 16 : 0u);
+    const auto letter = [&](U x, U y, U mask) {
+        Vertex v[] = {point(x, y), point(x + 16, y + 23)};
+        rec[2] = x | (y << 16);
+        rec[3] = (x + 15) | ((y + 22) << 16);
+        rec[4] = std::bit_cast<U>(float(x) - 3.5f);
+        rec[5] = std::bit_cast<U>(float(y));
+        rec[6] = std::bit_cast<U>(18.f);
+        rec[7] = std::bit_cast<U>(27.f);
+        rec[25] = hd ? mask : 0;
+        assert(m::sample(out, rec, setup, v, 0, 0, 2, true, false));
+    };
+
+    draw(0, 10);
+    letter(45, 321, 4096);
+    letter(54, 321, 8192);
+    // The first glyph has fallen outside a 64-entry search, but its
+    // neighbour and the end of the growing third line are still in it.
+    for (U i = 0; i < 63; ++i)
+        letter(45 + 9 * (i % 32), 351 + 30 * (i / 32), 8192);
+    draw(4096, 10);
+    setup[1] = 4096;
+    letter(45, 321, 4096);
+    assert(out[4] == rec[4] && out[5] == rec[5]);
+    letter(45 + 9 * 31, 381, 8192); // next copy of the same letter
+    assert(out[4] == rec[4] && out[5] == rec[5]);
+    letter(54, 315, 8192);
+    assert(out[4] == rec[4] && std::bit_cast<float>(out[5]) == 318.f);
+    if (hd) {
+        letter(45, 315, 12288); // another letter at the old column
+        assert(out[5] == rec[5]);
+    }
+}
+
 int main() {
+    dialogue(false);
+    dialogue(true);
     // A 1/4096-grid UV can straddle a half step on the old 512 grid.
     const float u = 451.f / 1024;
     assert(m::uv(u - 1e-7f) == m::uv(u + 1e-7f));

@@ -244,8 +244,7 @@ inline U identity(const Vertex *p, int n, const U *setup, U tag, bool fst) {
         }
     }
     if (n == 2) {
-        // Glyphs share atlas coordinates. Keep different text layers,
-        // glyph uploads and their drop shadows separate.
+        // Keep sprite layers and their drop shadows separate.
         key = mix(mix(key, p[1].z), setup[12]);
         key = mix(mix(key, p[1].x - p[0].x), p[1].y - p[0].y);
         key = mix(key, p[1].r);
@@ -284,7 +283,14 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
     std::memcpy(out, rec, 28 * sizeof(U));
     if (kind <= 1) {
         const int n = kind ? 2 : 3;
-        const U key = identity(v, n, setup, rec[1], fst);
+        U key = identity(v, n, setup, rec[1], fst);
+        // Dialogue uploads one letter at a time into the same 32x32 tile.
+        // Matching UVs alone pulls a newly revealed letter towards its
+        // neighbour and can even move the first line when the search fills.
+        // Keep the source column and, when available, the resolved glyph.
+        // Leave Y free so a whole line can still scroll between pages.
+        if (kind && (setup[0] & 2u) && setup[12] == 0x3f6c && setup[14] == 20 && setup[15] == 0x505)
+            key = mix(mix(key, v[0].x), rec[25]);
         // In a pan the previous position of a fixed point may be far
         // outside the local animation search radius.
         Vertex projected[3];
