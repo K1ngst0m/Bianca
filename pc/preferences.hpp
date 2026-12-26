@@ -20,17 +20,19 @@ enum Key {
     autos,
     mode,
     fps,
+    portraits,
     count
 };
 constexpr int maximum[count] = {5, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
-                                8, 1, 2, 1};
+                                8, 1, 2, 1, 1};
 inline std::array<int, count> initial, current;
 static std::string path() {
     return ps2::os::utf8(ps2::os::path(g_keys_path).parent_path() / "preferences.ini");
 }
 constexpr const char *keys[count] = {"filter", "scale",    "text",     "crop",     "fullscreen", "crt",
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
-                                     "drops",  "recruits", "dialogue", "autosave", "mode",       "fps"};
+                                     "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
+                                     "portraits"};
 static void persist() {
     std::string data;
     for (int i = 0; i < count; i++)
@@ -66,7 +68,8 @@ static void load(bool &fullscreen) {
                1,
                1,
                g_retro ? (ps2::os::env("DQ5_FIELDS") == "1" ? 2 : 1) : 0,
-               ps2::os::env("DQ5_FPS") != "30"};
+               ps2::os::env("DQ5_FPS") != "30",
+               0};
     for (int i = 0; i < 6; i++)
         initial[exp + i] = int(dq5_boost(i, 0));
     current = initial;
@@ -98,6 +101,7 @@ static void load(bool &fullscreen) {
         current[mode] = initial[mode];
     journey::mode = current[mode];
     journey::motion = current[fps];
+    journey::portraits = current[portraits] != 0;
     g_retro = current[mode] != 0;
     g_look = current[look];
     g_overscan = current[crop];

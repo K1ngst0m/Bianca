@@ -1,5 +1,6 @@
 #pragma once
 #include "cartridge.hpp"
+#include "journal.hpp"
 #include "title.hpp"
 
 namespace companions {
@@ -42,7 +43,8 @@ struct Panel {
         auto ink = books::commands.window(out, true);
         ink.frame(x, y, w, height, g.scale);
         int sz = px(144);
-        if (speech.icon > 0 && speech.icon < 96) {
+        const bool portrait = journey::portraits && speech.icon > 0 && speech.icon < 96;
+        if (portrait) {
             for (int j = 0; j < sz; j++)
                 for (int i = 0; i < sz; i++) {
                     auto p = lib.faces.data() + 4 * ((speech.icon * 48 + j * 48 / sz) * 48 + i * 48 / sz);
@@ -69,7 +71,7 @@ struct Panel {
                 pen += font * glyph.advance / 46.f;
             }
         };
-        int left = x + (speech.icon ? px(181) : px(30));
+        int left = x + px(portrait ? 181 : 30);
         text(speech.page.name, left, y + px(11), px(29));
         const int font = px(31), width = x + w - left - px(36);
         std::vector<Text> lines;

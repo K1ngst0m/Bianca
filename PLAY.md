@@ -32,7 +32,7 @@ The extracted AppImage works without FUSE. Use the resulting `squashfs-root` dir
 
 You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. The US game supplies English and Japanese, the Japanese game supplies Japanese. Bianca uses Japanese with the Japanese PS2 edition and English elsewhere when available. You only need one PS2 disc.
 
-Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Try again after speaking to someone.
+Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
 
 **Add it later** by dropping the DS file onto `dq5.exe`, launching `./dq5 --import-ds`, or using **Game Settings → Change** in RecompLauncher. On Steam Deck, run the command in Desktop Mode or set `--import-ds` as a launch option once. Remove that option before playing. Use the same data folder for setup and play.
 

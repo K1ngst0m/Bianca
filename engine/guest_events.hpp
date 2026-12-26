@@ -239,11 +239,13 @@ struct GuestEvents {
         arrival.jump(way.origin);
         plan.script(arrival, way.origin);
         way.pace(18, 1.2f);
-        way.walk(18, -600, -278, .1f, true);
+        way.walk(18, -600, -285, .1f, true);
         way.reached(18);
-        way.walk(child, -602, -265, .1f, true);
-        way.walk(child, -585, -265, .1f, true);
-        way.walk(child, -564, -265, .1f, true);
+        // Step over the raised sill like the other passengers. Turn along
+        // the rail first, then cross the deck beyond the receiving party.
+        way.walk(child, -610, -265, 10, true);
+        way.walk(child, -601, -265, .1f, true);
+        way.walk(child, -601, -236, .1f, true);
         way.walk(child, -558, -232, .1f, true);
         way.reached(child);
         way.jump(pass.origin);

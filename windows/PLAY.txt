@@ -29,7 +29,8 @@ Offline art archive
 https://github.com/K1ngst0m/Bianca-Assets/archive/122ff6f9517a05d748b8435eb4e322fa28bd7cae.zip
 Choose Classic or Remaster when starting a new adventure. Each log remembers
 its choice. In Remaster, press T or click the left stick while walking for
-Party Chat. If the game asks for DS content, reimport your DS copy.
+Party Chat. Portraits are off by default. To turn them on, go to
+Picture > Portraits in the field. If the game asks for DS content, reimport your DS copy.
 
 Standalone data lives in %LOCALAPPDATA%\Bianca. RecompLauncher uses its own
 data folder. To choose a different standalone folder use --data=DIR every time.

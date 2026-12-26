@@ -402,7 +402,27 @@ static void resident(bool boat, bool remarks = false) {
     put(0x7b7880, 0x9363a0);
     actor.bound(ram.data());
     assert(actor.changes.empty() && m.half(hook) == 4 && m.word(hook + 2) == (boat ? 293 : 620));
-    if (!boat) {
+    if (boat) {
+        // Read back the installed walk commands. Crossing the rail needs
+        // height, and the entire path must clear both people on deck.
+        float x = -615, z = -265;
+        unsigned pc = code + 438;
+        assert(m.read<float>(pc + 4) == -610 && m.read<float>(pc + 8) >= 10);
+        for (; m.half(pc) == 44; pc += 20) {
+            assert(m.half(pc + 2) == Events::child);
+            float dx = m.read<float>(pc + 4) - x, dz = m.read<float>(pc + 12) - z;
+            float length2 = dx * dx + dz * dz;
+            assert(length2 > 0);
+            for (float person : {-265.f, -252.f}) {
+                float t = std::clamp(((-585 - x) * dx + (person - z) * dz) / length2, 0.f, 1.f);
+                float a = x + t * dx + 585, b = z + t * dz - person;
+                assert(a * a + b * b >= 15 * 15);
+            }
+            x += dx;
+            z += dz;
+        }
+        assert(m.half(pc) == 155 && x > -570 && z > -240);
+    } else {
         assert(m.half(code + Events::offer) == 21);
         assert(m.word(code + 8975) == Events::split);
         assert(m.word(code + Events::split + 20) == Events::engaged);

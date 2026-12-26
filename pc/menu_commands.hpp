@@ -38,6 +38,10 @@ static bool player_action(quickmenu::Command c, int step) {
         apply_video_options();
         std::fprintf(stderr, "[menu] live display %d scale %d\n", journey::mode.load(), g_scale_now);
         break;
+    case Command::portraits:
+        journey::portraits = !journey::portraits;
+        preferences::save(preferences::portraits, journey::portraits);
+        break;
     case Command::fps:
         journey::motion = !journey::motion;
         preferences::save(preferences::fps, journey::motion);

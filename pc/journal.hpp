@@ -21,6 +21,7 @@ using Pixels = std::vector<Pixel>;
 namespace fs = std::filesystem;
 constexpr int manual = 5, slots = manual + 3, width = 480, height = 270;
 inline std::atomic<bool> playing{}, automatic{true}, hurry{}, talking{};
+inline std::atomic<bool> portraits{false};
 inline std::atomic<int> mode{0}, motion{-1};
 inline bool custom = false;
 inline std::atomic<unsigned> rate{1}, sharp{1};

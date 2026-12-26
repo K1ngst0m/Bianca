@@ -14,7 +14,7 @@ struct Option {
 constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},         {L::scale, C::scale},
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},   {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}, {L::screenMode, C::screen_mode},
-                              {L::frameRate, C::fps}};
+                              {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}};
 constexpr Option controls[] = {
     {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button}};
 constexpr Option boosts[] = {
@@ -56,6 +56,8 @@ Label value(C cmd, const Values &v) {
         if (journey::custom)
             return L::custom;
         return std::string(journey::mode == 2 ? "240i" : journey::mode == 1 ? "240p" : "HD");
+    case C::portraits:
+        return journey::portraits ? L::on : L::off;
     case C::fps:
         return std::string(journey::motion == 0 ? "30" : "60");
     case C::auto_save:

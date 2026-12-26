@@ -157,7 +157,7 @@ struct Session {
                 previous();
         } else if (step && (page == Page::picture || page == Page::boost)) {
             constexpr C picture[]{C::look,       C::crt,       C::scale,      C::sharp_2d,    C::overscan,
-                                  C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps};
+                                  C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits};
             constexpr C boost[]{C::exp,   C::gold,     C::speed,  C::encounters,
                                 C::drops, C::recruits, C::reveal, C::auto_save};
             if (page == Page::picture && row < int(std::size(picture)))
@@ -249,6 +249,7 @@ struct Session {
                                     : journey::mode == 1 ? "240p"
                                                          : "HD");
             line(frameRate.text(), journey::motion == 0 ? "30" : "60");
+            line(chatPortraits.text(), yesno(journey::portraits));
             line(back.text());
             break;
         }
