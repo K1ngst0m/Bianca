@@ -89,7 +89,7 @@ def card_copy(source, dest, digest):
             shutil.copyfileobj(src, out)
             out.flush()
             os.fsync(out.fileno())
-        if tmp.stat().st_size != 0x840000 or sha(tmp) != digest:
+        if sha(tmp) != digest or sha(source) != digest:
             raise ValueError("card verification failed, destination unchanged")
         tmp.replace(dest)
         directory = os.open(dest.parent, os.O_DIRECTORY)
@@ -99,21 +99,27 @@ def card_copy(source, dest, digest):
             os.close(directory)
 
 
+def card_ok(path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size != 0x840000:
+        return False
+    result = subprocess.run([PROBE.with_name("native-bind"), "card-ok", path])
+    if result.returncode not in (0, 1):
+        raise ValueError("could not verify card")
+    return result.returncode == 0
+
+
 def cards(profile, listing, restore):
     card = profile / "card.ps2"
     backups = profile / "backups"
     if backups.is_symlink() or card.is_symlink() or (card.exists() and card.stat().st_nlink > 1):
         raise ValueError("refusing linked card or backup directory")
-    current = None
-    if card.exists():
-        if not card.is_file() or card.stat().st_size != 0x840000:
-            raise ValueError("unexpected memory card size, preserving it unchanged")
-        current = sha(card)
+    if card.exists() and not card.is_file():
+        raise ValueError("expected a regular card file")
+    current = sha(card) if card.exists() else None
     pending = profile / "before-delete"
     if not pending.is_symlink() and pending.is_dir():
         for copy in pending.glob("*.ps2"):
-            if (copy.is_symlink() or not copy.is_file() or copy.stat().st_size != 0x840000
-                    or copy.stat().st_nlink != 1):
+            if not card_ok(copy) or copy.stat().st_nlink != 1:
                 continue
             backups.mkdir(exist_ok=True)
             dest = backups / (sha(copy) + ".ps2")
@@ -123,33 +129,47 @@ def cards(profile, listing, restore):
                 copy.rename(dest)
             elif dest.is_file() and sha(dest) == dest.stem:
                 copy.unlink()
+    if restore is not None and not re.fullmatch("[a-f0-9]{64}", restore):
+        raise ValueError("use a full backup SHA-256 from --list-backups")
     if listing:
         event("card", profile=str(profile), current=current)
-        for path in sorted(backups.glob("*.ps2")):
-            if re.fullmatch("[a-f0-9]{64}", path.stem):
-                valid = (not path.is_symlink() and path.is_file() and path.stat().st_size == 0x840000
-                         and sha(path) == path.stem)
-                event("card_backup", sha256=path.stem, verified=valid, mtime=path.lstat().st_mtime)
-        return
-    if restore is not None:
-        if not re.fullmatch("[a-f0-9]{64}", restore):
-            raise ValueError("use a full backup SHA-256 from --list-backups")
-        source = backups / (restore + ".ps2")
-        if source.is_symlink() or not source.is_file() or sha(source) != restore:
+    if listing or restore is not None or current is None:
+        copies = {}
+        for directory in (backups, profile / "card.backups"):
+            if directory.is_symlink():
+                continue
+            for path in directory.glob("*.ps2"):
+                if not card_ok(path):
+                    continue
+                digest = sha(path)
+                if directory == backups and path.stem != digest:
+                    continue
+                if digest not in copies or path.stat().st_mtime > copies[digest].stat().st_mtime:
+                    copies[digest] = path
+        if listing:
+            for digest, path in sorted(copies.items(), key=lambda item: -item[1].stat().st_mtime):
+                event("card_backup", sha256=digest, verified=True, mtime=path.stat().st_mtime)
+            return
+        if restore is not None and restore not in copies:
             raise ValueError("backup missing or damaged in this profile")
+        if current is None and copies and restore is None:
+            raise ValueError("card missing, choose a backup with --list-backups and --restore-card SHA256")
     if current:
-        backups.mkdir(exist_ok=True)
-        dest = backups / (current + ".ps2")
-        if dest.is_symlink():
+        damaged = not card_ok(card)
+        if damaged and restore is None:
+            raise ValueError("damaged card kept, use --list-backups and --restore-card SHA256")
+        dest = profile / "recovery" / (current + ".damaged") if damaged else backups / (current + ".ps2")
+        if dest.parent.is_symlink() or dest.is_symlink():
             raise ValueError("refusing linked backup")
+        dest.parent.mkdir(exist_ok=True)
         if not dest.exists():
             card_copy(card, dest, current)
-        if not dest.is_file() or sha(dest) != current:
+        if not dest.is_file() or dest.stat().st_nlink != 1 or sha(dest) != current:
             raise ValueError("memory card backup failed verification")
         event("backup", path=str(dest))
     if restore is not None:
         if current != restore:
-            card_copy(source, card, restore)
+            card_copy(copies[restore], card, restore)
         event("card_restored", sha256=restore, previous=current, profile=str(profile))
 
 

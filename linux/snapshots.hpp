@@ -148,13 +148,20 @@ struct Library {
     }
 };
 
-inline Library open(const Path &data, const std::string &language, const Path &profile, const std::string &build) {
+inline Path location(const Path &data, const std::string &language, const Path &profile, const std::string &build) {
     const auto cache = data / "cache" / language;
     const auto suffix = profile.lexically_relative(cache / build);
     const auto dir = (data / "snapshots" / language / suffix / "states").lexically_normal();
     if (suffix.empty() || *suffix.begin() == ".." || fs::weakly_canonical(dir) != fs::canonical(data) / dir.lexically_relative(data)
         || fs::weakly_canonical(cache) != fs::canonical(data) / "cache" / language)
         throw std::runtime_error("Refusing a linked snapshot directory.");
+    return dir;
+}
+
+inline Library open(const Path &data, const std::string &language, const Path &profile, const std::string &build) {
+    const auto cache = data / "cache" / language;
+    const auto suffix = profile.lexically_relative(cache / build);
+    const auto dir = location(data, language, profile, build);
     fs::create_directories(dir);
     Library lib{dir, {}, {}};
     lib.check();

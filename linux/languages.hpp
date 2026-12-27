@@ -179,10 +179,12 @@ void withKana(Path &disc, const Library &library) {
 void importCard(const Path &source, const Path &target) {
     noLink(source.parent_path());
     noLink(source);
-    if (fs::exists(target) || fs::exists(target.parent_path() / "backups"))
-        throw runtime_error("Destination already has a card or backups. Nothing was overwritten.");
-    if (!fs::is_regular_file(source) || fs::file_size(source) != 0x840000 ||
-        fs::hard_link_count(source) != 1 || !readText(source).starts_with("Sony PS2 Memory Card Format "))
+    for (auto name : {"card.ps2", "backups", "card.backups", "recovery", "before-delete", "expanded-logs"}) {
+        auto path = target.parent_path() / name;
+        if (fs::is_symlink(path) || fs::exists(path))
+            throw runtime_error("Destination already has card data. Nothing was overwritten.");
+    }
+    if (!card_health::valid(source, false) || fs::hard_link_count(source) != 1)
         throw runtime_error("Expected a formatted source card.");
     const auto digest = hashFile(source);
     auto tmp = target.parent_path() / "import.tmp";

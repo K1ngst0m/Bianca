@@ -91,7 +91,7 @@ Every language has its own card, mods and quick saves. Always keep a backup. To 
 ./dq5 --language en --kana
 ```
 
-Import is experimental. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Keep snapshots with the disc and profile that made them.
+Import is experimental. Confirm the warning about missing characters before copying. For unattended imports only, add `--accept-name-loss`. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Keep snapshots with the disc and profile that made them.
 
 Optional **Japanese names in English** (`--kana`) uses your installed Japanese disc to fill missing kana in the English font. It keeps the English card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
 
@@ -174,7 +174,18 @@ Use `0` for Off and `max` for 100%. Multipliers apply per roll, capped at 100%. 
 
 You can update without a new church save. On first play, Bianca copies your latest F5 save and the newest record in each manual and automatic slot from the old cache. It leaves the originals in place. Start each profile you use before clearing an old cache. If a record can't be read, the game warns you. Try the version that created it or restore a backup. A missing DS expansion can be reimported.
 
-To move your progress, quit the game and copy both `saves/` and `snapshots/`. RecompLauncher card backups exclude snapshots.
+### Move to another PC or Steam Deck
+
+After quitting, export one profile to a **new folder**. Copy the whole folder privately. On the other device, prepare the same disc and optional DS content, then import **before first play**. Use the same language and mod options on both devices. Use `dq5.exe` on Windows and add `--data PATH` for a custom or RecompLauncher library.
+
+```sh
+./dq5 --language en --export-progress MyJourney
+./dq5 --language en --import-progress MyJourney
+```
+
+The folder includes the card, newest F5 save, five manual slots and three autosaves when present. It excludes games, mods, bindings and older backups. Only import your own trusted files. A checksum catches incomplete copies. An existing destination with progress is never merged or replaced. Keep the original until you have loaded the copy. These commands require the packaged player built from current source. For older builds, copy both `saves/` and `snapshots/` to a fresh installation. RecompLauncher card backups alone exclude snapshots.
+
+### Where saves live
 
 The player checks these locations in order. The first one set wins.
 
@@ -190,6 +201,8 @@ To manage a RecompLauncher installation from a terminal, point every command at 
 - `cache/` holds shaders, modified disc copies and older builds' original snapshots.
 
 F5 takes a snapshot. F8 loads the newest one for this profile. If the card differs or cannot be verified, loading stops. Press F8 again within six seconds to load while keeping your current card. The command-line equivalents are `--resume` and `--resume --keep-current-card`.
+
+If a card fails its size, format or page checks, the player can offer the latest readable backup. Decline to leave your current card alone. On restore, the damaged file is kept separately under `recovery/`. A verified card can still have an incomplete adventure log.
 
 To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full hash beside the desired verified entry, then run `./dq5 --restore-card SHA256` with that hash. Use the same edition and mod settings for both commands. This backs up the current card and replaces **every adventure log on the card**. Load from the game menu after restoring.
 

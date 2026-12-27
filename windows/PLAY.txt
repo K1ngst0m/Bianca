@@ -53,6 +53,7 @@ For an uninstalled language, confirm in F1 and open dq5.exe again to pick a disc
 
 Experimental card copy, only into a language with no card or backups yet
   .\dq5.exe --language en --import-card-from ja
+Confirm the name warning first. Without a desktop dialog, add --accept-name-loss.
 Quit and back up both profiles first. This copies the entire card once. It never
 syncs progress or snapshots. Save to a new slot. Names may be unreadable or
 truncated. Use --kana with English and Japanese installed to fill missing kana
@@ -117,7 +118,15 @@ Quick saves carry over across updates. On first play, Bianca copies your
 latest F5 save and the newest record in each slot from the old cache.
 Start each profile you use before clearing an older cache. If a record
 cannot be read, the game warns you and keeps the original. Try the old
-version or a backup. To move your progress, copy saves/ and snapshots/.
+version or a backup. Restoring a damaged card keeps its original in recovery/.
+
+Move progress between devices (same language, disc and mod options)
+  .\dq5.exe --export-progress MyJourney
+  .\dq5.exe --import-progress MyJourney
+Quit before exporting. Move the entire new folder privately. On the other
+device prepare the same games, including optional DS content, then import
+before first play. Existing saves cannot be replaced. The folder carries
+the card, latest F5 save and numbered slots. Import only your own files.
 
 F10 or Back + Y / Triangle opens the dialogue log. Hold Left Ctrl or R2 / RT
 to reveal the current page without turning it. Adjust text speed and autosave

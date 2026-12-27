@@ -1,6 +1,7 @@
 // Portable player entry. Only an explicit DS import can request optional art.
 #include <sys/stat.h>
 #include "options.hpp"
+#include "card_health.hpp"
 #ifndef _WIN32
 #include <openssl/evp.h>
 #include <sys/file.h>
@@ -172,6 +173,8 @@ int run(const vector<string> &args, bool watch = false) {
 #include "snapshots.hpp"
 #include "extras/install.hpp"
 #include "extras/dialogs.hpp"
+#include "cards.hpp"
+#include "progress.hpp"
 
 struct InvalidCartridge : invalid_argument { using invalid_argument::invalid_argument; };
 #include <cmath>
@@ -245,7 +248,8 @@ int main(int argc, char **argv) try {
         else if (arg == "--help") {
             cout << "dq5 --list-languages [--data=DIR]\n"
                     "dq5 --language ja|zh|en|ar|x-ID [--kana] (remember language for next launch)\n"
-                    "dq5 --language TARGET --import-card-from SOURCE (experimental, empty target only)\n"
+                    "dq5 [--language ID] --export-progress NEW_DIR | --import-progress DIR\n"
+                    "dq5 --language TARGET --import-card-from SOURCE [--accept-name-loss] (empty target only)\n"
                     "dq5 --prepare [--game=DISC] [--ds=FILE] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 --import-ds [FILE.nds|FILE.7z] [--art=DIR] [--offline] [--data=DIR]\n"
                     "dq5 --art=DIR [--data=DIR] (install verified local companion art)\n"
@@ -288,7 +292,7 @@ int main(int argc, char **argv) try {
         data = home / "dq5-pc";
 #endif
     }
-    data = fs::absolute(data);
+    data = fs::weakly_canonical(fs::absolute(data));
     for (auto name : {"game", "cache", "logs", "saves", "mods"})
         fs::create_directories(data / name);
 #ifdef _WIN32
@@ -435,7 +439,8 @@ int main(int argc, char **argv) try {
     bool listing = false, resume = false, keep = false;
     bool kana = false;
     string importFrom, restore;
-    Path keys, custom, mod;
+    Path keys, custom, mod, transfer;
+    bool exporting = false, acceptLoss = false;
     for (size_t i = 0; i < options.size(); ++i) {
         const auto &arg = options[i];
         if (arg == "--keys" && i + 1 < options.size())
@@ -444,11 +449,18 @@ int main(int argc, char **argv) try {
             custom = fromText(options[++i]);
         else if (arg == "--kana")
             kana = true;
+        else if (arg == "--accept-name-loss")
+            acceptLoss = true;
         else if (arg == "--import-card-from" && i + 1 < options.size())
             importFrom = byLanguage(options[++i]).lang;
-        else if (arg == "--list-backups")
+        else if ((arg == "--export-progress" || arg == "--import-progress") && i + 1 < options.size()) {
+            if (!transfer.empty() || options[i + 1].empty()) throw runtime_error("Specify one progress folder.");
+            exporting = arg == "--export-progress";
+            transfer = fs::absolute(fromText(options[++i])).lexically_normal();
+            if (transfer.filename().empty()) transfer = transfer.parent_path();
+        } else if (arg == "--list-backups")
             listing = true;
-        else if (arg == "--restore-card" && i + 1 < options.size())
+        else if (arg == "--restore-card" && i + 1 < options.size() && !options[i + 1].empty())
             restore = options[++i];
         else if (arg == "--resume")
             resume = true;
@@ -467,6 +479,8 @@ int main(int argc, char **argv) try {
     }
     const auto display = custom.empty() ? launch::Display::standard : launch::Display::custom;
     session.validate(display);
+    if (!transfer.empty() && (listing || !restore.empty() || resume || !importFrom.empty() || configured))
+        throw runtime_error("Transfer progress separately from play and card management.");
     if (listing && !restore.empty())
         throw runtime_error("List and restore are separate operations.");
     if (keep && !resume)
@@ -474,7 +488,8 @@ int main(int argc, char **argv) try {
     if (resume && (listing || !restore.empty()))
         throw runtime_error("Card management runs separately from the game.");
     Path save = data / "saves" / ed.lang, profile = cache / ed.lang / library.build;
-    if (!importFrom.empty() && (!pinned || pack || options.size() != 2 || configured || importFrom == language ||
+    if (acceptLoss && importFrom.empty()) throw runtime_error("--accept-name-loss is only for --import-card-from.");
+    if (!importFrom.empty() && (!pinned || pack || options.size() != (acceptLoss ? 3u : 2u) || configured || importFrom == language ||
                                 !library.ready(byLanguage(importFrom))))
         throw runtime_error("Use --language TARGET --import-card-from SOURCE with two installed editions only.");
     if (pack && !mod.empty()) throw runtime_error("Turn off Mods before using a language pack.");
@@ -508,8 +523,39 @@ int main(int argc, char **argv) try {
     if (cardLock < 0 || flock(cardLock, LOCK_EX | LOCK_NB))
 #endif
         return 4;
+    if (!transfer.empty() || journey::occupied(save / ".incoming-progress")) {
+        const auto where = snapshots::location(data, ed.lang, profile, library.build);
+        const auto suffix = where.lexically_relative(data / "snapshots");
+        progress::Profile moving{save, where, ed.hash + "/" + suffix.generic_string(), false};
+        bool interrupted = journey::occupied(moving.pending());
+        moving.finish();
+        if (interrupted && !transfer.empty() && !exporting)
+            throw runtime_error("Finished the interrupted transfer. No further import was performed.");
+        if (!transfer.empty()) {
+            auto records = snapshots::open(data, ed.lang, profile, library.build);
+            moving.expansion = !extras::Install(game, cache, root).select(ed.lang == "ja").empty();
+            if (exporting) moving.pack(transfer, records);
+            else moving.unpack(transfer, records);
+            return 0;
+        }
+    }
     if (!importFrom.empty()) {
-        importCard(data / "saves" / importFrom / "card.ps2", card);
+        const auto source = data / "saves" / importFrom;
+        noLink(source);
+        noLink(source / "expanded-logs");
+        if (journey::occupied(source / ".incoming-progress"))
+            throw runtime_error("Finish the source profile transfer before copying its card.");
+        if (fs::exists(source / "expanded-logs") && !fs::is_empty(source / "expanded-logs") &&
+            extras::Install(game, cache, root).select(ed.lang == "ja").empty())
+            throw runtime_error("Install DS content before copying this card.");
+        const string warning = "Copy all adventure logs from " + importFrom + " to " + language +
+            "? Names may have missing characters or be cut short. Location names may be unreadable. "
+            "The two cards will not sync. Save to a new slot.";
+        if (!acceptLoss && !setupui::question(warning)) {
+            cerr << warning << "\nCancelled. No card changed. For unattended use, add --accept-name-loss." << endl;
+            return 4;
+        }
+        importCard(source / "card.ps2", card);
         return 0;
     }
     // A deletion can follow several saves in one session. Index its exact
@@ -518,7 +564,7 @@ int main(int argc, char **argv) try {
     if (!fs::is_symlink(pending) && fs::is_directory(pending)) {
         for (const auto &file : fs::directory_iterator(pending)) {
             if (file.is_symlink() || !file.is_regular_file() || file.path().extension() != ".ps2" ||
-                file.file_size() != 0x840000 || fs::hard_link_count(file.path()) != 1) continue;
+                !card_health::valid(file.path()) || fs::hard_link_count(file.path()) != 1) continue;
             fs::create_directories(backups);
             auto sum = hashFile(file.path());
             auto dest = backups / (sum + ".ps2");
@@ -527,67 +573,13 @@ int main(int argc, char **argv) try {
             else if (fs::is_regular_file(dest) && hashFile(dest) == sum) fs::remove(file.path());
         }
     }
-    if (listing) {
-        cout << "Profile " << save << endl;
-        vector<pair<time_t, string>> copies;
-        if (fs::is_directory(backups))
-            for (auto &file : fs::directory_iterator(backups))
-                if (!file.is_symlink() && file.is_regular_file() && file.path().extension() == ".ps2" &&
-                    file.file_size() == 0x840000 && hashFile(file.path()) == file.path().stem().string()) {
-#ifdef _WIN32
-                    struct _stat64 info {};
-                    if (_wstat64(file.path().c_str(), &info) == 0)
-#else
-                    struct stat info {};
-                    if (stat(file.path().c_str(), &info) == 0)
-#endif
-                        copies.emplace_back(info.st_mtime, file.path().stem().string());
-                }
-        sort(copies.rbegin(), copies.rend());
-        for (auto &[when, sum] : copies)
-            cout << "verified " << sum << "  " << put_time(gmtime(&when), "%F %T UTC") << endl;
-        if (copies.empty())
-            cout << "No verified backups for this card." << endl;
-        return 0;
-    }
-    if (!restore.empty() &&
-        (restore.size() != 64 || restore.find_first_not_of("0123456789abcdef") != string::npos))
-        throw runtime_error("Supply the full verified SHA-256 from --list-backups");
-    if (fs::exists(card)) {
-        if (!fs::is_regular_file(card) || fs::file_size(card) != 0x840000 || fs::hard_link_count(card) != 1) {
-            const string message = "Bianca cannot open this memory card. The original was kept. "
-                                   "Check the card file or restore a verified backup before playing.";
-            cerr << message << endl;
-            if (restore.empty()) setupui::warn(message);
-            return 4;
-        }
-        string sha = hashFile(card);
-        auto copy = backups / (sha + ".ps2");
-        if (fs::is_symlink(backups) || fs::is_symlink(copy))
-            return 4;
-        fs::create_directories(backups);
-        if (!fs::exists(copy)) {
-            fs::remove(backups / "card.tmp");
-            fs::copy_file(card, backups / "card.tmp");
-            if (hashFile(backups / "card.tmp") != sha)
-                return 4;
-            fs::rename(backups / "card.tmp", copy);
-        }
-        if (hashFile(copy) != sha)
-            return 4;
-    }
-    if (!restore.empty()) {
-        auto from = backups / (restore + ".ps2"), tmp = save / "restore.tmp";
-        if (fs::is_symlink(from) || !fs::is_regular_file(from) || fs::file_size(from) != 0x840000 ||
-            hashFile(from) != restore)
-            throw runtime_error("Card backup absent or damaged");
-        fs::remove(tmp);
-        fs::copy_file(from, tmp);
-        if (hashFile(tmp) != restore)
-            return 4;
-        fs::rename(tmp, card);
-        cout << "Card restored " << restore << endl;
-        return 0;
+    try {
+        if (!cards::openProfile(save, listing, restore)) return 0;
+    } catch (const exception &error) {
+        const string message = string("Cannot open this save profile. ") + error.what();
+        cerr << message << endl;
+        if (!listing && restore.empty()) setupui::warn(message);
+        return 4;
     }
     fs::create_directories(profile);
     if (!fs::exists(save / "keys.ini"))

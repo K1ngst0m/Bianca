@@ -1,3 +1,4 @@
+#include "card_health.hpp"
 #include "bindings.hpp"
 #include "vector_programs.hpp"
 #include "options.hpp"
@@ -39,6 +40,7 @@ static void plan(int argc, char **argv) {
 
 // Development builds use the same parser and exact-match hooks as both players.
 int main(int argc, char **argv) try {
+    if (argc == 3 && std::string_view(argv[1]) == "card-ok") return card_health::valid(argv[2]) ? 0 : 1;
     if (argc >= 3 && std::string_view(argv[1]) == "plan") {
         plan(argc, argv);
     } else if (argc == 5 && std::string_view(argv[1]) == "receipt") {

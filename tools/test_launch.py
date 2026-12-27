@@ -70,6 +70,37 @@ class SessionPlanTests(unittest.TestCase):
                         "-o", cls.binder], check=True)
         cls.shader = (ROOT / "shaders/display.wgsl").read_bytes()
 
+    def test_card_recovery(self):
+        entry = runpy.run_path(str(ROOT / "tools/dq5.py.in"))
+        manage = entry["cards"]
+        manage.__globals__.update(PROBE=self.binder.with_name("disc-probe"), event=lambda *a, **k: None)
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            card = profile / "card.ps2"
+            card.write_bytes(b"\xff" * 0x840000)
+            digest = entry["sha"](card)
+            manage(profile, False, None)
+            original = profile / "backups" / (digest + ".ps2")
+            self.assertTrue(original.exists())
+            # Neither an interrupted write nor a zero-filled file can become
+            # a new trusted backup merely by hashing it.
+            for damaged in (b"partial", bytes(0x840000)):
+                card.write_bytes(damaged)
+                bad = entry["sha"](card)
+                with self.assertRaises(ValueError):
+                    manage(profile, False, None)
+                manage(profile, True, None)
+                self.assertFalse((original.parent / (bad + ".ps2")).exists())
+                self.assertEqual(card.read_bytes(), damaged)
+                manage(profile, False, digest)
+                self.assertEqual(entry["sha"](card), digest)
+                self.assertEqual((profile / "recovery" / (bad + ".damaged")).read_bytes(), damaged)
+            (profile / "card.backups").mkdir()
+            original.rename(profile / "card.backups" / "card_previous.ps2")
+            card.unlink()
+            manage(profile, False, digest)
+            self.assertEqual(entry["sha"](card), digest)
+
     def test_text_overlays(self):
         # The Arabic text renderer lives outside the boot program.
         # Keep other editions empty and reject partial or reused input.
