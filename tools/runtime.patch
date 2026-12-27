@@ -657,6 +657,79 @@ index 050d756..8b0bf17 100644
 +};
 +
  }  // namespace stick_map
+diff --git a/host/stretch.cpp b/host/stretch.cpp
+index ba8f3d2..1220308 100644
+--- a/host/stretch.cpp
++++ b/host/stretch.cpp
+@@ -281,17 +281,25 @@ void SoundPipe::frame(double now) {
+     marks_next_ = (marks_next_ + 1) % size;
+     marks_count_ = std::min(marks_count_ + 1, size);
+     const auto back = [&](std::size_t k) -> const Mark & { return marks_[(marks_next_ + size - 1 - k) % size]; };  // 0 is the newest
+-    const auto speed_over = [&](double window) {  // sound made per second of running time over the last `window`, or -1
+-        for (std::size_t k = 1; k < marks_count_; ++k)
+-            if (alive - back(k).alive >= window) return static_cast<double>(pushed_ - back(k).pushed) / (kRate * (alive - back(k).alive));
+-        return -1.0;
+-    };
+-    const double measured = speed_over(kWindow);
+-    const double rate = measured >= 0.0 ? measured : 1.0;  // unknown until a few frames have gone by
+-    rate_.store(std::max(0.02, std::min(8.0, rate)), std::memory_order_relaxed);
+-    double longest = 0.0;
+-    for (std::size_t k = 1; k < marks_count_ && alive - back(k).alive < kGapWindow; ++k) longest = std::max(longest, back(k - 1).alive - back(k).alive);
+-    frame_gap_.store(longest, std::memory_order_relaxed);
++    // One slow snapshot or presentation is paid for by buffered samples.
++    // A second comparable stall is evidence of a real production limit.
++    // Cap just the worst interval at the runner-up in both estimates.
++    double longest = 0.0, repeated = 0.0, rate = 1.0;
++    bool measured = false;
++    for (std::size_t k = 1; k < marks_count_; ++k) {
++        const double elapsed = alive - back(k).alive;
++        if (elapsed >= kGapWindow) break;
++        const double gap = back(k - 1).alive - back(k).alive;
++        repeated = std::max(repeated, std::min(gap, longest));
++        longest = std::max(longest, gap);
++        if (!measured && elapsed >= kWindow) {
++            const double active = elapsed - longest + repeated;
++            if (active > 0.0) rate = static_cast<double>(pushed_ - back(k).pushed) / (kRate * active);
++            measured = true;
++        }
++    }
++    rate_.store(std::clamp(rate, 0.02, 8.0), std::memory_order_relaxed);
++    frame_gap_.store(repeated, std::memory_order_relaxed);
+ }
+
+ // ---- device thread
+@@ -300,9 +308,18 @@ double SoundPipe::choose_tempo(double now, double waiting_ms) {
+     const double rate = rate_.load(std::memory_order_relaxed), gap = frame_gap_.load(std::memory_order_relaxed);
+     const double last = last_push_.load(std::memory_order_relaxed), s_min = 1.0 / config_.max_ratio;
+     if (last >= 0.0 && now - last > kHeld) return 1.0;  // the game is held (a window dragged, a message box): what is left plays out at the plain speed
++    constexpr double period = 1.0 / 50;  // longest normal video period in seconds
++    // Ordinary 50/60 Hz bursts need no WSOLA lookahead at unity.
++    if (rate >= kHealthy && gap <= period) {
++        // A producer that has actually gone quiet can still exhaust the
++        // queue. Respond while there is headroom for one last splice.
++        if (last < 0.0 || now - last < 2 * period || waiting_ms >= kFloorMs + device_block_ms_.load(std::memory_order_relaxed))
++            return 1.0;
++        return std::max(s_min, std::min(1.0, (waiting_ms - kFloorMs) / (1000.0 * period)));
++    }
+     double s = 1.0;
+     if (rate < kHealthy) s = rate + (level_ms_ - config_.target_ms) / 1000.0 / kTrimSeconds;
+-    // do not plan to use more than what is waiting lasts for until the longest recent frame is done
++    // do not plan to use more than what is waiting lasts for until the next recurring long frame is done
+     if (gap > 0.0) s = std::min(s, std::max(0.0, waiting_ms - kFloorMs) / 1000.0 / gap);
+     s = std::max(s_min, std::min(1.0, s));
+     if (!stretcher_.stretching() && s > kEnter) s = 1.0;
+@@ -339,7 +356,10 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
+     if (!config_.stretch) {
+         made = stretcher_.pull(out, frames, 1.0);
+     } else {
+-        if (starved_ && waiting_ms >= config_.restart_ms) {
++        // Prime once at the steady-state queue depth. Starting half empty
++        // leaves the opening and a restored scene exposed to small hitches.
++        const double start = playing_ ? config_.restart_ms : std::max(config_.restart_ms, config_.pace_ms);
++        if (starved_ && waiting_ms >= start) {
+             starved_ = false;
+             if (playing_) fade_in_ = true;
+         }
 diff --git a/host/window.cpp b/host/window.cpp
 index 419c9cc..2705280 100644
 --- a/host/window.cpp
@@ -1521,10 +1594,10 @@ index d3132f4..b284188 100644
          for (var i = 0; i < n.x; i = i + 1) {
              let offset = ((vec2<f32>(f32(i), f32(j)) + 0.5) / vec2<f32>(n) - 0.5) * footprint;
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..bd22c61 100644
+index 432d5a2..0ca03f9 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
-@@ -1,4 +1,8 @@
+@@ -1,9 +1,14 @@
 +#include "../../pc/journal.hpp"
 +#include "../gs.hpp"
  #include "gpu.hpp"
@@ -1533,7 +1606,13 @@ index 432d5a2..bd22c61 100644
  #include "hwdraw.hpp"
  #include "overlay.hpp"
  #include "setup.hpp"
-@@ -44,6 +48,8 @@
+ #include "tiles.hpp"
+ #include "ps2/hitch.hpp"
++#include "ps2/state.hpp"
+ #include "ps2/os.hpp"
+ #include "ps2/system.hpp"
+ #include "ps2/video.hpp"
+@@ -44,6 +49,8 @@
  #include "hwcache.hpp"
  #include "hwstat.hpp"
  #include "mip_span.hpp"
@@ -1542,7 +1621,7 @@ index 432d5a2..bd22c61 100644
 
  extern const char kGsShader[];
  extern const char kBlitShader[];
-@@ -56,13 +62,14 @@ namespace ps2::gs::gpu {
+@@ -56,13 +63,14 @@ namespace ps2::gs::gpu {
 
  namespace {
 
@@ -1559,7 +1638,7 @@ index 432d5a2..bd22c61 100644
  static_assert(kPrimWords == tiles::kPrimWords, "the tile lists (tiles.cpp) read the shape records");
  // word 1 of a shape: its kind (0 triangle, 1 sprite, 2 line, 3 point) in the low byte, and kUpscaledSource when its texture is an
  // upscaled picture the GS drew (gs.wgsl reads both)
-@@ -88,6 +95,11 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
+@@ -88,6 +96,11 @@ WGPUPresentMode g_present_mode = WGPUPresentMode_Fifo;
  std::uint32_t g_frame_latency = 0;  // pictures the swap chain may keep in flight; 0 = the library's default (2)
  std::uint32_t g_surface_width = 0, g_surface_height = 0;
  WGPURenderPipeline g_blit = nullptr;
@@ -1571,7 +1650,7 @@ index 432d5a2..bd22c61 100644
  // PS2_BLIT_CHECK=<file>: a second present pass from that WGSL file (the blit to compare with, e.g. blit.wgsl before a change), drawn
  // with g_blit into two textures of the window's size after every timed present of a PS2_GPU_PROFILE window run; the bytes are compared
  // and a line "[blit-check]" says how many window pixels differ (a measuring aid for changes to blit.wgsl: they must give the same pixels)
-@@ -922,6 +934,7 @@ bool exact_clear(const std::uint32_t *rec, const std::uint32_t *setup, int minx,
+@@ -922,6 +935,7 @@ bool exact_clear(const std::uint32_t *rec, const std::uint32_t *setup, int minx,
          const std::size_t prims = b.prims.size() / kPrimWords;
          for (std::size_t i = 0; i < prims && e.state == 1; ++i) {
              const std::uint32_t *r = b.prims.data() + i * kPrimWords;
@@ -1579,7 +1658,7 @@ index 432d5a2..bd22c61 100644
              const std::uint32_t *rs = b.setups.data() + r[0] * kSetupWords;
              if (!exact_add(r, rs)) exact_fail();
              else exact_reads(r, rs, false);
-@@ -1014,6 +1027,8 @@ std::uint32_t push_params(const std::initializer_list<std::uint32_t> values) {
+@@ -1014,6 +1028,8 @@ std::uint32_t push_params(const std::initializer_list<std::uint32_t> values) {
      std::array<std::uint32_t, kParamStride / 4> record{};
      std::size_t i = 0;
      for (std::uint32_t v : values) record[i++] = v;
@@ -1588,7 +1667,7 @@ index 432d5a2..bd22c61 100644
      g_param_records.push_back(record);
      return static_cast<std::uint32_t>(g_param_records.size() - 1);
  }
-@@ -2771,6 +2786,7 @@ void plan_decodes(std::uint32_t prims) {
+@@ -2771,6 +2787,7 @@ void plan_decodes(std::uint32_t prims) {
              g_setup_taps.assign(setups, 0.0);
              for (std::uint32_t q = 0; q < prims; ++q) {
                  const std::uint32_t *rec = b.prims.data() + q * kPrimWords;
@@ -1596,7 +1675,7 @@ index 432d5a2..bd22c61 100644
                  if (rec[0] < setups)
                      g_setup_taps[rec[0]] += static_cast<double>((rec[3] & 0xFFFFu) - (rec[2] & 0xFFFFu) + 1) * static_cast<double>((rec[3] >> 16) - (rec[2] >> 16) + 1);
              }
-@@ -2781,6 +2797,7 @@ void plan_decodes(std::uint32_t prims) {
+@@ -2781,6 +2798,7 @@ void plan_decodes(std::uint32_t prims) {
              g_setup_rows.assign(setups, SetupRowRange{});
              for (std::uint32_t q = 0; q < prims; ++q) {
                  const std::uint32_t *rec = b.prims.data() + q * kPrimWords;
@@ -1604,7 +1683,7 @@ index 432d5a2..bd22c61 100644
                  const std::uint32_t si = rec[0];
                  if (si >= setups || g_setup_rows[si].full) continue;
                  const std::uint32_t *sw = b.setups.data() + si * kSetupWords;
-@@ -3013,6 +3030,7 @@ std::uint32_t snapshot_batch(std::uint32_t prims, std::uint32_t &lo, std::uint32
+@@ -3013,6 +3031,7 @@ std::uint32_t snapshot_batch(std::uint32_t prims, std::uint32_t &lo, std::uint32
      Range shared;
      for (std::uint32_t i = 0; i < prims; ++i) {
          const std::uint32_t *rec = b.prims.data() + i * kPrimWords;
@@ -1612,7 +1691,7 @@ index 432d5a2..bd22c61 100644
          const std::uint32_t *setup = b.setups.data() + rec[0] * kSetupWords;
          const std::uint32_t *mip = b.any_mip && (rec[0] + 1) * kMipWords <= b.mips.size() ? b.mips.data() + rec[0] * kMipWords : nullptr;
          const std::uint32_t top = mip ? mip_top_of(mip) : 0u;
-@@ -3288,8 +3306,10 @@ void flush_batch() {
+@@ -3288,8 +3307,10 @@ void flush_batch() {
      const std::uint32_t mip_offset = b.any_mip && b.mips.size() / kMipWords == b.setups.size() / kSetupWords ? arena_append(b.mips.data(), b.mips.size() * 4) : 0xFFFFFFFFu;
      for (const Decode &d : g_decodes) dispatch_linear(kDecode, d.words, push_params({setup_offset + d.setup * kSetupWords, d.offset, d.words, d.v0}));
      std::uint32_t tile_offset = 0;
@@ -1625,7 +1704,7 @@ index 432d5a2..bd22c61 100644
          tile_offset = static_cast<std::uint32_t>(g_arena.size());
          lists = tiles::build_now(b.prims.data(), prims, [](void *, std::size_t words) { return g_arena.grow(words); }, nullptr);
          if (tiles::logging()) tiles::note_lists(g_arena.data() + tile_offset, lists);
-@@ -3336,7 +3356,12 @@ void flush_batch() {
+@@ -3336,7 +3357,12 @@ void flush_batch() {
      if (g_bench.capturing && hw::enabled()) hw::capture_batch(static_cast<std::uint32_t>(g_bench.subs.size()), static_cast<std::uint32_t>(g_commands.size()), b.prims.data(), prims, b.setups.data(), static_cast<std::uint32_t>(b.setups.size() / kSetupWords));
      const std::uint32_t groups = raster_groups(lists);
      if (alias_serial && b.zwrite) dispatch_linear(kZMerge, alias_w * alias_h, push_params({setup_offset, alias_list, 0, alias_x, alias_y, alias_w, alias_w * alias_h}));  // clears the list
@@ -1639,7 +1718,7 @@ index 432d5a2..bd22c61 100644
      g_shape_params.push_back(param);
      if (job) {  // the helper has the records; the slots wait for its numbers
          job->param = param;
-@@ -3531,6 +3556,8 @@ std::uint64_t queue_upload(const std::uint8_t *bytes, std::size_t size, std::uin
+@@ -3531,6 +3557,8 @@ std::uint64_t queue_upload(const std::uint8_t *bytes, std::size_t size, std::uin
      if (!source) offset = arena_append(bytes, n);
      const std::uint32_t rec[11] = {im.dbp, im.dbw, im.dpsm, im.dsax, im.dsay, im.rrw, im.done, pixels, offset, lead_bits, im.bpp | source};
      std::memcpy(op.rec, rec, sizeof rec);
@@ -1648,7 +1727,7 @@ index 432d5a2..bd22c61 100644
      const std::uint32_t first = im.done / im.rrw, last = (im.done + pixels - 1) / im.rrw;
      op.range = region(im.dbp, im.dbw, im.dpsm, static_cast<int>(im.dsax), static_cast<int>(im.dsay + first), static_cast<int>(im.dsax + im.rrw - 1),
                        static_cast<int>(im.dsay + last));
-@@ -3807,6 +3834,8 @@ void ensure_capacity() {
+@@ -3807,6 +3835,8 @@ void ensure_capacity() {
      if (changed || !g_group) rebuild_group();
  }
 
@@ -1657,7 +1736,7 @@ index 432d5a2..bd22c61 100644
  // The picture onto the window's texture: the blit (blit.wgsl) and the overlay panel, one render pass. With `pipeline` (PS2_BLIT_CHECK)
  // that present pass instead of g_blit, and no overlay.
  void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPassTimestampWrites *timestamps, WGPURenderPipeline pipeline = nullptr) {
-@@ -3819,13 +3848,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
+@@ -3819,13 +3849,15 @@ void encode_present(WGPUCommandEncoder enc, WGPUTextureView view, const WGPUPass
      rd.colorAttachmentCount = 1;
      rd.colorAttachments = &color;
      rd.timestampWrites = timestamps;
@@ -1677,7 +1756,7 @@ index 432d5a2..bd22c61 100644
      wgpuRenderPassEncoderDraw(rp, 3, 1, 0, 0);
      if (!pipeline && g_overlay.on && g_overlay.group && g_surface_width && g_surface_height) {
          // the panel's own rectangle, cut to the window (a window made smaller than the panel shows its top left part)
-@@ -3855,7 +3886,7 @@ void blit_check() {
+@@ -3855,7 +3887,7 @@ void blit_check() {
      WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(g_device, nullptr);
      for (int i = 0; i < 2; ++i) {
          WGPUTextureView v = wgpuTextureCreateView(tex[i], nullptr);
@@ -1686,7 +1765,7 @@ index 432d5a2..bd22c61 100644
          wgpuTextureViewRelease(v);
          WGPUTexelCopyTextureInfo src = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
          src.texture = tex[i];
-@@ -3894,6 +3925,30 @@ void blit_check() {
+@@ -3894,6 +3926,30 @@ void blit_check() {
                  if (d && !differ++) fx = x, fy = y;
              }
          }
@@ -1717,7 +1796,44 @@ index 432d5a2..bd22c61 100644
          std::fprintf(stderr, "[blit-check] frame %llu: %llu of %u window pixels differ (largest %d, first at %u %u), picture hash %016llx, look %u\n",
                       static_cast<unsigned long long>(frame_count()), static_cast<unsigned long long>(differ), w * h, most, fx, fy,
                       static_cast<unsigned long long>(hash), post::g_blit[7]);
-@@ -5329,6 +5384,7 @@ bool init(Mode m) {
+@@ -4223,7 +4279,8 @@ bool log_slow_readback(double ms) {
+     return slow_reads <= 20 || slow_reads % 100 == 0;
+ }
+
+-void read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t offset = 0) {
++template<class Copy>
++void with_readback(WGPUBuffer source, std::uint64_t bytes, std::uint64_t offset, Copy copy) {
+     post::drain();
+     const bool diagnose = readback_log_enabled();
+     const auto started = diagnose ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+@@ -4247,7 +4304,12 @@ void read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t
+     wait_until(done);
+     const auto ready = diagnose ? std::chrono::steady_clock::now() : started;
+     const void *mapped = wgpuBufferGetConstMappedRange(g_readback, 0, bytes);
+-    if (mapped) std::memcpy(out, mapped, bytes);
++    try {
++        copy(mapped);
++    } catch (...) {
++        wgpuBufferUnmap(g_readback);
++        throw;
++    }
+     wgpuBufferUnmap(g_readback);
+     if (diagnose && log_slow_readback(std::chrono::duration<double, std::milli>(ready - started).count())) std::fprintf(stderr, "[readback] sync frame %llu bytes %llu: encode/submit %.3f ms, map-wait %.3f ms, copy %.3f ms\n",
+         static_cast<unsigned long long>(frame_count()), static_cast<unsigned long long>(bytes),
+@@ -4256,6 +4318,12 @@ void read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t
+         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ready).count());
+ }
+
++void read_back(WGPUBuffer source, std::uint64_t bytes, void *out, std::uint64_t offset = 0) {
++    with_readback(source, bytes, offset, [&](const void *mapped) {
++        if (mapped) std::memcpy(out, mapped, bytes);
++    });
++}
++
+ void wait_gpu() {
+     post::drain();
+     bool done = false;
+@@ -5329,6 +5397,7 @@ bool init(Mode m) {
      g_scale_edges = os::env("PS2_SCALE_EDGES") != "0";
      g_copy_words = (1u << 20) * g_scale * g_scale;
      if (const int tile = std::atoi(os::env("PS2_TILE").c_str()); tile == 4 || tile == 8 || tile == 16) g_tile = tile;
@@ -1725,7 +1841,7 @@ index 432d5a2..bd22c61 100644
      g_strips = os::env("PS2_GPU_STRIPS") == "1";
      // PS2_GPU_STRIPS_RATIO: a batch gets lists per strip when they hold at most this many times the entries of its lists per tile (4 or more: always)
      const std::string strip_ratio = os::env("PS2_GPU_STRIPS_RATIO");
-@@ -5342,10 +5398,19 @@ bool init(Mode m) {
+@@ -5342,10 +5411,19 @@ bool init(Mode m) {
      g_split = (strips_env == "2" || split_intel_default) && (g_tile == 4 || g_tile == 8) && !hw::enabled();
      g_split_why = split_intel_default ? "Intel default; PS2_GPU_STRIPS=0 turns it off" : "PS2_GPU_STRIPS=2";
      g_field_words = (1u << 19) * g_scale * g_scale;
@@ -1746,7 +1862,7 @@ index 432d5a2..bd22c61 100644
      if (!os::env("PS2_EXACT_SELFTEST").empty()) exact_selftest();
      g_tables = make_buffer(tables.size() * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
      wgpuQueueWriteBuffer(g_queue, g_tables, 0, tables.data(), tables.size() * 4);
-@@ -5541,8 +5606,9 @@ static bool compile_pipelines() {
+@@ -5541,8 +5619,9 @@ static bool compile_pipelines() {
      }
  #endif
      for (int i = 0; i < kPipelines; ++i) {
@@ -1757,7 +1873,7 @@ index 432d5a2..bd22c61 100644
      }
      if (strips && !(g_raster_strips = make_pipeline(kRaster, false, true))) return false;
      std::fprintf(stderr, "[gpu] %d shaders compiled in %.0f ms\n", kPipelines, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - compile_start).count());
-@@ -5553,7 +5619,7 @@ static bool compile_pipelines() {
+@@ -5553,7 +5632,7 @@ static bool compile_pipelines() {
      return true;
  }
 
@@ -1766,7 +1882,7 @@ index 432d5a2..bd22c61 100644
      if (g_image.active && !g_image.pending.empty()) flush_image();
      std::uint64_t attr = st.prim;
      if (!(st.prmodecont & 1u)) attr = (st.prim & 7u) | (st.prmode & ~7ull);
-@@ -5605,6 +5671,7 @@ void draw(const State &st, const Vertex *v, int count) {
+@@ -5605,6 +5684,7 @@ void draw(const State &st, const Vertex *v, int count) {
          // the corners, the edge rule and the box as vectors (setup.hpp; tests/draw_setup.cpp checks it against the scalar arithmetic)
          int box[4];
          if (!prim_setup::triangle(rec, box, v, ofx, ofy, samples, setup[10], setup[11], fst, iip)) return;
@@ -1774,7 +1890,7 @@ index 432d5a2..bd22c61 100644
          minx = box[0];
          miny = box[1];
          maxx = box[2];
-@@ -5614,13 +5681,16 @@ void draw(const State &st, const Vertex *v, int count) {
+@@ -5614,13 +5694,16 @@ void draw(const State &st, const Vertex *v, int count) {
      }
      case 6: {
          std::memset(rec, 0, sizeof rec);
@@ -1793,7 +1909,7 @@ index 432d5a2..bd22c61 100644
          rec[4] = f2u(x0);
          rec[5] = f2u(y0);
          rec[6] = f2u(x1 - x0);
-@@ -5912,21 +5982,29 @@ void draw(const State &st, const Vertex *v, int count) {
+@@ -5912,21 +5995,29 @@ void draw(const State &st, const Vertex *v, int count) {
      rec[2] = static_cast<std::uint32_t>(minx) | (static_cast<std::uint32_t>(miny) << 16);
      rec[3] = static_cast<std::uint32_t>(maxx) | (static_cast<std::uint32_t>(maxy) << 16);
      const bool fresh_batch = b.prims.empty();
@@ -1832,7 +1948,7 @@ index 432d5a2..bd22c61 100644
          g_why = kWhySize;
          emit_all();
      }
-@@ -5947,12 +6025,14 @@ void image_begin(const State &s) {
+@@ -5947,12 +6038,14 @@ void image_begin(const State &s) {
      im.bpp = bits_per_pixel(im.dpsm);
      im.id = ++g_image_ids ? g_image_ids : ++g_image_ids;
      im.active = im.total != 0;
@@ -1847,7 +1963,7 @@ index 432d5a2..bd22c61 100644
      if (im.pending.empty() && !im.lead_bits) {
          const std::uint64_t used = queue_upload(data, bytes, 0);
          const std::size_t whole = static_cast<std::size_t>(used / 8);
-@@ -6062,8 +6142,13 @@ void load_clut(std::uint64_t tex0, std::uint64_t texclut) {
+@@ -6062,8 +6155,13 @@ void load_clut(std::uint64_t tex0, std::uint64_t texclut) {
 
  void texflush() { ++g_texflushes; }
 
@@ -1862,7 +1978,35 @@ index 432d5a2..bd22c61 100644
      flush_all();
      submit();
      wt::frame();
-@@ -6316,6 +6401,7 @@ void read_state(std::vector<std::uint32_t> &vram, std::uint32_t &scale, std::vec
+@@ -6303,19 +6401,29 @@ void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out) {
+     for (std::size_t w = 0; w < bytes / 4; ++w) std::memcpy(out + w * 4, &all[w * samples], 4);  // sample 0, as kResolve gives a download
+ }
+
+-void read_state(std::vector<std::uint32_t> &vram, std::uint32_t &scale, std::vector<std::uint32_t> &clut) {
++void save_pixels(ps2::state::Stream &s) {
+     flush_all();
+     if (g_live) hw::live_position(static_cast<std::uint32_t>(g_commands.size())), hw::live_reader(0, kMemorySize);  // states are the judge: everything the card holds goes back first
+     submit();
+-    scale = g_scale;
+-    vram.resize(static_cast<std::size_t>(kMemorySize / 4) * g_scale * g_scale);
+-    read_back(g_vram, vram.size() * 4, vram.data());
+-    clut.resize(kClutEntries);
+-    read_back(g_clut, kClutEntries * 4, clut.data(), static_cast<std::uint64_t>(g_clut_slot) * kClutEntries * 4);
++    // Keep the vector wire format. Write mapped pixels straight into the
++    // checkpoint instead of allocating and copying a second HD framebuffer.
++    std::uint32_t scale = g_scale;
++    s.pod(scale);
++    auto words = [&](WGPUBuffer buffer, std::uint32_t count, std::uint64_t offset) {
++        s.count(count);
++        with_readback(buffer, count * 4, offset, [&](const void *mapped) {
++            if (!mapped) throw std::runtime_error("Unable to capture video memory");
++            // A saving stream reads its source and never retains the pointer.
++            s.bytes(const_cast<void *>(mapped), count * 4);
++        });
++    };
++    words(g_vram, (kMemorySize / 4) * scale * scale, 0);
++    words(g_clut, kClutEntries, static_cast<std::uint64_t>(g_clut_slot) * kClutEntries * 4);
+ }
 
  void write_state(const std::vector<std::uint32_t> &vram, std::uint32_t scale, const std::vector<std::uint32_t> &clut) {
      wait_idle();
@@ -1870,7 +2014,7 @@ index 432d5a2..bd22c61 100644
      ++g_picture_epoch;
      if (stat::g_on) stat::state_loaded();
      if (hwcache::g_on) hwcache::state_loaded();
-@@ -6543,6 +6629,22 @@ bool attach_surface(const SurfaceTarget &target) {
+@@ -6543,6 +6651,22 @@ bool attach_surface(const SurfaceTarget &target) {
      rd.fragment = &fragment;
      g_blit = wgpuDeviceCreateRenderPipeline(g_device, &rd);
      wgpuShaderModuleRelease(module);
@@ -1893,7 +2037,7 @@ index 432d5a2..bd22c61 100644
      if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
          std::string ref_text;
          if (std::FILE *f = os::open(path.c_str(), "rb")) {
-@@ -6705,7 +6807,7 @@ void push_display(const DisplaySource &src, std::uint32_t scratch_at, std::uint3
+@@ -6705,7 +6829,7 @@ void push_display(const DisplaySource &src, std::uint32_t scratch_at, std::uint3
 
  std::uint32_t display_params(const DisplaySource &src, std::uint32_t scratch_at) {
      const DisplayOverlay &o = src.overlay;
@@ -1902,7 +2046,7 @@ index 432d5a2..bd22c61 100644
                          o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby, static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height});
  }
 
-@@ -6742,7 +6844,8 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6742,7 +6866,8 @@ void set_scale(std::uint32_t new_scale) {
      if (g_vram) wgpuBufferRelease(g_vram);
      if (g_scratch) wgpuBufferRelease(g_scratch);
      if (g_readback) wgpuBufferRelease(g_readback);
@@ -1912,7 +2056,7 @@ index 432d5a2..bd22c61 100644
      g_scratch = make_buffer((static_cast<std::uint64_t>(g_copy_words) + 2ull * g_field_words) * 4, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
      g_readback = make_buffer(static_cast<std::uint64_t>(g_copy_words) * 4, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
 
-@@ -6772,9 +6875,9 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6772,9 +6897,9 @@ void set_scale(std::uint32_t new_scale) {
          const std::uint32_t param = display_params(g_last_src, current);
          push_display(g_last_src, current, param);
          const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -1924,7 +2068,7 @@ index 432d5a2..bd22c61 100644
          wgpuQueueWriteBuffer(g_queue, g_blit_params, 0, blit, sizeof blit);
          ++g_field;
          g_have_previous = true;
-@@ -6817,7 +6920,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
+@@ -6817,7 +6942,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
      const DisplayOverlay &o = src.overlay;
      const std::uint32_t words[29] = {src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby,
                                       static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height, g_surface_width, g_surface_height,
@@ -1933,7 +2077,7 @@ index 432d5a2..bd22c61 100644
      std::memcpy(key, words, sizeof words);
  }
 
-@@ -6833,7 +6936,13 @@ bool present(const DisplaySource &src) {
+@@ -6833,7 +6958,13 @@ bool present(const DisplaySource &src) {
      static const std::string skip_asked = os::env("PS2_PRESENT_SKIP");
      static const bool check_same = skip_asked == "check";  // PS2_PRESENT_SKIP=check: present every picture, but prove each "unchanged" call by reading the picture back
      static const bool skip_same = check_same || (skip_asked.empty() ? kSkipSamePictures : skip_asked != "0");
@@ -1948,7 +2092,7 @@ index 432d5a2..bd22c61 100644
          std::uint32_t key[29];
          picture_key(src, key);
          const std::uint64_t work = picture_work();
-@@ -6872,9 +6981,9 @@ bool present(const DisplaySource &src) {
+@@ -6872,9 +7003,9 @@ bool present(const DisplaySource &src) {
      const std::uint32_t param = display_params(src, current);
      push_display(src, current, param);
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -1960,7 +2104,7 @@ index 432d5a2..bd22c61 100644
      post::drain();  // the last picture is presented before this one's acquire
      std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
      post::g_blit_pending = true;
-@@ -7064,6 +7173,16 @@ void set_overlay(const std::uint32_t *rgba, std::uint32_t width, std::uint32_t h
+@@ -7064,6 +7195,16 @@ void set_overlay(const std::uint32_t *rgba, std::uint32_t width, std::uint32_t h
      g_overlay.on = g_overlay.group != nullptr;
  }
 
@@ -1977,7 +2121,7 @@ index 432d5a2..bd22c61 100644
  bool present_again() {
      if (!g_surface) return false;
      post::drain();
-@@ -7072,9 +7191,9 @@ bool present_again() {
+@@ -7072,9 +7213,9 @@ bool present_again() {
      // the same picture as the last present (its fields are still in the scratch buffer: the game draws nothing while it waits), with the
      // window's size and the picture look of now
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -1989,7 +2133,7 @@ index 432d5a2..bd22c61 100644
      wgpuQueueWriteBuffer(g_queue, g_blit_params, 20, tail, sizeof tail);
      WGPUSurfaceTexture st = WGPU_SURFACE_TEXTURE_INIT;
      wgpuSurfaceGetCurrentTexture(g_surface, &st);
-@@ -7146,6 +7265,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
+@@ -7146,6 +7287,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
              slot->buffer = make_buffer(bytes, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
          }
          flush_all();
@@ -1997,7 +2141,7 @@ index 432d5a2..bd22c61 100644
          const std::uint32_t param = display_params(src, 0);
          push_display(src, 0, param);
          submit();
-@@ -7176,6 +7296,7 @@ bool display(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::ui
+@@ -7176,6 +7318,7 @@ bool display(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::ui
      g_last_src = src;
      apply_pending_scale();
      flush_all();
@@ -2006,7 +2150,7 @@ index 432d5a2..bd22c61 100644
      push_display(src, 0, param);
      submit();
 diff --git a/runtime/src/gs/gpu/gpu.hpp b/runtime/src/gs/gpu/gpu.hpp
-index 336b5b7..a783121 100644
+index 336b5b7..b7a1381 100644
 --- a/runtime/src/gs/gpu/gpu.hpp
 +++ b/runtime/src/gs/gpu/gpu.hpp
 @@ -13,6 +13,7 @@ struct DisplaySource {
@@ -2033,6 +2177,15 @@ index 336b5b7..a783121 100644
  void texflush();
  void wait_idle();
  void download(std::uint8_t *memory, std::uint32_t offset = 0, std::uint32_t bytes = kMemorySize);
+@@ -46,7 +48,7 @@ bool trip_supported();
+ void trip_save(std::uint32_t slot, std::uint32_t offset, std::uint32_t bytes);
+ bool trip_restore(std::uint32_t slot, std::uint32_t offset, std::uint32_t bytes);
+ void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out);
+-void read_state(std::vector<std::uint32_t> &vram, std::uint32_t &scale, std::vector<std::uint32_t> &clut);
++void save_pixels(ps2::state::Stream &s);
+ void write_state(const std::vector<std::uint32_t> &vram, std::uint32_t scale, const std::vector<std::uint32_t> &clut);
+ bool display(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height);
+ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::uint32_t &width, std::uint32_t &height);
 diff --git a/runtime/src/gs/gpu/gs.wgsl b/runtime/src/gs/gpu/gs.wgsl
 index a39071c..5c65ec3 100644
 --- a/runtime/src/gs/gpu/gs.wgsl
@@ -2221,7 +2374,7 @@ index a0b5945..9c814d4 100644
      g_geo.strip_ratio = strip_ratio;
      g_geo.tile_pow2 = tile > 0 && (tile & (tile - 1)) == 0;
 diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
-index 9392958..7ae2821 100644
+index 9392958..1fe0282 100644
 --- a/runtime/src/gs/gs.cpp
 +++ b/runtime/src/gs/gs.cpp
 @@ -1,12 +1,18 @@
@@ -2498,7 +2651,18 @@ index 9392958..7ae2821 100644
      if (s.loading()) g_finish_queued = 0;   // a state keeps the event that is on its way, not the ones queued behind it
      s.pod(g_primitives);
      s.pod(g_odd_field);
-@@ -2348,6 +2431,9 @@ void serve_state(const void *payload) {
+@@ -2313,7 +2396,9 @@ void render_state(ps2::state::Stream &s) {
+ #ifdef PS2_GPU
+     if (s.saving() && gpu_on()) {
+         gpu::download(g_memory);
+-        gpu::read_state(vram, scale, clut);
++        s.bytes(g_memory, kMemorySize);
++        gpu::save_pixels(s);
++        return;
+     }
+ #endif
+     s.bytes(g_memory, kMemorySize);
+@@ -2348,6 +2433,9 @@ void serve_state(const void *payload) {
  }
 
  void state(ps2::state::Stream &s) {
@@ -2927,7 +3091,7 @@ index dbfc524..4f5cb3b 100644
          const std::int32_t result = static_cast<std::int32_t>(run_guest(c, Routine::kDmac, channel, h.address, channel, h.arg, 0, h.gp));
          if (result < 0) break;
 diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
-index 1c0a74c..a7d853b 100644
+index 1c0a74c..52588e6 100644
 --- a/runtime/src/quick_keys.inc
 +++ b/runtime/src/quick_keys.inc
 @@ -123,10 +123,13 @@ bool write_whole(const fs::path &target, const void *data, std::size_t size, std
@@ -2957,19 +3121,33 @@ index 1c0a74c..a7d853b 100644
  void save() {
      const fs::path dir = states_dir();
      std::error_code error;
-@@ -614,6 +619,11 @@ void save() {
-     const std::string name = unique_name(dir, "quick_" + stamp() + "_" + frame_text());
-     std::vector<std::uint8_t> card;
+@@ -599,6 +604,9 @@ void save() {
+         return;
+     }
+     state::Writer w;
++    std::vector<std::uint8_t> card;
++    if (diary::pending >= journey::manual)
++        diary::buffers.take(w, card);
+     std::string why;
+     switch (serialize(w, why)) {
+     case Serialized::busy:
+@@ -611,9 +619,13 @@ void save() {
+     case Serialized::done: break;
+     }
+     g_tries[0] = 0;
+-    const std::string name = unique_name(dir, "quick_" + stamp() + "_" + frame_text());
+-    std::vector<std::uint8_t> card;
      const bool has_card = memory_card_image(card, true);
 +    if (diary::pending >= 0) {
 +        diary::store(w, std::move(card), diary::pending);
 +        diary::pending = -1;
 +        return;
 +    }
++    const std::string name = unique_name(dir, "quick_" + stamp() + "_" + frame_text());
      const fs::path file = dir / (name + ".state");
      record_for_state(file, CardAt::state);  // the pad recording of the time after this save; its card is the copy beside the save
      worker().post([file, bytes = std::move(w.out), card = std::move(card), has_card]() {
-@@ -633,16 +643,24 @@ void save() {
+@@ -633,16 +645,24 @@ void save() {
  void load() {
      worker().drain(10000);  // a save made a moment ago must be in the folder
      const std::vector<fs::path> all = quick_states();
@@ -2997,7 +3175,7 @@ index 1c0a74c..a7d853b 100644
      // What the machine is now, so a load that fails half way (a bug, not a damaged file: that was checked above) can be undone.
      state::Writer before;
      std::string why;
-@@ -667,9 +685,16 @@ void load() {
+@@ -667,9 +687,16 @@ void load() {
      // the emulation goes on from this point at once, not at the next frame boundary where the patches would be put back.
      program_after_load();
      apply_patches(false);
@@ -3014,7 +3192,7 @@ index 1c0a74c..a7d853b 100644
      const std::string note = card_note(file);
      notice(2, note.empty() ? "Loaded (F8)" : "Loaded (F8) - " + note);
  }
-@@ -687,6 +712,15 @@ bool g_have_regs = false;
+@@ -687,6 +714,15 @@ bool g_have_regs = false;
 
  // Called by the thread that draws, for every picture it presents. It is the one thread that may read the GPU back.
  void on_present(const gs::DisplayRegs &regs) {
@@ -3030,7 +3208,7 @@ index 1c0a74c..a7d853b 100644
      g_last_regs = regs;
      g_have_regs = true;
      if (!g_shot_wanted.load(std::memory_order_relaxed) || !g_shot_wanted.exchange(false)) return;
-@@ -978,6 +1012,10 @@ std::vector<TestKey> &test_keys() {
+@@ -978,6 +1014,10 @@ std::vector<TestKey> &test_keys() {
  // every frame, on the emulation thread: true when a key is waiting to be served
  bool vblank_tick() {
      note_frame();
@@ -3041,7 +3219,7 @@ index 1c0a74c..a7d853b 100644
      for (TestKey &k : test_keys())
          if (!k.done && k.frame == g_frames) {
              k.done = true;
-@@ -1009,8 +1047,15 @@ void service() {
+@@ -1009,8 +1049,15 @@ void service() {
      if (!want) return;
      const auto start = Clock::now();
      if (want & kReport) report(false);

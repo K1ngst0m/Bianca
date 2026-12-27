@@ -4,6 +4,53 @@ using namespace journey;
 inline std::string location;
 inline unsigned serial = 0;
 inline int pending = -1;
+
+// Autosaves have a 40-frame settling period. Commit the pages on the file
+// worker during that period, before freezing the machine for the snapshot.
+// Only empty storage crosses threads. The state and card still come from the
+// same safe point, even if the worker is busy or the scale changes.
+struct CaptureBuffers {
+    std::vector<std::uint8_t> state, card;
+    std::mutex mutex;
+    bool requested = false;
+
+    void prepare() {
+        const auto scale = std::clamp(video_scale(), 1u, 4u);
+        // Machine, scaled VRAM, card and thumbnail. Keep enough spare space
+        // for the worker to append the card without copying the whole state.
+        const size_t bytes = (54u + 4u * scale * scale) << 20;
+        {
+            std::lock_guard guard(mutex);
+            if (requested || state.capacity() >= bytes)
+                return;
+            requested = true;
+        }
+        worker().post([this, bytes] {
+            std::vector<std::uint8_t> data, image;
+            try {
+                data.resize(bytes);
+                image.resize(9u << 20);
+            } catch (const std::bad_alloc &) {
+                std::lock_guard guard(mutex);
+                requested = false;
+                return;
+            }
+            data.clear();
+            image.clear();
+            std::lock_guard guard(mutex);
+            state.swap(data);
+            card.swap(image);
+            requested = false;
+        });
+    }
+    void take(state::Writer &w, std::vector<std::uint8_t> &image) {
+        std::lock_guard guard(mutex);
+        w.out.swap(state);
+        image.swap(card);
+    }
+};
+inline CaptureBuffers buffers;
+
 struct Events {
     std::string last, candidate;
     bool battle = false, changed = false;
@@ -102,6 +149,8 @@ struct Events {
             stable = 0;
             return false;
         }
+        if (!stable && automatic && (battle || changed))
+            buffers.prepare();
         if (++stable < 40)
             return false;
         last = map;
