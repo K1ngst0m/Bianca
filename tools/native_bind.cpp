@@ -1,4 +1,5 @@
 #include "bindings.hpp"
+#include "vector_programs.hpp"
 #include "options.hpp"
 #include <iterator>
 #include <map>
@@ -47,13 +48,15 @@ int main(int argc, char **argv) try {
     } else if (argc == 3 && std::string_view(argv[1]) == "resources") {
         for (const auto &file : launch::resources(argv[2]))
             std::cout << file << '\0';
+    } else if (argc == 4 && std::string_view(argv[1]) == "vectors") {
+        preparation::vectors::extract(preparation::readText(argv[2]), argv[3]);
     } else if (argc == 4 && std::string_view(argv[1]) == "entries") {
         preparation::writeText(argv[3], preparation::constructors(preparation::readText(argv[2])));
     } else if (argc == 6 && std::string_view(argv[1]) == "bind") {
         preparation::bindGame(argv[2], argv[3], argv[4], argv[5]);
     } else {
         throw std::invalid_argument(
-            "Expected entries ELF OUT or bind FRESH_UNITS REWARDS_HEADER DISC_HASH ELF_HASH");
+            "Expected entries ELF OUT, vectors ELF DIRECTORY or bind FRESH_UNITS REWARDS_HEADER DISC_HASH ELF_HASH");
     }
     return 0;
 } catch (const std::exception &error) {

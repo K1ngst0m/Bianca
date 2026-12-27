@@ -123,7 +123,7 @@ python3 -B tools/build.py --disc "path/to/Dragon Quest V.iso" -j 8
 
 If you already have the libchdr sources, add `-DFETCHCONTENT_SOURCE_DIR_LIBCHDR="$PWD/.local/run/libchdr"` to the first command. Inspect the boot ELF and file table with `./dq5 --disc "path/to/disc.iso" --probe`. Omit `--probe` to launch a prepared disc.
 
-[ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/041bc897304148e6a39578b00655781008d6cdef) translates Emotion Engine code to C++. The runtime handles the IOP and devices. It can translate missing code during play, which may cause brief pauses. See the [runtime patch](tools/runtime.patch), [upstream license](tools/runtime.LICENSE) and [libchdr](https://github.com/rtissera/libchdr/tree/72db197125ab29f1ef3bec4066884ec0e10851c8) used by the disc probe.
+[ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp/tree/041bc897304148e6a39578b00655781008d6cdef) translates the Emotion Engine code and the VU1 graphics programs from your disc to C++ during setup. The [vector program reader](tools/vector_programs.hpp) follows the upload table in the verified boot file, including alternate programs that share vector memory. The player links these programs into the executable. Playing requires no compiler or cache of native code. GPU drivers may still compile shaders. The runtime handles the IOP and devices. See the [runtime patch](tools/runtime.patch), [upstream license](tools/runtime.LICENSE) and [libchdr](https://github.com/rtissera/libchdr/tree/72db197125ab29f1ef3bec4066884ec0e10851c8) used by the disc probe.
 
 Generated code and executables live under `.local/run/ports/<ELF SHA-256>/`. Keep discs, generated files, cards, captures and logs private.
 

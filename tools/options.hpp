@@ -159,6 +159,11 @@ struct Plan : Options {
     template <class Set, class Clear> void configure(Display d, Set set, Clear clear) const {
         validate(d);
         apply(set, clear);
+        // Both processors' native programs are linked at setup. Opening a
+        // game must not load or create executable libraries in a save profile.
+        set("PS2_VU_LIVE", "0");
+        set("PS2_EE_LIVE", "0");
+        set("PS2_IOP_LIVE", "0");
         clear("PS2_TEST_CARD_DIRTY");
         set("PS2_SPU2_KON_LATE", "1");
         const bool window = d != Display::headless;

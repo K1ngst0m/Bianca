@@ -4,6 +4,7 @@
 #include <thread>
 
 #include "bindings.hpp"
+#include "vector_programs.hpp"
 using preparation::readText;
 using preparation::writeText;
 
@@ -16,6 +17,7 @@ void extract(const Edition &ed, const Path &iso, const Path &out) {
     if (hashFile(out / "boot.elf") != ed.elf)
         throw runtime_error("Unexpected boot program for verified edition");
     writeText(out / "entries.txt", preparation::constructors(elf));
+    preparation::vectors::extract(elf, out / "vu1");
 }
 
 #ifdef _WIN32
@@ -29,14 +31,13 @@ constexpr auto eeName = "eerecomp", vuName = "vurecomp";
 void compileGame(const Edition &ed, const Path &iso, const Path &root, const Path &out) {
     const auto tools = root / "libexec", gen = out / "gen";
     fs::create_directories(gen);
-    fs::create_directories(out / "vu0");
-    fs::create_directories(out / "vu1");
     extract(ed, iso, out);
     cout << "progress 0.20 Translating game code" << endl;
     if (run({tools / eeName, out / "boot.elf", "--out", gen, "--entries", out / "entries.txt"}))
         throw runtime_error("EE translation failed");
     preparation::bindGame(gen, tools / "rewards.hpp", ed.hash, ed.elf);
-    if (run({tools / vuName, out / "vu1", gen, "--vu0-dir", out / "vu0", "--elf", out / "boot.elf"}))
+    if (run({tools / vuName, out / "vu1", gen, "--elf", out / "boot.elf"}) ||
+        !fs::is_regular_file(gen / "vu1_table.cpp"))
         throw runtime_error("VU translation failed");
 
     vector<Path> src;

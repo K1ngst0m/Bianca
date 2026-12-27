@@ -110,9 +110,12 @@ def build(args):
             dest = gen / src.name
             if not dest.is_file() or digest(src) != digest(dest):
                 src.replace(dest)
-    for folder in ("vu1", "vu0"):
-        (work / folder).mkdir(exist_ok=True)
-    run(TOOLS / "vurecomp", work / "vu1", gen, "--vu0-dir", work / "vu0", "--elf", elf)
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        vectors = Path(tmp) / "vu1"
+        run(binder, "vectors", elf, vectors)
+        run(TOOLS / "vurecomp", vectors, gen, "--elf", elf)
+        if not (gen / "vu1_table.cpp").is_file():
+            raise ValueError("VU translation failed")
     run(*config, "-B", work / "build", f"-DPS2_GENERATED={gen}",
         f"-DPS2_RUNTIME_LIB={TOOLS / 'libps2runtime.a'}")
     run("cmake", "--build", work / "build", "-j", args.jobs, "--target", "ps2run")

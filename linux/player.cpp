@@ -633,13 +633,6 @@ int main(int argc, char **argv) try {
             return 4;
         }
     }
-#ifdef _WIN32
-    put("PS2_VU_CXX", root / "libexec/bin/clang++.exe");
-#else
-    put("PS2_VU_CXX", root / "libexec/cxx");
-#endif
-    put("PS2_EE_LIVE", profile / "ee");
-    put("PS2_VU_LIVE", profile / "vu");
     put("PS2_WINDOW_TITLE", "Dragon Quest V [" + language + "]");
     session.configure(display, [](const char *key, const string &value) { put(key, value); },
                       [](const char *key) { unsetenv(key); });

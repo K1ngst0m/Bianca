@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import runpy
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -68,6 +69,46 @@ class SessionPlanTests(unittest.TestCase):
                         "-o", cls.binder], check=True)
         cls.shader = (ROOT / "shaders/display.wgsl").read_bytes()
 
+    def test_vector_setup(self):
+        # A synthetic catalogue, with one split upload and six replaceable banks.
+        data = bytearray(0x230000)
+        base, table = 0x480000, 0x229350
+        def words(pos, *values):
+            struct.pack_into("<" + "I" * len(values), data, pos, *values)
+        words(28, 52)
+        words(52, 1, 0, base, 0, len(data))
+        words(0x225400, 0x60000002, 0, 0x01000101, 0x6c0103f4)
+        words(0x225420, 0x11000000, 0x4a010000, 7, 8)
+        for i in range(23):
+            slot = min(i, 16)
+            start = 0x1000 + 0x1000 * i
+            target = 16 if i == 0 else 300 + slot * 4
+            words(table + 12 * i, base + start, (target << 16) | i, slot)
+            words(start, 0x60000000 | (129 if not i else 1), 0, 0x11000000,
+                  0x4a000000 | (0 if not i else 1 << 16) | target, i + 1, 0)
+            if i == 0:
+                words(start + 16 + 2048, 0, 0x4a010110, 91, 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def extract(name):
+                (root / "elf").write_bytes(data)
+                return subprocess.run([self.binder, "vectors", root / "elf", root / name],
+                                      capture_output=True)
+            self.assertEqual(extract("valid").returncode, 0)
+            images = [p.read_bytes() for p in sorted((root / "valid").glob("*.bin"))]
+            self.assertEqual(len(images), 24)
+            self.assertTrue(all(len(b) == 16384 and b[0] == 7 and b[272 * 8] == 91 for b in images))
+            self.assertEqual([b[364 * 8] for b in images[-7:]], list(range(17, 24)))
+            for i, (pos, value) in enumerate(((table, base - 1), (table + 8, 17),
+                                               (0x1814, 0x4a010111), (0x1000, 0x60000001),
+                                               (0x225424, 0x4a010800), (52 + 16, 100))):
+                old = data[pos:pos + 4]
+                words(pos, value)
+                dest = "bad" + str(i)
+                self.assertNotEqual(extract(dest).returncode, 0)
+                self.assertFalse(list((root / dest).glob("*.bin")))
+                data[pos:pos + 4] = old
+
     def plan(self, *args, mode="standard", valid=True, shader=None):
         result = subprocess.run([self.binder, "plan", mode, *args], capture_output=True,
                                 input=self.shader if shader is None else shader)
@@ -89,7 +130,8 @@ class SessionPlanTests(unittest.TestCase):
             self.assertEqual(values[key], value)
         self.assertIn(b"const FIELDS = true", on)
         self.assertFalse(off)
-        self.assertNotIn("PS2_EE_LIVE", values)
+        for key in ("PS2_EE_LIVE", "PS2_VU_LIVE", "PS2_IOP_LIVE"):
+            self.assertEqual(values[key], "0")
         values, on, off = self.plan("--mode", "hd", "--mask", "0", "--scan", "1", mode="custom")
         self.assertEqual(values["PS2_SCALE"], "2")
         self.assertTrue(on and off)

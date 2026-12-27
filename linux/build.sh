@@ -37,7 +37,7 @@ git -C native fetch --depth=1 https://github.com/exoteric33/ps2-native-recomp.gi
 git -C native checkout -q --detach FETCH_HEAD
 git -C native apply "$root/tools/runtime.patch"
 python3 -B "$root/tools/stage_runtime.py" native
-cp "$root"/tools/{bindings.hpp,editions.inc,options.inc,options.hpp} .
+cp "$root"/tools/{bindings.hpp,vector_programs.hpp,editions.inc,options.inc,options.hpp} .
 python3 -B "$root/shaders/upstream/fetch.py" slang
 python3 -B "$root/tools/crt.py" slang AppDir/crt --notices AppDir/licenses/crt
 bash "$root/tools/ui-fonts.sh" AppDir

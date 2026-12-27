@@ -380,7 +380,7 @@ def main():
     # MTXADPCM enables the SPU2 interrupt immediately after writing KON.
     # Fetching the first block inside the register write loses that IRQ
     # and prevents the original streaming thread from handling even STOP.
-    env = dict(os.environ, PS2_EE_LIVE="1")
+    env = dict(os.environ)
     env.pop("BIANCA_MODEL", None)
     if a.model:
         env["BIANCA_MODEL"] = str(WORK / "mods/models" / (a.model + ".bmodel"))
