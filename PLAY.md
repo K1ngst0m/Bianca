@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.2.5](https://github.com/K1ngst0m/Bianca/releases/tag/v0.2.5). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.3.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.0). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.2.5](https://github.com/K1ngst0m/Bianca/releases/tag/v0.2.5). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode to use the system file picker (KDialog or Zenity), or use the setup command below. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.2.5-Linux-x64.AppImage
-./DQ5-v0.2.5-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.3.0-Linux-x64.AppImage
+./DQ5-v0.3.0-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -184,7 +184,7 @@ After quitting, export one profile to a **new folder**. Copy the whole folder pr
 ./dq5 --language en --import-progress MyJourney
 ```
 
-The folder includes the card, newest F5 save, five manual slots, three autosaves and the last session when present. It excludes games, mods, bindings and older backups. Only import your own trusted files. A checksum catches incomplete copies. An existing destination with progress is never merged or replaced. Keep the original until you have loaded the copy. These commands require the packaged player built from current source. For older builds, copy both `saves/` and `snapshots/` to a fresh installation. RecompLauncher card backups alone exclude snapshots.
+The folder includes the card, newest F5 save, five manual slots, three autosaves and the last session when present. It excludes games, mods, bindings and older backups. Only import your own trusted files. A checksum catches incomplete copies. An existing destination with progress is never merged or replaced. Keep the original until you have loaded the copy. These commands require the packaged player from v0.3.0 or later. For older builds, copy both `saves/` and `snapshots/` to a fresh installation. RecompLauncher card backups alone exclude snapshots.
 
 ### Where saves live
 
