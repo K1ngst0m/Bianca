@@ -32,8 +32,10 @@ void compileGame(const Edition &ed, const Path &iso, const Path &root, const Pat
     const auto tools = root / "libexec", gen = out / "gen";
     fs::create_directories(gen);
     extract(ed, iso, out);
+    preparation::textOverlays(ed.lang, iso, out / "overlays");
     cout << "progress 0.20 Translating game code" << endl;
-    if (run({tools / eeName, out / "boot.elf", "--out", gen, "--entries", out / "entries.txt"}))
+    if (run({tools / eeName, out / "boot.elf", "--out", gen, "--entries", out / "entries.txt",
+             "--overlays", out / "overlays"}))
         throw runtime_error("EE translation failed");
     preparation::bindGame(gen, tools / "rewards.hpp", ed.hash, ed.elf);
     if (run({tools / vuName, out / "vu1", gen, "--elf", out / "boot.elf"}) ||

@@ -104,9 +104,13 @@ def build(args):
     # Compare only after applying the projection binding, so repeated
     # prepares leave all unchanged compilation units intact.
     with tempfile.TemporaryDirectory(dir=work) as tmp:
-        run(TOOLS / "eerecomp", elf, "--out", tmp, "--entries", entries)
+        overlays = Path(tmp) / "overlays"
+        run(binder, "overlays", lang, iso, overlays)
+        run(TOOLS / "eerecomp", elf, "--out", tmp, "--entries", entries, "--overlays", overlays)
         run(binder, "bind", tmp, ROOT / "tools/rewards.hpp", disc_hash, meta["elf_sha256"])
         for src in Path(tmp).iterdir():
+            if src == overlays:
+                continue
             dest = gen / src.name
             if not dest.is_file() or digest(src) != digest(dest):
                 src.replace(dest)

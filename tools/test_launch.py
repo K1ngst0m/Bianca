@@ -5,6 +5,7 @@ import runpy
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -68,6 +69,32 @@ class SessionPlanTests(unittest.TestCase):
         subprocess.run([shutil.which("c++"), "-std=c++20", ROOT / "tools/native_bind.cpp",
                         "-o", cls.binder], check=True)
         cls.shader = (ROOT / "shaders/display.wgsl").read_bytes()
+
+    def test_text_overlays(self):
+        # The Arabic text renderer lives outside the boot program.
+        # Keep other editions empty and reject partial or reused input.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "data"
+            def extract(lang, dest):
+                return subprocess.run([self.binder, "overlays", lang, source, root / dest],
+                                      capture_output=True)
+            for lang in ("ja", "zh", "en"):
+                extract(lang, lang).check_returncode()
+                self.assertFalse(list((root / lang).iterdir()))
+            source.write_bytes(b"short")
+            self.assertNotEqual(extract("ar", "bad").returncode, 0)
+            if sys.platform == "win32":
+                return  # Avoid creating a large, non-sparse test file.
+            windows = {0xb9e000: bytes(range(256)) * 32, 0xbf9000: b"x" * 0x7000}
+            with source.open("wb") as disc:
+                for address, data in windows.items():
+                    disc.seek(0xd643a000 + address - 0xb30000)
+                    disc.write(data)
+            extract("ar", "ar").check_returncode()
+            self.assertEqual({int(p.name.split("_")[0], 16): p.read_bytes()
+                              for p in (root / "ar").iterdir()}, windows)
+            self.assertNotEqual(extract("ja", "ar").returncode, 0)
 
     def test_vector_setup(self):
         # A synthetic catalogue, with one split upload and six replaceable banks.

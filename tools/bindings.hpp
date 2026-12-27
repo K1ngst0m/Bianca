@@ -59,6 +59,29 @@ inline string constructors(const string &elf) {
     return entries.str();
 }
 
+// The verified Arabic edition loads two additional code ranges with the
+// text resources. Give the translator only those ranges, in a fresh build
+// directory. It discovers calls and returns from the player's own files.
+inline void textOverlays(const string &language, const Path &iso, const Path &dir) {
+    if (!fs::create_directory(dir))
+        throw runtime_error("Expected a fresh text overlay directory");
+    if (language != "ar")
+        return;
+    ifstream in(iso, ios::binary);
+    auto extract = [&](unsigned base, size_t length) {
+        constexpr uint64_t resource = 0xd643a000ULL;
+        constexpr unsigned loadAddress = 0x00b30000;
+        string data(length, 0);
+        if (!in.seekg(resource + base - loadAddress).read(data.data(), length))
+            throw runtime_error("Cannot read Arabic text program");
+        ostringstream name;
+        name << hex << base << "_text.bin";
+        writeText(dir / name.str(), data);
+    };
+    extract(0x00b9e000, 0x2000);
+    extract(0x00bf9000, 0x7000);
+}
+
 inline void bindGame(const Path &gen, const Path &rewardsHeader, const string &disc, const string &elf) {
     bool known = false;
 #define EDITION(lang, title, digest, program, sector, size) known |= disc == digest && elf == program;
