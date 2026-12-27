@@ -165,8 +165,7 @@ def resume_file(profile, keep):
     card = profile / "card.ps2"
     copy = Path(str(newest) + ".ps2")
     if not keep and (copy.is_symlink() or not copy.is_file() or not card.is_file() or sha(copy) != sha(card)):
-        raise ValueError("Card differs or cannot be verified. Resume cancelled. "
-                         "Use --resume --keep-current-card to continue.")
+        return None
     return newest
 
 
@@ -371,7 +370,7 @@ def main():
             event("replay", sha256=sha(a.replay), offset=a.offset)
     else:
         cmd += ["--fullscreen" if a.fullscreen else "--window"]
-        if a.resume:
+        if a.resume and snapshot is not None:
             cmd += ["--load-state", snapshot]
         keys = profile / "keys.ini"
         if not keys.exists():
@@ -381,6 +380,9 @@ def main():
     # Fetching the first block inside the register write loses that IRQ
     # and prevents the original streaming thread from handling even STOP.
     env = dict(os.environ)
+    env.pop("BIANCA_SAVE_WARNING", None)
+    if a.resume and snapshot is None:
+        env["BIANCA_SAVE_WARNING"] = "card"
     env.pop("BIANCA_MODEL", None)
     if a.model:
         env["BIANCA_MODEL"] = str(WORK / "mods/models" / (a.model + ".bmodel"))
@@ -425,8 +427,12 @@ def main():
         env["BIANCA_COMMAND_FONT"] = str(WORK / "hd-ui/fonts.bft")
         while True:
             status = subprocess.call(cmd, env=env, pass_fds=(lock.fileno(),))
-            if status != 86:
+            if status == 87 and "--load-state" in cmd:
+                env["BIANCA_SAVE_WARNING"] = "unreadable"
+            elif status != 86:
                 sys.exit(status)
+            else:
+                env.pop("BIANCA_SAVE_WARNING", None)
             if "--load-state" in cmd:
                 index = cmd.index("--load-state")
                 del cmd[index:index + 2]

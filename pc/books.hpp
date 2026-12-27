@@ -445,7 +445,9 @@ void tick() {
                 std::fprintf(stderr, "[books] protected adventure. Reimport the DS game to continue.\n");
                 display = View{repair, 0, 0, 0, 0}.pack();
                 arrival = Arrival::idle;
-                if (!g_options.while_busy)
+                // Both rendering modes install a vblank callback. The
+                // compiler's keep-alive hook is only installed on Windows.
+                if (!g_options.on_vblank)
                     ps2::halt("DS content required");
                 return;
             }

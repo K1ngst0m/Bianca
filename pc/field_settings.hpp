@@ -127,6 +127,12 @@ void title_update() {
         } while (SDL_TICKS_PASSED(now, next_pulse));
     };
     const auto book = books::View::from(wanted);
+    // A fresh boot may not yet have presented a single picture. Pausing
+    // there would leave the recovery prompt behind an unmapped window.
+    if (confirm::alert && !g_menu.is_open() && book.page != books::repair &&
+        (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) &&
+        (!books::opening || ps2::frames_run() >= 120))
+        open_menu("Quick save warning");
     if (book.page == books::repair && !g_menu.is_open())
         open_menu("DS content missing");
     if (!confirm::picker.asked && confirm::connected && book.page == books::home && !g_menu.is_open())

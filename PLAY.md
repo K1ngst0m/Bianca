@@ -91,7 +91,7 @@ Every language has its own card, mods and quick saves. Always keep a backup. To 
 ./dq5 --language en --kana
 ```
 
-Import is experimental. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Never move snapshots across builds or languages.
+Import is experimental. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Keep snapshots with the disc and profile that made them.
 
 Optional **Japanese names in English** (`--kana`) uses your installed Japanese disc to fill missing kana in the English font. It keeps the English card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
 
@@ -149,7 +149,7 @@ Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/r
 
 - **Quick saves** and **Dialogue log** are also in **Plan → Settings**. Choose a record by picture, location and local time. Confirm again to overwrite or load it. F7 also works at the title screen. A custom key binding takes priority over the keyboard shortcuts.
 - **Autosave** starts on. After changing areas or leaving a battle, Bianca waits for the field to settle and rotates through three separate slots. Turn it off in **Quick saves** or **Boosts**. F5 and F8 still use their own snapshots.
-- **Keep saving at churches.** Quick saves belong to this edition, profile and build. They can disappear when you clear the cache or upgrade. Loading keeps the current memory card. If it has changed, choose the same slot again within six seconds to confirm.
+- **Quick saves carry over across updates** for the same disc and profile. Loading a record never rolls back the adventure logs on your card. If it has changed, choose the same slot again within six seconds to confirm.
 - **Dialogue speed** under **Boosts** changes letter reveal independently of game speed. Choose 1×, 2×, 4× or Instant. Scripted pauses and page turns remain. The log keeps up to 32 completed message pages in memory. Use Left and Right to browse. Loading a snapshot clears the log.
 - **Picture** switches HD, 240p, 240i and 30/60 FPS while playing. Custom shader templates keep their original display mode. Picture, boosts, dialogue speed and autosave choices are saved in `preferences.ini` beside your bindings. Changing a launch setting replaces its saved override. Language and resource changes still take effect on the next launch.
 
@@ -172,7 +172,9 @@ Use `0` for Off and `max` for 100%. Multipliers apply per roll, capped at 100%. 
 
 ## Protect your progress
 
-Use the in-game adventure log at a church for lasting progress. Older snapshots are build-specific. Start this update from a normal save. A new, blank card is initialized automatically. Before moving your data, exit the game and copy the entire `saves/` folder.
+You can update without a new church save. On first play, Bianca copies your latest F5 save and the newest record in each manual and automatic slot from the old cache. It leaves the originals in place. Start each profile you use before clearing an old cache. If a record can't be read, the game warns you. Try the version that created it or restore a backup. A missing DS expansion can be reimported.
+
+To move your progress, quit the game and copy both `saves/` and `snapshots/`. RecompLauncher card backups exclude snapshots.
 
 The player checks these locations in order. The first one set wins.
 
@@ -184,9 +186,10 @@ To manage a RecompLauncher installation from a terminal, point every command at 
 
 - `saves/ja`, `saves/zh`, `saves/en` and `saves/ar` hold cards, backups and bindings. Bianca verifies and backs up the existing card before play.
 - `game/` holds the retained ISO and native executable. The last four logs are under `logs/`, newest first from `run0.log`.
-- `cache/` holds temporary snapshots, shaders and modified disc copies. Card backups exclude it.
+- `snapshots/` holds quick saves by disc and profile.
+- `cache/` holds shaders, modified disc copies and older builds' original snapshots.
 
-F5 takes a snapshot. F8 loads the newest one for this build. If the card differs or cannot be verified, loading stops. Press F8 again within six seconds to load while keeping your current card. The command-line equivalents are `--resume` and `--resume --keep-current-card`.
+F5 takes a snapshot. F8 loads the newest one for this profile. If the card differs or cannot be verified, loading stops. Press F8 again within six seconds to load while keeping your current card. The command-line equivalents are `--resume` and `--resume --keep-current-card`.
 
 To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full hash beside the desired verified entry, then run `./dq5 --restore-card SHA256` with that hash. Use the same edition and mod settings for both commands. This backs up the current card and replaces **every adventure log on the card**. Load from the game menu after restoring.
 

@@ -23,7 +23,7 @@ printf '%s\n' main crash switch_file cpu_check profile window keymap quickmenu s
     -I SDL2-2.32.10/include -I sdl/include-config-release/SDL2 -c native/host/"$0".cpp -o hostobj/"$0".o'
 ld.lld-15 -r hostobj/*.o -o AppDir/libexec/host.o
 CC=clang-15 bash extras/codec.sh deps/sdk codec
-clang++-15 -I. -Ideps -Ideps/sdk/C -std=c++20 -O2 -static-libgcc -static-libstdc++ -DDQ5_BUILD="$(cat AppDir/version)" player.cpp \
+clang++-15 -I. -iquote native/runtime/src/pc -Ideps -Ideps/sdk/C -std=c++20 -O2 -static-libgcc -static-libstdc++ -DDQ5_BUILD="$(cat AppDir/version)" player.cpp \
     codec/*.o /usr/lib/x86_64-linux-gnu/libcrypto.a -ldl -pthread -o AppDir/dq5
 strip AppDir/dq5
 cp AppDir/dq5 AppDir/AppRun

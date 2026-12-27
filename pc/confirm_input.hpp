@@ -5,6 +5,21 @@
 std::string confirm_path;
 
 void load_confirm() {
+    const auto issue = ps2::os::env("BIANCA_SAVE_WARNING");
+    if (!issue.empty())
+        confirm::alert = issue == "card" ? confirm::changedCard :
+                         issue == "storage" ? confirm::storage :
+                         issue == "conflict" ? confirm::conflict : confirm::unreadable;
+    // Source profiles can also have a damaged record, without an upgrade.
+    const auto dir = ps2::os::path(ps2::quick_folder("states"));
+    const auto newest = ps2::quick_newest_state();
+    if (!newest.empty() && !journey::readable(ps2::os::path(newest), false)) confirm::alert = confirm::unreadable;
+    for (int i = 0; i < journey::slots; ++i) {
+        const auto file = journey::path(dir, i);
+        if (journey::occupied(file) && !journey::readable(file, true)) confirm::alert = confirm::unreadable;
+    }
+    if (confirm::alert)
+        std::fprintf(stderr, "[state] Quick save warning %d. Awaiting acknowledgement.\n", int(confirm::alert));
     auto base = ps2::os::env("DQ5_LANGUAGE_FILE");
     if (base.empty())
         base = g_keys_path;

@@ -200,7 +200,7 @@ index b5bfe5b..d517b49 100644
 
  const char *action_name(int action);  // the word used in keys.ini
 diff --git a/host/main.cpp b/host/main.cpp
-index 8330c5d..04957f6 100644
+index 8330c5d..55348c9 100644
 --- a/host/main.cpp
 +++ b/host/main.cpp
 @@ -931,9 +931,18 @@ int main(int argc, char **argv) {
@@ -225,6 +225,15 @@ index 8330c5d..04957f6 100644
  #ifdef PS2_WINDOW
      if (use_self_bundle && !window && ps2::g_options.max_frames == 0) window = true;  // a double-click plays
  #endif
+@@ -1078,7 +1087,7 @@ int main(int argc, char **argv) {
+             load_path = ps2::quick_newest_state();
+             if (load_path.empty()) std::fprintf(stderr, "[state] there is no quick save yet: starting from the beginning\n");
+         }
+-        if (!load_path.empty() && !ps2::load_state(load_path)) return 1;
++        if (!load_path.empty() && !ps2::load_state(load_path)) return window ? 87 : 1;
+         ps2::g_options.load_state_path = load_path;
+         // A window run records the pad (docs/replay.md) unless PS2_RECORD=0 or --no-record; a replay never records.
+         const bool replaying = !ps2::g_options.replay_path.empty();
 diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
 index dd2fdf1..13aa004 100644
 --- a/host/quickmenu.cpp
@@ -752,7 +761,7 @@ index 8c10451..7797c23 100644
      bool full() const { return queued_ms() > pace_limit_ms_; }
      // The tempo now: 1 plays as made, 0.5 twice as slow.
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..b68c5e5 100644
+index 419c9cc..b9aa4c7 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1,3 +1,6 @@
@@ -1111,7 +1120,7 @@ index 419c9cc..b68c5e5 100644
 +        const bool resume = page == books::home && panel == journey::Panel::read;
 +        if (!resume && (page != books::game || books::opening)) return;
 +        journey::browser.open(panel, ps2::os::path(ps2::quick_folder("states")));
-+    } else if (!companions::dialog.active && books::enabled() && books::view().page != books::home && books::view().page != books::repair) {
++    } else if (!confirm::alert && !companions::dialog.active && books::enabled() && books::view().page != books::home && books::view().page != books::repair) {
 +        field::shortcut = true;
 +        return;
 +    }
@@ -1301,7 +1310,7 @@ index 419c9cc..b68c5e5 100644
          case SDL_CONTROLLER_BUTTON_GUIDE: close_menu("the Guide button"); break;
          case SDL_CONTROLLER_BUTTON_START: close_menu("Start"); break;
          default: break;
-@@ -1298,12 +1415,31 @@ bool menu_event(const SDL_Event &e) {
+@@ -1298,12 +1415,34 @@ bool menu_event(const SDL_Event &e) {
 
  void show_notice() {
      ps2::QuickNotice n;
@@ -1310,6 +1319,8 @@ index 419c9cc..b68c5e5 100644
 +        journey::pages.clear();
 +    }
      if (ps2::quick_notice(n)) {
++        if (n.kind == 7) confirm::alert = confirm::unreadable;
++        if (n.kind == 8 || n.kind == 6 || n.kind == 4) g_note_wanted = true;
          g_notice_text = n.text;
          g_notice_until = SDL_GetTicks() + (n.kind == 0 ? 5000u : 6000u);
          if (g_note_wanted && n.kind > 0) {  // the answer to a save or load that the menu asked for: shown over the picture for a moment
@@ -1329,12 +1340,13 @@ index 419c9cc..b68c5e5 100644
 +            } else if (!g_menu.is_open()) {
 +                journalNote = n.kind == 1   ? books::labels::saveReady
 +                              : n.kind == 2 ? books::labels::loadReady
++                              : n.kind == 8 ? books::labels::cardCheck
 +                              : n.kind == 6 ? books::labels::needDS : n.kind == 4 ? books::labels::slotError
 +                                            : books::labels::none;
                  g_note_text = n.text;
                  g_note_until = SDL_GetTicks() + 2500;
                  menu_paint(false);
-@@ -1345,28 +1481,52 @@ struct EventTimer {
+@@ -1345,28 +1484,52 @@ struct EventTimer {
      }
  };
 
@@ -1388,7 +1400,7 @@ index 419c9cc..b68c5e5 100644
              if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
-@@ -1403,6 +1563,12 @@ void poll() {
+@@ -1403,6 +1566,12 @@ void poll() {
      const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
      for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
      show_notice();
@@ -1401,7 +1413,7 @@ index 419c9cc..b68c5e5 100644
      if (g_menu_redraw) menu_show_again();
      if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
          std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
-@@ -1410,12 +1576,12 @@ void poll() {
+@@ -1410,12 +1579,12 @@ void poll() {
 
  void show_pixels(const std::uint32_t *rgba, std::uint32_t w, std::uint32_t h) {
      static bool tex_wide = false;
@@ -1416,7 +1428,7 @@ index 419c9cc..b68c5e5 100644
          SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
          g_tex_w = w;
          g_tex_h = h;
-@@ -1460,14 +1626,14 @@ bool no_limit() {
+@@ -1460,14 +1629,14 @@ bool no_limit() {
  // that takes its sound in large blocks (wireless headsets over WASAPI) then makes the frames uneven: seven of 20 ms, one of 30 ms, one
  // of 3 ms, about six times a second (measured with Urban Reign and a Corsair HS80), which shows as judder in every camera pan even
  // at a steady 50 fps. By default the clock paces the game instead, one frame every 1/50 or 1/60 s, and the sound only steers that
@@ -1433,7 +1445,7 @@ index 419c9cc..b68c5e5 100644
 
  // Waits until the performance counter reaches `target`: sleeps while more than 2 ms are left, then spins, for a frame edge within
  // a few microseconds (SDL_Delay alone wakes up to a millisecond late, which is the unevenness this is meant to remove).
-@@ -1482,23 +1648,23 @@ void wait_until(std::uint64_t target) {
+@@ -1482,23 +1651,23 @@ void wait_until(std::uint64_t target) {
      }
  }
 
@@ -1466,7 +1478,7 @@ index 419c9cc..b68c5e5 100644
          // a device that takes far less than the game makes (or none at all) must still hold the game: the old wait, as a ceiling
          const double hold = audio_seconds();
          while (g_pipe->queued_ms() > 3.0 * kSteerMs && audio_seconds() - hold < 1.0) SDL_Delay(1);
-@@ -1525,8 +1691,14 @@ void pace() {
+@@ -1525,8 +1694,14 @@ void pace() {
          return;
      }
      const std::uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1482,7 +1494,7 @@ index 419c9cc..b68c5e5 100644
      if (g_last && now - g_last < period) {
          SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
          g_last += period;
-@@ -1667,9 +1839,9 @@ void on_vblank() {
+@@ -1667,9 +1842,9 @@ void on_vblank() {
      present();
      pace();
      if (frame_log().file) frame_log().frame(0.0, 0.0, queued_ms());
@@ -1494,7 +1506,7 @@ index 419c9cc..b68c5e5 100644
              poll();
              SDL_Delay(10);
          }
-@@ -1770,6 +1942,10 @@ bool g_beep_running = false;
+@@ -1770,6 +1945,10 @@ bool g_beep_running = false;
 
  // Adds the tone that was asked for to the game's sound (48000 Hz stereo), in place. Runs on the sound device's thread.
  void mix_beep(std::int16_t *samples, std::size_t frames) {
@@ -1505,7 +1517,7 @@ index 419c9cc..b68c5e5 100644
      static const Tone *seq = nullptr;
      static std::size_t count = 0, index = 0;
      static int left = 0, total = 0;
-@@ -1805,7 +1981,10 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+@@ -1805,7 +1984,10 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
  void queue_audio(const std::int16_t *samples, std::size_t frames) {
      const double now = audio_seconds();
      pushlog().add(0, static_cast<int>(frames), now);
@@ -1516,7 +1528,7 @@ index 419c9cc..b68c5e5 100644
  }
 
  // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
-@@ -1849,6 +2028,8 @@ void note_audio() {
+@@ -1849,6 +2031,8 @@ void note_audio() {
      seen = dry;
  }
 
@@ -1525,7 +1537,7 @@ index 419c9cc..b68c5e5 100644
  // at the end of a window run: how much sound the game made, how it was played, and how much silence there was
  void finish_audio() {
      if (g_audio && g_pipe) {
-@@ -1912,8 +2093,14 @@ bool open_window(bool fullscreen) {
+@@ -1912,8 +2096,14 @@ bool open_window(bool fullscreen) {
          if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
      }
      if (!script.empty()) load_pad_script(script);
@@ -1541,7 +1553,7 @@ index 419c9cc..b68c5e5 100644
      if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
          for (int i = 0; i < keymap::kLookCount; ++i)
              if (word == keymap::look_word(i) || word == std::to_string(i)) g_look = i, g_look_forced = true;
-@@ -1921,8 +2108,11 @@ bool open_window(bool fullscreen) {
+@@ -1921,8 +2111,11 @@ bool open_window(bool fullscreen) {
      }
      load_keys();
      // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
@@ -1555,7 +1567,7 @@ index 419c9cc..b68c5e5 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -1947,6 +2137,7 @@ bool open_window(bool fullscreen) {
+@@ -1947,6 +2140,7 @@ bool open_window(bool fullscreen) {
      if (!g_sharp_locked && g_keys.sharp_2d >= 0) ps2::os::set_env("PS2_SHARP_2D", std::to_string(g_keys.sharp_2d));
      g_sharp_now = ps2::os::env("PS2_SHARP_2D").empty() ? 1 : std::clamp(std::atoi(ps2::os::env("PS2_SHARP_2D").c_str()), 0, 2);
      g_sharp_next = g_sharp_locked ? g_sharp_now : (g_keys.sharp_2d >= 0 ? g_keys.sharp_2d : g_sharp_now);
@@ -1563,7 +1575,7 @@ index 419c9cc..b68c5e5 100644
      Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0u);
  #ifdef __APPLE__
      if (!std::getenv("PS2_SDL_RENDERER")) flags |= SDL_WINDOW_METAL;
-@@ -1978,6 +2169,10 @@ bool open_window(bool fullscreen) {
+@@ -1978,6 +2172,10 @@ bool open_window(bool fullscreen) {
      static ps2sound::PipeConfig config;
      const std::string stretch = ps2::os::env("PS2_AUDIO_STRETCH"), stretch_max = ps2::os::env("PS2_AUDIO_STRETCH_MAX");
      config.stretch = stretch != "0";
@@ -1574,7 +1586,7 @@ index 419c9cc..b68c5e5 100644
      if (const double limit = std::atof(stretch_max.c_str()); limit >= 1.5 && limit <= 20.0) config.max_ratio = limit;
      static ps2sound::SoundPipe pipe(config);
      g_pipe = &pipe;
-@@ -2012,7 +2207,7 @@ bool open_window(bool fullscreen) {
+@@ -2012,7 +2210,7 @@ bool open_window(bool fullscreen) {
          if (SDL_IsGameController(i)) open_pad(i);
      SDL_ShowCursor(SDL_DISABLE);  // no pointer over the game (the title bar and the window's edge still show it)
      g_notice_text = kStartNotice;
@@ -1583,7 +1595,7 @@ index 419c9cc..b68c5e5 100644
                   g_keys.inputs[keymap::Menu].empty() ? "" : (" or " + keymap::input_name(g_keys.inputs[keymap::Menu][0])).c_str());
      g_notice_until = SDL_GetTicks() + 30000;
      refresh_title();
-@@ -2135,7 +2330,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,7 +2333,12 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
@@ -1597,7 +1609,7 @@ index 419c9cc..b68c5e5 100644
      if (!threads) {
          ps2::g_options.on_vblank = on_vblank;
          // The game runs on this thread, so while it waits for a live translation (15 to 35 s) it must still take the window's messages, or
-@@ -2143,13 +2343,23 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2143,13 +2346,23 @@ int run_window(const std::function<int()> &emulate) {
          ps2::g_options.keep_alive = [] { poll(); };
          const int result = emulate();
          finish_audio();
@@ -1622,7 +1634,7 @@ index 419c9cc..b68c5e5 100644
          ps2::post_present();
          const auto t1 = WaitLog::Clock::now();
          pace();
-@@ -2219,11 +2429,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2219,11 +2432,12 @@ int run_window(const std::function<int()> &emulate) {
      emulation.join();
      ps2::flush_memory_card();
      finish_audio();
@@ -3225,7 +3237,7 @@ index dbfc524..4f5cb3b 100644
          const std::int32_t result = static_cast<std::int32_t>(run_guest(c, Routine::kDmac, channel, h.address, channel, h.arg, 0, h.gp));
          if (result < 0) break;
 diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
-index 1c0a74c..52588e6 100644
+index 1c0a74c..a3c54ac 100644
 --- a/runtime/src/quick_keys.inc
 +++ b/runtime/src/quick_keys.inc
 @@ -123,10 +123,13 @@ bool write_whole(const fs::path &target, const void *data, std::size_t size, std
@@ -3246,7 +3258,28 @@ index 1c0a74c..52588e6 100644
  }
 
  std::string megabytes(std::size_t bytes) {
-@@ -590,6 +593,8 @@ std::string card_note(const fs::path &state_file) {
+@@ -529,6 +532,7 @@ std::vector<fs::path> quick_states() {
+         const std::string name = os::utf8(it->path().filename());
+         if (name.size() <= 12 || name.compare(0, 6, "quick_") != 0 || name.compare(name.size() - 6, 6, ".state") != 0) continue;
+         std::error_code time_error;
++        if (!fs::is_regular_file(it->symlink_status(time_error))) continue;
+         found.emplace_back(fs::last_write_time(it->path(), time_error), it->path());
+     }
+     std::sort(found.begin(), found.end());
+@@ -539,10 +543,12 @@ std::vector<fs::path> quick_states() {
+
+ // keeps the newest kKeepQuick quick saves; each one's card copy goes with it. Also clears the half-written files that a run which
+ // was ended in the middle of a write left behind (this runs on the writing thread, so none of them is being written now).
++namespace diary { inline bool requiresDS(const fs::path &); }
+ void prune() {
+     std::vector<fs::path> all = quick_states();
+     std::error_code error;
+     for (std::size_t i = 0; i + kKeepQuick < all.size(); ++i) {
++        if (!journey::readable(all[i], false) || (books::enabled() && !companions::library() && diary::requiresDS(all[i]))) continue;
+         fs::remove(all[i], error);
+         fs::remove(with_suffix(all[i], ".ps2"), error);
+         fs::remove(with_suffix(all[i], ".inputs"), error);
+@@ -590,6 +596,8 @@ std::string card_note(const fs::path &state_file) {
      return "memory card left as it is";
  }
 
@@ -3255,7 +3288,7 @@ index 1c0a74c..52588e6 100644
  void save() {
      const fs::path dir = states_dir();
      std::error_code error;
-@@ -599,6 +604,9 @@ void save() {
+@@ -599,6 +607,9 @@ void save() {
          return;
      }
      state::Writer w;
@@ -3265,7 +3298,7 @@ index 1c0a74c..52588e6 100644
      std::string why;
      switch (serialize(w, why)) {
      case Serialized::busy:
-@@ -611,9 +619,13 @@ void save() {
+@@ -611,9 +622,13 @@ void save() {
      case Serialized::done: break;
      }
      g_tries[0] = 0;
@@ -3281,7 +3314,7 @@ index 1c0a74c..52588e6 100644
      const fs::path file = dir / (name + ".state");
      record_for_state(file, CardAt::state);  // the pad recording of the time after this save; its card is the copy beside the save
      worker().post([file, bytes = std::move(w.out), card = std::move(card), has_card]() {
-@@ -633,16 +645,24 @@ void save() {
+@@ -633,20 +648,31 @@ void save() {
  void load() {
      worker().drain(10000);  // a save made a moment ago must be in the folder
      const std::vector<fs::path> all = quick_states();
@@ -3296,20 +3329,38 @@ index 1c0a74c..52588e6 100644
 +    const fs::path file = slot < 0 ? all.back() : journey::path(states_dir(), slot);
 +    std::vector<std::uint8_t> companion;
 +    if (slot >= 0 && !journey::Entry{}.read(file, false)) {
-+        notice(4, "Cannot read this slot");
++        notice(7, "Cannot read this slot");
 +        return;
 +    }
      std::vector<std::uint8_t> data;
 -    if (!read_whole(file, data) || !looks_like_state(data)) {
+-        notice(4, "The newest quick save cannot be used: " + os::utf8(file.filename()));
 +    if (!read_whole(file, data) || (slot >= 0 && !journey::unpack(data, companion)) || !looks_like_state(data)) {
-         notice(4, "The newest quick save cannot be used: " + os::utf8(file.filename()));
++        notice(7, "The newest quick save cannot be used: " + os::utf8(file.filename()));
          return;
      }
 +    if (!diary::allow_load(file, slot, companion, data)) return;
      // What the machine is now, so a load that fails half way (a bug, not a damaged file: that was checked above) can be undone.
      state::Writer before;
      std::string why;
-@@ -667,9 +687,16 @@ void load() {
+-    if (serialize(before, why) != Serialized::done) before.out.clear();
++    if (serialize(before, why) != Serialized::done) {
++        notice(4, "Cannot protect the current game. Try loading again.");
++        return;
++    }
+     try {
+         state::Reader r(data.data(), data.size());
+         machine_state(r);
+@@ -656,7 +682,7 @@ void load() {
+             if (before.out.empty()) throw std::runtime_error("nothing to go back to");
+             state::Reader back(before.out.data(), before.out.size());
+             machine_state(back);
+-            notice(4, "Could not load the quick save; the game goes on where it was");
++            notice(7, "Could not load the quick save; the game goes on where it was");
+         } catch (const std::exception &) {
+             halt("a quick load failed and could not be undone");
+             notice(4, "The quick load failed and the game cannot go on");
+@@ -667,9 +693,16 @@ void load() {
      // the emulation goes on from this point at once, not at the next frame boundary where the patches would be put back.
      program_after_load();
      apply_patches(false);
@@ -3326,7 +3377,7 @@ index 1c0a74c..52588e6 100644
      const std::string note = card_note(file);
      notice(2, note.empty() ? "Loaded (F8)" : "Loaded (F8) - " + note);
  }
-@@ -687,6 +714,15 @@ bool g_have_regs = false;
+@@ -687,6 +720,15 @@ bool g_have_regs = false;
 
  // Called by the thread that draws, for every picture it presents. It is the one thread that may read the GPU back.
  void on_present(const gs::DisplayRegs &regs) {
@@ -3342,7 +3393,7 @@ index 1c0a74c..52588e6 100644
      g_last_regs = regs;
      g_have_regs = true;
      if (!g_shot_wanted.load(std::memory_order_relaxed) || !g_shot_wanted.exchange(false)) return;
-@@ -978,6 +1014,10 @@ std::vector<TestKey> &test_keys() {
+@@ -978,6 +1020,10 @@ std::vector<TestKey> &test_keys() {
  // every frame, on the emulation thread: true when a key is waiting to be served
  bool vblank_tick() {
      note_frame();
@@ -3353,7 +3404,7 @@ index 1c0a74c..52588e6 100644
      for (TestKey &k : test_keys())
          if (!k.done && k.frame == g_frames) {
              k.done = true;
-@@ -1009,8 +1049,15 @@ void service() {
+@@ -1009,8 +1055,15 @@ void service() {
      if (!want) return;
      const auto start = Clock::now();
      if (want & kReport) report(false);
@@ -3372,7 +3423,7 @@ index 1c0a74c..52588e6 100644
  }
 
 diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
-index d6274f7..e5f4be7 100644
+index d6274f7..bcb3945 100644
 --- a/runtime/src/system.cpp
 +++ b/runtime/src/system.cpp
 @@ -1,11 +1,23 @@
@@ -3479,7 +3530,7 @@ index d6274f7..e5f4be7 100644
      crash::test_poll(crash::Thread::Game);
      // Offline EE cache preparation: capture only explicitly requested frames.
      // Disabled for normal runs; the filenames retain the frame and address so
-@@ -473,6 +521,16 @@ void vblank() {
+@@ -473,7 +521,21 @@ void vblank() {
      apply_patches(false);
      track_words();
      ee::live::frame_tick();   // code windows that settled are translated in the background, finished libraries come in here (docs/gvz.md)
@@ -3494,9 +3545,14 @@ index d6274f7..e5f4be7 100644
 +        if (port.session && companions::chatEnabled) companions::director.tick(*port.session, g_ram);
 +    }
      path1_vblank_fence();
++    // With synchronous rendering (including field models) there is no
++    // render queue callback. Capture on the thread that owns this picture.
++    if (g_options.on_vblank && !gs::queue::active() && (journey::photoRequest || journey::pageRequest))
++        quick::on_present(gs::display_regs());
      if (g_options.on_vblank) g_options.on_vblank();
      path1_vblank_hand_on();
-@@ -587,14 +645,22 @@ bool request_state_operation(bool loading, const char *path, void (*complete)(bo
+     iop::sio2::flush_cards();
+@@ -587,14 +649,22 @@ bool request_state_operation(bool loading, const char *path, void (*complete)(bo
  }
 
  void set_video_options(std::uint32_t options) { g_video_options.store(options, std::memory_order_relaxed); }
@@ -3521,7 +3577,7 @@ index d6274f7..e5f4be7 100644
 
  std::function<void()> event_action(int id, std::uint64_t at) {
      if (id == hw::kEventVblank) return vblank;
-@@ -653,7 +719,8 @@ void machine_state(state::Stream &s) {
+@@ -653,7 +723,8 @@ void machine_state(state::Stream &s) {
      char magic[8];
      std::memcpy(magic, kStateMagic, sizeof magic);
      s.bytes(magic, sizeof magic);
@@ -3531,7 +3587,7 @@ index d6274f7..e5f4be7 100644
      s.pod(version);
      if (std::memcmp(magic, kStateMagic, sizeof magic) != 0) throw std::runtime_error("not a state file");
      // A state has no room for PATH1 SIGNAL, FINISH and LABEL writes not yet handed on (gif.hpp): a save hands them on first, before anything
-@@ -667,7 +734,9 @@ void machine_state(state::Stream &s) {
+@@ -667,7 +738,9 @@ void machine_state(state::Stream &s) {
      // 10 adds the picture pace's last picture and a hold that is due (kernel.cpp, ps2/pace.hpp).
      // 11 preserves a VU0 program waiting for a VI write from the EE.
      // 12 adds the four host pads and the selected slot of the multitap (sio2.cpp); an older state has two pads and no slot.
@@ -3542,7 +3598,7 @@ index d6274f7..e5f4be7 100644
      s.set_version(version);
      s.tag("ee");
      s.pod(g_cpu);
-@@ -725,6 +794,8 @@ bool load_state(const std::uint8_t *data, std::size_t size) {
+@@ -725,6 +798,8 @@ bool load_state(const std::uint8_t *data, std::size_t size) {
          state::Reader r(data, size);
          machine_state(r);
          program_after_load();
@@ -3551,7 +3607,7 @@ index d6274f7..e5f4be7 100644
          // The state's memory may come from a build with other patches (a cave's data words, a table): put the patches that hold
          // every frame back now, before the first frame runs, not at its end.
          apply_patches(false);
-@@ -1334,6 +1405,9 @@ int run() {
+@@ -1334,6 +1409,9 @@ int run() {
                       100.0 * static_cast<double>(skipped) / static_cast<double>(std::max<std::uint64_t>(now() - started_at, 1)));
      std::fprintf(stderr, "[ee] stopped after %llu frames, %llu cycles: %s\n",
                   static_cast<unsigned long long>(g_frames), static_cast<unsigned long long>(now()), g_halt_reason.c_str());
@@ -3561,7 +3617,7 @@ index d6274f7..e5f4be7 100644
      return 0;
  }
 
-@@ -1344,7 +1418,9 @@ bool present_frame() { return gs::present(); }
+@@ -1344,7 +1422,9 @@ bool present_frame() { return gs::present(); }
  void read_switches() {
      kernel::g_trace_irq = std::getenv("PS2_TRACE_INTC") != nullptr;  // PS2_TRACE_INTC=1: the interrupt trace
      read_dispatch_switches();                                          // PS2_INTERP_RANGE
@@ -3571,7 +3627,7 @@ index d6274f7..e5f4be7 100644
      iop::sio2::read_switches();                                        // PS2_MULTITAP
  }
  void init_graphics() { gs::init(); }
-@@ -1817,3 +1893,15 @@ void test_here(const char *where) {
+@@ -1817,3 +1897,15 @@ void test_here(const char *where) {
 
 
  }

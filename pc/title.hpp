@@ -452,6 +452,28 @@ struct Commands {
             out.rgba.assign(size_t(out.width) * out.height, 0);
         };
         Ink ink = window(out, v.page == church);
+        if (confirm::alert && v.page != repair) {
+            using namespace labels;
+            const auto issue = confirm::alert;
+            const unsigned lines[]{
+                issue == confirm::changedCard ? cardMismatch :
+                    issue == confirm::conflict ? saveClash : issue == confirm::storage ? saveStorage : saveDamaged,
+                issue == confirm::conflict ? saveChosen : savePreserved,
+                issue == confirm::changedCard ? cardResume :
+                    issue == confirm::conflict ? savePreserved : issue == confirm::storage ? saveRetry : saveRecover,
+                saveAccept};
+            float longest = 1;
+            for (auto id : lines) longest = std::max(longest, measure(id));
+            unit = std::max(1, std::min(unit, int((canvas - px(90)) / longest)));
+            const int box = int(longest * unit) + px(52), height = 4 * step + 3 * cap;
+            const int x0 = (w - box) / 2, y0 = (h - height) / 2;
+            begin(x0, y0, x0 + box, y0 + height);
+            ink.frame(x0, y0, box, height, scale);
+            for (int i = 0; i < 4; ++i)
+                text(ink, lines[i], (w - int(measure(lines[i]) * unit)) / 2,
+                     y0 + (i == 3 ? 2 : 1) * cap + i * step + step / 2, unit, 255);
+            return;
+        }
         if (main || parent) {
             const int pad = grid.pad;
             const int bottom = rowY(5) + step + cap;

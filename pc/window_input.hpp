@@ -34,7 +34,20 @@ bool handle_input(const SDL_Event &e) {
             ps2::halt("Return to title, DS content missing");
             close_menu("Return to title");
         }
-        return false;
+        return e.type == SDL_KEYDOWN || e.type == SDL_KEYUP;
+    }
+    if (confirm::alert) {
+        if (g_menu.is_open() && SDL_TICKS_PASSED(SDL_GetTicks(), g_menu_opened_ticks + 500) &&
+            ((e.type == SDL_KEYDOWN && !e.key.repeat &&
+              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER || e.key.keysym.sym == SDLK_SPACE)) ||
+             (e.type == SDL_CONTROLLERBUTTONDOWN &&
+              (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B)) ||
+             (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
+            confirm::alert = confirm::clear;
+            close_menu("Quick save warning acknowledged");
+        }
+        return e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_CONTROLLERBUTTONDOWN ||
+               e.type == SDL_CONTROLLERBUTTONUP || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP;
     }
     if (confirm_event(e) || menu_event(e))
         return true;

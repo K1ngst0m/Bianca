@@ -113,13 +113,17 @@ Restoring replaces the entire active card and backs up the current one first.
 Press F6 to save in one of five slots. Press F7 to load, even at the title
 screen. On a controller hold Back and press the left or right bumper.
 Autosave rotates through three more slots after area changes and battles.
-Quick saves are temporary. Keep saving at churches before upgrades.
+Quick saves carry over across updates. On first play, Bianca copies your
+latest F5 save and the newest record in each slot from the old cache.
+Start each profile you use before clearing an older cache. If a record
+cannot be read, the game warns you and keeps the original. Try the old
+version or a backup. To move your progress, copy saves/ and snapshots/.
 
 F10 or Back + Y / Triangle opens the dialogue log. Hold Left Ctrl or R2 / RT
 to reveal the current page without turning it. Adjust text speed and autosave
 in Boosts. Change HD, Retro and frame rate in Picture while playing.
 
-F5/F8 snapshots are temporary, per build, in cache/. If a card differs or cannot
+F5/F8 saves are separate for each profile. If the card differs or cannot
 be verified, a second F8 within six seconds loads the snapshot keeping today's card.
 Use --resume to load the latest snapshot. Add --keep-current-card to acknowledge
 a mismatch. Quick saves are not a substitute for an adventure log.

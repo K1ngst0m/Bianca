@@ -14,6 +14,7 @@ struct Browser {
     bool armed = false;
     int warning = -1;
     Entry records[slots];
+    bool protectedSlot[slots]{};
     std::deque<Photo> log;
     int x = 0, top = 0, step = 0, right = 0;
     bool active() const { return panel != Panel::closed; }
@@ -31,7 +32,9 @@ struct Browser {
             count = p == Panel::write ? manual : slots;
             std::uint64_t newest = 0;
             for (int i = 0; i < count; i++) {
-                records[i].read(path(dir, i));
+                auto file = path(dir, i);
+                records[i] = {};
+                protectedSlot[i] = occupied(file) && (!readable(file, true) || !records[i].read(file));
                 if (p == Panel::read && records[i].data.time > newest) {
                     row = i;
                     newest = records[i].data.time;
@@ -39,7 +42,7 @@ struct Browser {
             }
             if (p == Panel::write) {
                 for (int i = 0; i < manual; i++)
-                    if (records[i].data.time < records[row].data.time)
+                    if (!protectedSlot[i] && (protectedSlot[row] || records[i].data.time < records[row].data.time))
                         row = i;
             }
         }
@@ -68,6 +71,7 @@ struct Browser {
             move(1);
             return false;
         }
+        if (protectedSlot[row]) return false;
         if (!records[row].data.time)
             return panel == Panel::write;
         if (armed)
@@ -231,7 +235,7 @@ struct Browser {
             int cy = top + i * step + step / 2;
             if (i == row)
                 ink.pointer(x + g.pad - px(6), font.cursor.move(74, cy, step, ticks), g.scale, true, ticks);
-            int tone = records[i].data.time || panel == Panel::write ? 255 : 148;
+            int tone = !protectedSlot[i] && (records[i].data.time || panel == Panel::write) ? 255 : 148;
             text(i < manual ? L::manualSlot : L::autoSlot, x + g.pad, cy, right - x - 2 * g.pad, {}, false, tone);
             text(L::ascii, right - g.pad, cy, g.pad - px(8), std::to_string((i < manual ? i : i - manual) + 1), true,
                  tone);
@@ -242,7 +246,7 @@ struct Browser {
         const Entry &entry = records[row];
         auto &d = entry.data;
         if (!d.time)
-            text(L::emptySlot, split, cy, width, {}, true, 205);
+            text(protectedSlot[row] ? L::unreadable : L::emptySlot, split, cy, width, {}, true, 205);
         else {
             // A narrow keyline keeps a saved view distinct when it shows
             // the same map as the live scene behind the window.
@@ -260,7 +264,10 @@ struct Browser {
                     ink.gray(left + w - 1 + inset, top + j, value);
                 }
             }
-            image(ink, entry.photo, left, top, w, h);
+            if (entry.photo.pixels.empty())
+                text(L::noPhoto, split, top + h / 2, width, {}, true, 205);
+            else
+                image(ink, entry.photo, left, top, w, h);
             int line = g.top + step * 7 + g.gap / 2 + step / 2;
             int col = split + px(214), room = width - px(236);
             text(L::site, split + px(24), line, px(155), {}, false, 207);
@@ -290,7 +297,8 @@ struct Browser {
         }
         int hint = g.y(355);
         frame(x, hint, end - x, step);
-        center(armed && row == warning ? L::cardCheck
+        center(protectedSlot[row] ? L::saveRecover
+               : armed && row == warning ? L::cardCheck
                : armed                 ? (panel == Panel::write ? L::replaceSlot : L::readSlot)
                : panel == Panel::write ? L::pickSlot
                                        : L::pickLoad,

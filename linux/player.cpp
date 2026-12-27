@@ -169,6 +169,7 @@ int run(const vector<string> &args, bool watch = false) {
 #include "build.hpp"
 #include "mods.hpp"
 #include "languages.hpp"
+#include "snapshots.hpp"
 #include "extras/install.hpp"
 #include "extras/dialogs.hpp"
 
@@ -554,7 +555,10 @@ int main(int argc, char **argv) try {
         throw runtime_error("Supply the full verified SHA-256 from --list-backups");
     if (fs::exists(card)) {
         if (!fs::is_regular_file(card) || fs::file_size(card) != 0x840000 || fs::hard_link_count(card) != 1) {
-            cerr << "Unexpected card file, preserving it." << endl;
+            const string message = "Bianca cannot open this memory card. The original was kept. "
+                                   "Check the card file or restore a verified backup before playing.";
+            cerr << message << endl;
+            if (restore.empty()) setupui::warn(message);
             return 4;
         }
         string sha = hashFile(card);
@@ -601,36 +605,30 @@ int main(int argc, char **argv) try {
     if (!session.model.empty())
         put("BIANCA_MODEL", data / "mods" / "models" / (session.model + ".bmodel"));
     put("PS2_KEYS", keys);
-    Path newest;
+    snapshots::Library librarySaves;
+    try {
+        librarySaves = snapshots::open(data, ed.lang, profile, library.build);
+    } catch (const exception &err) {
+        cerr << err.what() << endl;
+        setupui::warn("Cannot open the quick save folder. Check disk space and folder permissions. "
+                      "No game was started.");
+        return 4;
+    }
+    unsetenv("BIANCA_SAVE_WARNING");
+    if (!librarySaves.warning.empty()) put("BIANCA_SAVE_WARNING", librarySaves.warning);
+    const auto &newest = librarySaves.newest;
+    if (resume && newest.empty() && librarySaves.warning.empty())
+        throw runtime_error("No quick save for this profile.");
+    if (librarySaves.preventResume || newest.empty()) resume = false;
     if (resume) {
-        const auto states = profile / "states";
-        if (fs::is_symlink(states))
-            throw runtime_error("Refusing a linked snapshot directory.");
-        // Match F8's filename tie-break and pass the exact file checked below.
-        if (fs::is_directory(states)) {
-            fs::file_time_type latest{};
-            for (const auto &p : fs::directory_iterator(states)) {
-                const auto name = p.path().filename().string();
-                if (name.size() <= 12 || !name.starts_with("quick_") || !name.ends_with(".state") ||
-                    p.is_symlink() || !p.is_regular_file())
-                    continue;
-                const auto time = p.last_write_time();
-                if (newest.empty() || time > latest || (time == latest && p.path() > newest)) {
-                    latest = time;
-                    newest = p.path();
-                }
-            }
-        }
-        if (newest.empty())
-            throw runtime_error("No quick save for this edition and build.");
-        Path copy = newest;
-        copy += ".ps2";
+        const auto copy = snapshots::sidecar(newest);
         if (!keep && (fs::is_symlink(copy) || !fs::is_regular_file(card) || !fs::is_regular_file(copy) ||
                       hashFile(card) != hashFile(copy))) {
             cerr << "Card differs or cannot be verified. Resume cancelled. Use --resume --keep-current-card to "
                     "continue."
                  << endl;
-            return 4;
+            resume = false;
+            if (librarySaves.warning.empty()) put("BIANCA_SAVE_WARNING", "card");
         }
     }
     put("PS2_WINDOW_TITLE", "Dragon Quest V [" + language + "]");
@@ -709,8 +707,8 @@ int main(int argc, char **argv) try {
 #else
     vector<string> args = {
 #endif
-        player,        "--disc", disc,        "--game-dir", profile,
-        "--quick-dir", profile,  "--memcard", card,         session.full ? "--fullscreen" : "--window"};
+        player, "--disc", disc, "--game-dir", profile, "--quick-dir", librarySaves.dir.parent_path(),
+        "--memcard", card, session.full ? "--fullscreen" : "--window"};
     if (resume)
         args.insert(args.end(), {"--load-state", newest});
 #ifdef _WIN32
@@ -733,7 +731,11 @@ int main(int argc, char **argv) try {
 #else
         int status = run(args, steam);
 #endif
-        if (status != 86) return status;
+        // A bad interior section may pass the cheap envelope check. Discard
+        // the failed process and show recovery advice in a clean game.
+        if (status == 87 && resume) put("BIANCA_SAVE_WARNING", "unreadable");
+        else if (status != 86) return status;
+        else unsetenv("BIANCA_SAVE_WARNING");
         if (resume) {
             args.resize(args.size()-2);
             resume = false;

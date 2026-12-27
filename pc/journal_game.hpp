@@ -205,16 +205,19 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
     footer.signature = format;
     std::snprintf(footer.location, sizeof footer.location, "%s", location.c_str());
     auto name = place(location);
-    std::memcpy(footer.name, name.data(), name.size());
+    std::memcpy(footer.name, name.data(), std::min(name.size(), sizeof footer.name - 1));
     const unsigned id = ++serial;
     photoRequest = id;
     worker().post([dir, slot, automatic, id, f = footer, data = std::move(w.out), card = std::move(card)]() mutable {
         const auto usable = [](const fs::path &p) {
-            return !books::enabled() || companions::library() || !requiresDS(p);
+            return !occupied(p) || (readable(p, true) &&
+                (!books::enabled() || companions::library() || !requiresDS(p)));
         };
         const int target = automatic ? oldest(dir, usable) : slot;
         if (target < 0 || (!automatic && !usable(path(dir, target)))) {
-            if (!automatic)
+            if (target < 0 || !readable(path(dir, target), true))
+                notice(4, "No writable slot. Existing records were kept.");
+            else
                 notice(6, "Save protected. Reimport your DS game.");
             return;
         }
@@ -232,8 +235,10 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
         if (shot.pixels.empty()) {
-            notice(4, "Preview unavailable. Save cancelled.");
-            return;
+            // Preserve the fixed-size layout even if the surface was lost.
+            // A fully transparent preview means the image is unavailable.
+            std::fprintf(stderr, "[journal] No preview for slot %d. Keeping the record.\n", target + 1);
+            shot.pixels.resize(width * height);
         }
         f.wide = shot.wide;
         const auto append = [&](const void *ptr, size_t len) {
@@ -274,7 +279,7 @@ inline bool allow_load(const fs::path &file, int slot, std::vector<uint8_t> &com
                 pending = file;
                 until = now + std::chrono::seconds(6);
                 const std::string reason = verified ? "Card differs" : "Card unverified";
-                notice(slot >= 0 ? 5 : 4, reason + (slot >= 0 ? ". Select this slot again within 6s to keep your current card."
+                notice(slot >= 0 ? 5 : 8, reason + (slot >= 0 ? ". Select this slot again within 6s to keep your current card."
                                                               : ". Load cancelled. F8 again within 6s loads with current card."));
                 std::fprintf(stderr, "[state] %s for %s; load cancelled, repeat within 6 seconds to keep current card.\n",
                              reason.c_str(), os::utf8(file.filename()).c_str());

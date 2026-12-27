@@ -120,11 +120,39 @@ struct Entry {
             if (!in.seekg(-std::streamoff(tailSize), std::ios::end)
                      .read(reinterpret_cast<char *>(photo.pixels.data()), width * height * 4))
                 return false;
+            if (std::all_of(photo.pixels.begin(), photo.pixels.end(), [](Pixel p) { return p == 0; }))
+                photo.pixels.clear();
         }
         data = f;
         return true;
     }
 };
+// Match the windowed machine reader, including legacy saves without pad
+// pressure. CPU-only checkpoints use a different format. Never deserialize
+// a machine or change the live card just to enumerate the library.
+inline bool readable(const fs::path &file, bool journal) {
+    std::error_code ec;
+    if (!fs::is_regular_file(fs::symlink_status(file, ec))) return false;
+    auto bytes = fs::file_size(file, ec);
+    if (ec || bytes >= (300u << 20)) return false;
+    if (journal) {
+        Entry e;
+        if (!e.read(file, false) || !e.data.time) return false;
+        bytes = e.data.bytes;
+    }
+    if (bytes < (32u << 20) + 28 || bytes >= (256u << 20)) return false;
+    std::ifstream in(file, std::ios::binary);
+    char magic[8], tag[8], end[8];
+    std::uint32_t version;
+    return in.read(magic, 8).read(reinterpret_cast<char *>(&version), 4).read(tag, 8) &&
+           !std::memcmp(magic, "PS2STATE", 8) && version >= 4 && version <= 13 &&
+           !std::memcmp(tag, "ee\0\0\0\0\0", 8) &&
+           in.seekg(bytes - 8).read(end, 8) && !std::memcmp(end, "end\0\0\0\0", 8);
+}
+inline bool occupied(const fs::path &file) {
+    std::error_code ec;
+    return fs::symlink_status(file, ec).type() != fs::file_type::not_found;
+}
 template<class Eligible>
 inline int oldest(const fs::path &dir, Eligible usable) {
     int n = -1;

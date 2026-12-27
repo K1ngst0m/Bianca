@@ -100,7 +100,7 @@ The converter fixes the upstream parameters at their defaults. Guest uses two fe
 
 Startup reports the disc hash, executable hash and profile path. The default is `.local/run/player/<disc SHA-256>/`. Use `--profile .local/run/player2` for separate progress. The launcher locks the profile and keeps verified, deduplicated backups of an existing `card.ps2`.
 
-Save at a church before changing builds. F5 snapshots depend on the build. Use `--resume` to open the latest one. If the card has changed since the snapshot or the saved card copy is missing, Bianca stops. Use `--resume --keep-current-card` only if you want to load that snapshot with your current card.
+Quick saves stay in `states/` inside the profile across builds. Use `--resume` to open the latest F5 snapshot. If the card has changed since the snapshot or the saved card copy is missing, Bianca shows a warning and skips the automatic load. Use `--resume --keep-current-card` only if you want to load that snapshot with your current card.
 
 To restore a memory card, exit the game and list its backups.
 
