@@ -1,6 +1,6 @@
 # Build the Windows x64 player
 
-Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.2.3/DQ5-v0.2.3-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
+Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.2.5/DQ5-v0.2.5-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
 
 ## Developer build
 
