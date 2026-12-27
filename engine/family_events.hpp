@@ -197,6 +197,48 @@ struct FamilyEvents {
         SceneBank::commit(ram, out);
         std::fprintf(stderr, "[party] Debora at the suitor meeting\n");
     }
+    // The ballroom casts an independent pair of residents. Move the roles
+    // together, including the initial facing, the motion barrier and the
+    // animation reset before each turn. The camera, chorus and credits keep
+    // their original timing. Shared cues already affect both dancers.
+    static void ballroom(Plan &p, unsigned code) {
+        constexpr unsigned bride = 81, hero = 84;
+        auto swap = [&](unsigned pc, unsigned op, unsigned from) {
+            if (p.m.half(code + pc) != op || p.m.half(code + pc + 2) != from) {
+                p.fit = false;
+                return;
+            }
+            p.put(code + pc + 2, {uint8_t(from == hero ? bride : hero)});
+        };
+        // The procession walks to the dance floor independently of the
+        // direct placement below. Mirror the aisle turns, keeping the
+        // invitation, each walker's depth and the children's paths intact.
+        for (unsigned pc : {16741u, 16961u, 17075u, 17107u}) {
+            auto a = code + pc, b = a + 16;
+            if (p.m.half(a) != 45 || p.m.half(b) != 45 ||
+                p.m.half(a + 2) != hero || p.m.half(b + 2) != (pc == 16741 || pc == 17107 ? bride : hero) ||
+                (p.m.word(a + 4) ^ p.m.word(b + 4)) != 0x80000000u) {
+                p.fit = false;
+                return;
+            }
+            p.put(a + 7, {p.m.bytes[b + 7]});
+            p.put(b + 7, {p.m.bytes[a + 7]});
+        }
+        swap(17143, 48, bride);
+        swap(17155, 48, hero);
+        swap(25269, 29, hero);
+        swap(25285, 157, hero);
+        swap(25293, 29, bride);
+        swap(25309, 157, bride);
+        for (unsigned step : {26922u, 27094u, 27266u, 27438u}) {
+            swap(step, 45, bride);
+            swap(step + 16, 45, hero);
+        }
+        swap(29041, 155, bride);
+        swap(29061, 333, bride);
+        swap(29125, 162, hero);
+        swap(29131, 68, bride);
+    }
     // The entrance has its own celebration. Leave the kiss cues alone.
     // Dormant cruise passenger scripts are not running during the ceremony.
     static void deck(Plan &p) {
@@ -565,6 +607,10 @@ struct FamilyEvents {
             // Sancho learns which family the visitor married into.
             range(10530, 10535, 15901);
         } else if (area == "cdf3b") {
+            // Only the chosen guest uses this event plan. Verify the room
+            // up to the end of the credits routine, before localized replies.
+            if (auto code = program(m, 0xad00, 29189, 0x4ffcd24a))
+                ballroom(p, code);
             range(10607, 10609, 15923);
             more(10607, 15974);
         } else if (area == "cdf4") {

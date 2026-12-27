@@ -632,7 +632,67 @@ static void reactionKeys() {
     assert(!response("", ~0u));
 }
 
+static void ballroom() {
+    using namespace bianca::detail;
+    std::vector<uint8_t> ram(0x500000, 0);
+    Memory m{ram};
+    constexpr unsigned code = 0x490000, bride = 81, hero = 84;
+    auto command = [&](unsigned pc, unsigned op, unsigned actor) {
+        ram[code + pc] = uint8_t(op);
+        ram[code + pc + 1] = uint8_t(op >> 8);
+        ram[code + pc + 2] = uint8_t(actor);
+    };
+    for (unsigned pc : {16741u, 16961u, 17075u, 17107u}) {
+        command(pc, 45, hero);
+        command(pc + 16, 45, pc == 16741 || pc == 17107 ? bride : hero);
+        for (unsigned offset : {0u, 16u}) {
+            float x = (pc == 17075) != (offset != 0) ? -2.f : 2.f;
+            std::memcpy(&ram[code + pc + offset + 4], &x, sizeof(x));
+        }
+    }
+    command(17143, 48, bride);
+    command(17155, 48, hero);
+    command(25269, 29, hero);
+    command(25285, 157, hero);
+    command(25293, 29, bride);
+    command(25309, 157, bride);
+    for (unsigned step = 0; step < 4; ++step) {
+        command(26922 + 172 * step, 45, bride);
+        command(26938 + 172 * step, 45, hero);
+    }
+    command(29041, 155, bride);
+    command(29061, 333, bride);
+    command(29125, 162, hero);
+    command(29131, 68, bride);
+    const auto original = ram;
+    FamilyEvents::Plan dance{m, code, 0, {}, {}};
+    FamilyEvents::ballroom(dance, code);
+    assert(dance.fit && dance.writes.size() == 26 && original == ram);
+    for (const auto &[at, bytes] : dance.writes) {
+        assert(bytes.size() == 1);
+        ram[at] = bytes.front();
+    }
+    auto actor = [&](unsigned pc) { return m.half(code + pc + 2); };
+    assert(m.word(code + 17111) == std::bit_cast<unsigned>(-2.f));
+    assert(m.word(code + 17127) == std::bit_cast<unsigned>(2.f));
+    assert(actor(17143) == hero && actor(17155) == bride);
+    assert(actor(25269) == bride && actor(25285) == bride);
+    assert(actor(25293) == hero && actor(25309) == hero);
+    for (unsigned step = 0; step < 4; ++step) {
+        assert(actor(26922 + step * 172) == hero);
+        assert(actor(26938 + step * 172) == bride);
+    }
+    assert(actor(29041) == hero && actor(29061) == hero);
+    assert(actor(29125) == bride && actor(29131) == hero);
+    std::copy(original.begin(), original.end(), ram.begin());
+    command(29131, 68, 78);
+    FamilyEvents::Plan unknown{m, code, 0, {}, {}};
+    FamilyEvents::ballroom(unknown, code);
+    assert(!unknown.fit && actor(17143) == bride && actor(29125) == hero);
+}
+
 int main() {
+    ballroom();
     reactionKeys();
     storyChoice();
     sharedCostume();
