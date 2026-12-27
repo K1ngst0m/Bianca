@@ -75,6 +75,15 @@ static void pitch() {
     assert(!fx.busy());
 }
 int main() {
+    for (unsigned speed = 1; speed <= 8; ++speed) {
+        assert(music::effectRate(speed, 0) == 1);
+        assert(music::effectRate(speed, 40) == 1);
+        assert(music::effectRate(speed, 80) == speed);
+        for (int ms = 1; ms <= 128; ++ms) {
+            auto rate = music::effectRate(speed, ms);
+            assert(rate >= music::effectRate(speed, ms - 1) && rate <= speed);
+        }
+    }
     slots();
     pitch();
 }

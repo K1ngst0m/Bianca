@@ -88,6 +88,14 @@ inline Stream stream;
 // different channels can. Never move the SPU read cursor or its IRQs.
 namespace music {
 inline std::atomic<unsigned> speed{1};
+
+// A requested boost is an upper limit. When drawing a busy scene takes
+// longer, emit more of each voice at 48 kHz to keep the listener supplied.
+// This only changes how much of the mix is drained per guest tick.
+inline unsigned effectRate(unsigned requested, double queuedMs) {
+    if (requested <= 1 || queuedMs >= 80) return requested;
+    return std::clamp(unsigned(requested * std::max(0., queuedMs - 40.) / 40. + .5), 1u, requested);
+}
 class Effects {
     static constexpr unsigned size = 1u << 16;
     struct Stereo {

@@ -3,7 +3,9 @@
 #include "gs/gpu/setup.hpp"
 #include "ps2/os.hpp"
 #include "../pc/motion.hpp"
+#include "../pc/presentation.hpp"
 #include <cassert>
+#include <deque>
 
 using namespace ps2::gs;
 namespace m = ps2::gs::gpu::motion;
@@ -82,7 +84,57 @@ static void dialogue(bool hd) {
     }
 }
 
+static void uploads() {
+    // Fill, wrap and reuse a small ring with variable-sized image packets.
+    // An earlier append in this batch must not force a new GPU submission.
+    constexpr U capacity = 64;
+    struct Range { U start, end; };
+    std::deque<Range> live;
+    U head = 0;
+    for (U n = 0; n < 1000; ++n) {
+        const U size = n % 13 + 1;
+        if (head + size > capacity) {
+            while (!live.empty() && live.front().start >= head)
+                live.pop_front();
+            head = 0;
+        }
+        while (!live.empty() && upload_cache::overlaps(head, size, live.front().start))
+            live.pop_front();
+        for (auto range : live)
+            assert(range.end <= head || head + size <= range.start);
+        live.push_back({head, head + size});
+        if (n < 10) assert(live.size() == n + 1);
+        head += size;
+    }
+}
+
+static void deadlines() {
+    using namespace std::chrono_literals;
+    static_assert(presentation::nextTick(100, 149, 16, true) == 116);
+    static_assert(presentation::nextTick(116, 151, 16, true) == 132);
+    static_assert(presentation::nextTick(100, 149, 16, false) == 149);
+    static_assert(presentation::nextTick(100, 199, 16, true) == 199);
+    presentation::Schedule queue;
+    assert(queue.budget() == 4000);
+    queue.feedback(1200);
+    assert(queue.budget() > 4000);
+    for (int i = 0; i < 200; ++i) queue.feedback(9000);
+    assert(queue.budget() == 16000);
+    for (int i = 0; i < 2000; ++i) queue.feedback(-700);
+    assert(queue.budget() == 4000);
+    auto t = presentation::Clock::now();
+    queue.post(11, t);
+    queue.post(12, t + 17ms);
+    queue.post(13, t + 33ms);
+    assert(queue.take(11) == t);
+    assert(queue.take(11) == presentation::Clock::time_point{});
+    assert(queue.take(12) == t + 17ms);
+    assert(queue.take(13) == t + 33ms);
+}
+
 int main() {
+    uploads();
+    deadlines();
     dialogue(false);
     dialogue(true);
     // A 1/4096-grid UV can straddle a half step on the old 512 grid.
