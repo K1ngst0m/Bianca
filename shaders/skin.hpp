@@ -71,7 +71,7 @@ struct Ui {
         unsigned mask;
         float step, advance;
     };
-    std::vector<Latin> english;
+    std::vector<Latin> latin;
     struct Pen {
         Row row;
         float step;
@@ -84,12 +84,12 @@ struct Ui {
                   float &bottom) {
         const unsigned idx = (r[25] - firstMask) / 4096;
         const float width = end - x;
-        if (idx >= english.size() || !english[idx].mask || bottom - y != 23.f ||
+        if (idx >= latin.size() || !latin[idx].mask || bottom - y != 23.f ||
             (width != 15.75f && width != 21.0625f) || ((clip >> 32) & 2047) < 280 ||
             int((clip >> 16) & 2047) - int(clip & 2047) < 360)
             return;
         const float scale = width == 15.75f ? .75f : 1.f;
-        const auto &letter = english[idx];
+        const auto &letter = latin[idx];
         auto &pen = pens[v.r < 64 && v.g < 64 && v.b < 64];
         auto &prev = pen.row;
         const float gap = (x - prev.x) / scale - pen.step;
@@ -117,6 +117,105 @@ struct Ui {
     };
     std::vector<Figure> figures;
     std::vector<float> arabicWidths;
+
+    // The Arabic menus also contain Latin labels and item names. Use the
+    // proportional outlines with their original bearings and a common baseline.
+    // The disc cells include shadows, which make narrow letters look like blocks
+    // when used as the measure of a new outline.
+    struct MenuRun {
+        Row row{};
+        unsigned code = 0;
+    } menuRuns[2]{};
+    bool compact(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip,
+                 float &x, float &end, float &y, float &bottom, unsigned idx) {
+        const float width = end - x;
+        if ((width != 17.25f && width != 23.f) || bottom - y != 19.9375f) return false;
+        const bool shadow = v.r == 40 && v.g == 40 && v.b == 40;
+        const float scale = width / 23.f;
+        const float left = float(clip & 2047) + (shadow ? 1.5f * scale : 0.f);
+        const int w = int((int((clip >> 16) & 2047) - int(clip & 2047) + 1) / scale);
+        const int h = int((clip >> 48) & 2047) - int((clip >> 32) & 2047) + 1;
+        const float dx = (x - left) / scale;
+        const float dy = y - float((clip >> 32) & 2047) - (shadow ? 1.5f : 0.f);
+        auto &run = menuRuns[shadow];
+        auto &prev = run.row;
+        const float gap = (x - prev.x) / scale;
+        const bool adjacent = prev.frame == frame && prev.z == v.z && prev.clip == clip &&
+                              prev.y == y && gap > 0 && gap <= 27;
+        const unsigned code = codes[idx];
+        const auto &letter = latin[idx];
+        const bool digit = figures[idx].code >= 0x824f && figures[idx].code <= 0x8258;
+        // The scissor bottom moves during menu transitions. Use the anchored
+        // top and row positions, not the animated height, for these panels.
+        const bool stats = w == 176 && (clip & 2047) >= 256 && ((clip >> 32) & 2047) == 62;
+        const bool gold = w == 128 && dy == -1;
+        const bool profile = w == 176 && (clip & 2047) < 256 && ((clip >> 32) & 2047) == 62;
+
+        // A name from a transferred log can appear inside an Arabic sentence.
+        // Preserve its original characters, leaving room above the baseline.
+        if (profile && dy == 24 && code >= 0x82a0 && code <= 0x9872) {
+            x += width * .06f;
+            end -= width * .06f;
+            y += 1.5f;
+            bottom -= 1.f;
+            return true;
+        }
+        // A two-member party strip and the profile share the same clip size.
+        // Only the profile spells out LV, the strip uses one icon.
+        const bool level = profile && dy == 68 && (code == 0x826b || adjacent);
+        if (!stats && !gold && !level) {
+            // Item names also appear in inventory, shop and equip lists. Do
+            // not reflow numbers, button prompts or the fixed HP/MP columns.
+            if (!letter.mask || code == 0x8146 || (h == 90 && w == 96) ||
+                (h == 98 && w >= 96 && (w - 16) % 80 == 0) ||
+                (code == 0x828f && prompts::active(prompts::slots, frame)))
+                return false;
+        }
+        if (stats && code >= 0xe400 && dx >= 54) {
+            // Shift the entire joined run together, including its shadow.
+            x += 13.f * scale;
+            end += 13.f * scale;
+            return false;
+        }
+        if (!letter.mask && !digit) return false;
+        const float advance = digit ? 8.75f : letter.advance * .93f;
+        float start = dx;
+        if (stats) {
+            // Reserve five columns for experience. Longer values can move
+            // the separator and label as a pair without losing any digits.
+            if (digit) {
+                if (adjacent) start = prev.next;
+                else if (dy == 200) start = 10.f;
+                else start = 27.5f + (dx < 16 ? 0 : dx < 32 ? 1 : 2) * advance;
+            } else if (code == 0x8146) {
+                start = adjacent ? std::max(58.f, prev.next + 4.f) : 58.f;
+            } else if (adjacent) {
+                start = prev.next + (run.code == 0x8146 ? 8.f : 0.f);
+            }
+        } else if (gold) {
+            if (adjacent) start = prev.next + (digit ? 0.f : 4.f);
+        } else if (level) {
+            start = code == 0x826b ? 66.f : prev.next + (run.code == 0x8275 ? 6.f : 0.f);
+        } else {
+            // A single-byte E is a separate equipment marker. Keep its
+            // gutter and the first cell of each name anchored to the list.
+            if (adjacent && run.code != 'E')
+                start = std::min(dx + 2.f, prev.next + (gap >= 17 ? 5.f : 0.f));
+            if (adjacent && run.code == 'E' && dx >= 24 && dx <= 38)
+                start = w == 192 ? 26.f : 34.f;
+        }
+        run.code = code;
+        prev = {frame, clip, v.z, x, y, start + advance};
+        const float cell = digit ? figures[idx].width : 16.5f;
+        x = left + (start + (advance - cell) * .5f) * scale;
+        end = x + cell * scale;
+        if (!digit) {
+            y += 2.25f;
+            bottom = y + 18.f;
+            r[25] = letter.mask;
+        }
+        return true;
+    }
 
     static void alignFigure(Figure f, uint64_t clip, bool shadow, float &x, float &end, float y) {
         if (!f.code) return;
@@ -293,6 +392,7 @@ struct Ui {
                  float &bottom) {
         const float h = bottom - y;
         const unsigned idx = (r[25] - firstMask) / 4096;
+        if (idx < figures.size() && idx < latin.size() && compact(r, v, frame, clip, x, end, y, bottom, idx)) return;
         if (idx < arabicWidths.size() && arabicWidths[idx] > 0) {
             end = x + (end - x) * arabicWidths[idx];
             // The shared em includes space for hamza above and dots below.
@@ -304,7 +404,7 @@ struct Ui {
             button(r, v, frame, clip, x, end, y, h);
         }
         unsigned history = idx;
-        if (idx < english.size() && r[25] == firstMask + idx * 4096) {
+        if (figures.empty() && idx < latin.size() && r[25] == firstMask + idx * 4096) {
             dialogue(r, v, frame, clip, x, end, y, bottom);
             history = (r[25] - firstMask) / 4096;
         }
@@ -442,16 +542,19 @@ struct Ui {
                 const unsigned code = e.id & 65535;
                 figures.push_back({(e.id >> 16) == 9 || code == 0x1008 ? code : 0u, e.advance});
             }
-            if (lang == "en") {
+            if (lang == "en" || tabular) {
                 // The patch uses a full-size alias for the apostrophe,
                 // but advances it like narrow punctuation.
                 const unsigned code = e.id & 65535;
                 const float step = code == 0x8392 ? 8.f : float(g.advance + 1);
                 auto metric = lookup.find((12u << 16) | code);
-                if (g.group == 32 && metric != lookup.end())
-                    english.push_back({metric->second.mask, step, metric->second.advance});
+                const bool letter = (code >= 0x8260 && code <= 0x8279) || (code >= 0x8281 && code <= 0x829a) ||
+                                    (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z');
+                const bool use = tabular ? (letter || code == 0x8146) : g.group == 32;
+                if (use && metric != lookup.end())
+                    latin.push_back({metric->second.mask, step, metric->second.advance});
                 else
-                    english.push_back({});
+                    latin.push_back({});
             }
             if (zh) pen.push_back({e.advance, e.flags & 1});
             codes.push_back(e.id & 65535);
@@ -461,7 +564,7 @@ struct Ui {
         firstMask = unsigned(words.size());
         words.insert(words.end(), masks.begin(), masks.begin() + keys.size() * 4096);
         std::unordered_map<unsigned, unsigned> offsets;
-        for (auto &letter : english) {
+        for (auto &letter : latin) {
             if (!letter.advance) continue;
             auto [it, fresh] = offsets.emplace(letter.mask, unsigned(words.size()));
             if (fresh) {
