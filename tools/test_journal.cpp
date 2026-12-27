@@ -9,6 +9,10 @@ static void slots() {
     auto dir = fs::temp_directory_path() /
                ("bianca-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     assert(fs::create_directory(dir));
+    // Closing a session cannot consume a rotation or a manual slot.
+    static_assert(manual == 5 && lastSession == 8 && journey::slots == 9);
+    assert(path(dir, lastSession).filename() == "journal-9.slot");
+    std::ofstream(path(dir, lastSession)) << "preserve";
     for (int i = 0; i < 8; ++i) {
         const int target = oldest(dir);
         assert(target == manual + i % 3);
@@ -37,6 +41,7 @@ static void slots() {
     }
     for (int i = 0; i < manual; ++i)
         assert(!fs::exists(path(dir, i)));
+    assert(fs::file_size(path(dir, lastSession)) == 8);
     fs::remove_all(dir);
     Pixels src(512 * 444, 42);
     for (unsigned i = 0; i < 37; ++i) {

@@ -1253,7 +1253,7 @@ index 419c9cc..b9aa4c7 100644
          write_key_lines(changed);
          g_key_note = changed.empty() ? "These are the default keys already." : "The default keys are back.";
          std::fprintf(stderr, "[menu] the default keys are back (%zu button%s changed)\n", changed.size(), changed.size() == 1 ? "" : "s");
-@@ -1159,6 +1262,10 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1159,10 +1262,14 @@ void menu_command(quickmenu::Command c, int step) {
          // the menu stays open behind the card (the game keeps holding); the card's own buttons close it when they save or load
          show_key_card("Keys in the quick menu");
          break;
@@ -1264,6 +1264,11 @@ index 419c9cc..b9aa4c7 100644
      case Command::quit:
          std::fprintf(stderr, "[menu] Quit the game: the memory card is written, the game ends\n");
          ps2::flush_memory_card();  // right away, as when the window is closed
+-        ps2::halt("quit from the quick menu");
++        if (!save_on_exit(journey::Exit::menu)) ps2::halt("quit from the quick menu");
+         close_menu("Quit the game");  // a game that waits for the menu must go on to see the halt
+         return;
+     }
 @@ -1188,10 +1295,14 @@ bool menu_pointer_select() {
      return g_menu.select_at(x * pw / std::max(ww, 1), y * ph / std::max(wh, 1));
  }
@@ -1319,7 +1324,7 @@ index 419c9cc..b9aa4c7 100644
 +        journey::pages.clear();
 +    }
      if (ps2::quick_notice(n)) {
-+        if (n.kind == 7) confirm::alert = confirm::unreadable;
++        if (n.kind == 7 || n.kind == 9) confirm::alert = n.kind == 9 ? confirm::failedExit : confirm::unreadable;
 +        if (n.kind == 8 || n.kind == 6 || n.kind == 4) g_note_wanted = true;
          g_notice_text = n.text;
          g_notice_until = SDL_GetTicks() + (n.kind == 0 ? 5000u : 6000u);
@@ -1374,7 +1379,8 @@ index 419c9cc..b9aa4c7 100644
 +            }
 +#endif
              ps2::flush_memory_card();  // right away: a save made a moment ago must not wait for the emulation to wind down
-             ps2::halt("window closed");
+-            ps2::halt("window closed");
++            if (!save_on_exit(journey::Exit::window)) ps2::halt("window closed");
              close_menu("the window was closed");  // a game that waits for the menu must go on to see the halt
          }
 -        if (menu_event(e)) continue;
@@ -3393,7 +3399,7 @@ index 1c0a74c..a3c54ac 100644
      g_last_regs = regs;
      g_have_regs = true;
      if (!g_shot_wanted.load(std::memory_order_relaxed) || !g_shot_wanted.exchange(false)) return;
-@@ -978,6 +1020,10 @@ std::vector<TestKey> &test_keys() {
+@@ -978,6 +1020,11 @@ std::vector<TestKey> &test_keys() {
  // every frame, on the emulation thread: true when a key is waiting to be served
  bool vblank_tick() {
      note_frame();
@@ -3401,12 +3407,14 @@ index 1c0a74c..a3c54ac 100644
 +        g_asked_at = now_ms();
 +        g_requests.fetch_or(kSave);
 +    }
++    diary::prepareExit();
      for (TestKey &k : test_keys())
          if (!k.done && k.frame == g_frames) {
              k.done = true;
-@@ -1009,8 +1055,15 @@ void service() {
+@@ -1009,8 +1056,16 @@ void service() {
      if (!want) return;
      const auto start = Clock::now();
++    if (want == diary::exitRequest) { diary::finishExit(); return; }
      if (want & kReport) report(false);
 -    if (want & kSave) save();
 -    if (want & kLoad) load();

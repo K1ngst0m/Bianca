@@ -40,7 +40,8 @@ struct Layout {
 inline constexpr unsigned missingExpansion = 255;
 inline std::atomic<std::uint64_t> display{};
 inline std::atomic<unsigned> request{}, pointer{};
-inline std::atomic<bool> restart{}, editing{};
+inline std::atomic<bool> restart{}, editing{}, hasSession{};
+inline constexpr unsigned openSession = 7;
 // Gameplay speed never changes the boot movies or their soundtrack.
 inline std::atomic<bool> opening{true};
 // Set by the game thread when a restored field owns the camera. The
@@ -58,6 +59,7 @@ inline View view() { return View::from(display.load()); }
 inline bool selectable(unsigned row, const View &v) {
     if (v.story())
         return row < 2;
+    if (row == resume && hasSession) return true;
     if (row == create)
         return v.empty;
     return (row != resume && row != select && row != manage) || v.latest;

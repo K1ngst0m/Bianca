@@ -159,6 +159,14 @@ void title_update() {
             menu_paint(!live);
     }
     auto request = books::request.exchange(0);
+    if (request == books::openSession && !g_menu.is_open()) {
+        // Use the normal slot loader, including its card and DS guards.
+        journey::browser.row = journey::lastSession;
+        journey::confirmedCard = -1;
+        journey::requested = journey::lastSession;
+        g_note_wanted = true;
+        ps2::quick_request(ps2::QuickKey::load);
+    }
     if (request == books::settings && !g_menu.is_open())
         open_menu("Game settings");
     if (request == books::leave && !g_menu.is_open()) {

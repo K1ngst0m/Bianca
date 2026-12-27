@@ -106,6 +106,10 @@ struct Events {
         const auto game = game_view();
         const auto camera = game.active();
         const bool ready = books::view().page == books::game && !books::opening;
+        if (!ready) inAdventure = false;
+        else if (camera == bianca::Scene::field || camera == bianca::Scene::world ||
+                 camera == bianca::Scene::battle)
+            inAdventure = true;
         const unsigned state = ready ? game.reveal().state : 0;
         speech(state);
         if (!ready) {
@@ -193,8 +197,8 @@ inline bool requiresDS(const fs::path &file) {
         return false;
     return GuestActor::legacy({{record.data(), record.size()}}, 0);
 }
-inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
-    const bool automatic = slot >= manual;
+inline bool store(state::Writer &w, std::vector<std::uint8_t> card, int slot, unsigned exitPhoto = 0) {
+    const bool automatic = slot >= manual && slot < lastSession;
     auto dir = states_dir();
     Footer footer{};
     footer.time =
@@ -206,9 +210,9 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
     std::snprintf(footer.location, sizeof footer.location, "%s", location.c_str());
     auto name = place(location);
     std::memcpy(footer.name, name.data(), std::min(name.size(), sizeof footer.name - 1));
-    const unsigned id = ++serial;
-    photoRequest = id;
-    worker().post([dir, slot, automatic, id, f = footer, data = std::move(w.out), card = std::move(card)]() mutable {
+    const unsigned id = exitPhoto ? exitPhoto : ++serial;
+    if (!exitPhoto) photoRequest = id;
+    auto commit = [dir, slot, automatic, id, f = footer, data = std::move(w.out), card = std::move(card)]() mutable {
         const auto usable = [](const fs::path &p) {
             return !occupied(p) || (readable(p, true) &&
                 (!books::enabled() || companions::library() || !requiresDS(p)));
@@ -219,7 +223,7 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
                 notice(4, "No writable slot. Existing records were kept.");
             else
                 notice(6, "Save protected. Reimport your DS game.");
-            return;
+            return false;
         }
         const auto file = path(dir, target);
         data.insert(data.end(), card.begin(), card.end());
@@ -232,6 +236,7 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
                     break;
                 }
             }
+            if (slot == lastSession) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
         if (shot.pixels.empty()) {
@@ -248,19 +253,79 @@ inline void store(state::Writer &w, std::vector<std::uint8_t> card, int slot) {
         append(shot.pixels.data(), shot.pixels.size() * 4);
         append(&f, sizeof f);
         std::string why;
+        auto temporary = file;
+        temporary += ".tmp";
+        if (occupied(temporary) && (!fs::is_regular_file(fs::symlink_status(temporary)) ||
+                                    fs::hard_link_count(temporary) != 1)) {
+            notice(4, "Cannot replace the temporary save file.");
+            return false;
+        }
         if (!write_whole(file, data.data(), data.size(), why)) {
             notice(4, "Save failed: " + why);
-            return;
+            return false;
         }
         std::fprintf(stderr, "[journal] wrote slot %d at %s\n", target + 1, f.location);
-        if (!automatic)
+        if (slot < manual)
             notice(1, "Recorded");
-    });
+        return true;
+    };
+    if (exitPhoto) return commit();
+    worker().post(std::move(commit));
+    return true;
+}
+
+// Only the simulation thread serializes at a vblank safe point. Give the
+// presenting thread a few frames to supply a preview, never wait for it
+// after freezing the machine. Do not steal an outstanding manual request.
+constexpr unsigned exitRequest = 64;
+inline unsigned exitPhoto{}, exitWait{}, busy{};
+inline void prepareExit() {
+    if (closing == Exit::idle || g_requests.load() || pending != -1) return;
+    if (!exitPhoto) {
+        exitPhoto = ++serial;
+        photoRequest = exitPhoto;
+        exitWait = 0;
+        return;
+    }
+    if (++exitWait < 6) {
+        std::lock_guard guard(lock);
+        if (photoId != exitPhoto) return;
+    }
+    g_asked_at = now_ms();
+    g_requests.fetch_or(exitRequest);
+}
+inline void finishExit() {
+    const auto source = closing.load();
+    if (source == Exit::idle) return;
+    std::string why;
+    bool saved = false;
+    try {
+        state::Writer w;
+        auto status = game_view().active() == bianca::Scene::unknown ? Serialized::busy : serialize(w, why);
+        if (status == Serialized::busy && ++busy < kTries) return;
+        if (status == Serialized::done) {
+            std::vector<std::uint8_t> card;
+            memory_card_image(card, true);
+            saved = store(w, std::move(card), lastSession, exitPhoto);
+        }
+    } catch (const std::exception &e) {
+        why = e.what();
+    }
+    exitPhoto = busy = 0;
+    if (!saved) {
+        closing = Exit::idle;
+        std::fprintf(stderr, "[journal] Exit cancelled, could not save: %s\n", why.c_str());
+        notice(9, "Could not save. Check storage or turn off Autosave to exit without saving.");
+        return;
+    }
+    std::fprintf(stderr, "[journal] Last session at frame %llu\n", (unsigned long long)g_frames);
+    halt(source == Exit::window ? "window closed" : "quit from the quick menu");
 }
 // A quick slot contains the card at capture time for comparison only.
 // A confirmed load always keeps the current writable card.
 inline bool allow_load(const fs::path &file, int slot, std::vector<uint8_t> &companion,
                        const std::vector<uint8_t> &data) {
+    const bool acknowledged = confirmedCard.exchange(-1) == slot;
     if (books::enabled() && !companions::library() && data.size() >= ramOffset + kRamSize &&
         bianca::detail::GuestActor::needsExpansion(data.data() + ramOffset)) {
         notice(6, "Load cancelled. Reimport your DS game.");
@@ -275,7 +340,7 @@ inline bool allow_load(const fs::path &file, int slot, std::vector<uint8_t> &com
             static fs::path pending;
             static std::chrono::steady_clock::time_point until;
             const auto now = std::chrono::steady_clock::now();
-            if (file != pending || now >= until) {
+            if (!acknowledged || file != pending || now >= until) {
                 pending = file;
                 until = now + std::chrono::seconds(6);
                 const std::string reason = verified ? "Card differs" : "Card unverified";

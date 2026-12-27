@@ -126,8 +126,13 @@ struct Session {
         if (!ready) {
             configure(0, 0);
             index.read();
+#ifndef __EMSCRIPTEN__
+            auto last = journey::path(quick::states_dir(), journey::lastSession);
+            hasSession = journey::automatic && journey::readable(last, true) &&
+                         (companions::library() || !quick::diary::requiresDS(last));
+#endif
             if (!entered)
-                action = index.latest ? resume : create;
+                action = (hasSession || index.latest) ? resume : create;
             if (!selectable(action, {home, action, index.latest, index.empty, 0}))
                 action = index.latest ? resume : index.empty ? create : settings;
             entered = true;
@@ -181,6 +186,11 @@ struct Session {
             show(home, index.valid ? 0 : 15);
             if (!(key & 0x340a) && hit < 9)
                 return;
+            if (action == resume && hasSession) {
+                task.hold(0);
+                request = openSession;
+                return;
+            }
             if (action == settings || action == leave) {
                 request = action;
                 return;

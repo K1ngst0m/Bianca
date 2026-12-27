@@ -111,6 +111,10 @@ Restoring replaces the entire active card and backs up the current one first.
 Press F6 to save in one of five slots. Press F7 to load, even at the title
 screen. On a controller hold Back and press the left or right bumper.
 Autosave rotates through three more slots after area changes and battles.
+With Autosave on, closing normally during play creates a separate Last session
+record. Pick Resume at the title or open F7. If saving fails the game stays
+open. Check free space and retry, or turn off Autosave to quit without saving.
+Forced termination and power loss cannot save the session.
 Quick saves carry over across updates. On first play, Bianca copies your
 latest F5 save and the newest record in each slot from the old cache.
 Start each profile you use before clearing an older cache. If a record
@@ -123,7 +127,7 @@ Move progress between devices (same language, disc and mod options)
 Quit before exporting. Move the entire new folder privately. On the other
 device prepare the same games, including optional DS content, then import
 before first play. Existing saves cannot be replaced. The folder carries
-the card, latest F5 save and numbered slots. Import only your own files.
+the card, latest F5 save, numbered slots and last session. Import only your own files.
 
 F10 or Back + Y / Triangle opens the dialogue log. Hold Left Ctrl or R2 / RT
 to reveal the current page without turning it. Adjust text speed and autosave

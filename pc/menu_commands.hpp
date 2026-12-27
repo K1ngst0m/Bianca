@@ -1,5 +1,16 @@
 #pragma once
 // Handle game-specific actions before the host handles window and device commands.
+static bool save_on_exit(journey::Exit source) {
+    if (!journey::playing || !journey::automatic || !journey::inAdventure ||
+        books::view().page != books::game || books::restart)
+        return false;
+    // A retry from the window manager must release the modal pause.
+    if (confirm::alert == confirm::failedExit) confirm::alert = confirm::clear;
+    auto expected = journey::Exit::idle;
+    journey::closing.compare_exchange_strong(expected, source);
+    return true;
+}
+
 static bool player_action(quickmenu::Command c, int step) {
     using quickmenu::Command;
     switch (c) {

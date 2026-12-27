@@ -40,7 +40,7 @@ struct Picker {
 };
 inline Picker picker;
 // The window thread owns the acknowledgement, independent of input mapping.
-enum Alert { clear, unreadable, conflict, storage, changedCard };
+enum Alert { clear, unreadable, conflict, storage, changedCard, failedExit };
 inline Alert alert = clear;
 inline bool connected = false, ps = false;
 inline Button selected() { return prompts::south ? bottom : right; }

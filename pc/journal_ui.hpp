@@ -29,7 +29,7 @@ struct Browser {
             log = pages;
             count = int(log.size());
         } else {
-            count = p == Panel::write ? manual : slots;
+            count = p == Panel::write ? manual : occupied(path(dir, lastSession)) ? slots : lastSession;
             std::uint64_t newest = 0;
             for (int i = 0; i < count; i++) {
                 auto file = path(dir, i);
@@ -236,6 +236,10 @@ struct Browser {
             if (i == row)
                 ink.pointer(x + g.pad - px(6), font.cursor.move(74, cy, step, ticks), g.scale, true, ticks);
             int tone = !protectedSlot[i] && (records[i].data.time || panel == Panel::write) ? 255 : 148;
+            if (i == lastSession) {
+                text(L::sessionSlot, x + g.pad, cy, right - x - g.pad - px(8), {}, false, tone);
+                continue;
+            }
             text(i < manual ? L::manualSlot : L::autoSlot, x + g.pad, cy, right - x - 2 * g.pad, {}, false, tone);
             text(L::ascii, right - g.pad, cy, g.pad - px(8), std::to_string((i < manual ? i : i - manual) + 1), true,
                  tone);

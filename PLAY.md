@@ -105,11 +105,11 @@ Select the pack through F1 or `./dq5 --language x-example`. Keep mods and the ka
 
 Select an adventure log directly. Bianca handles the memory card slot for you.
 
-- **Resume adventure** opens the most recently written adventure log in the current profile. **Choose a log** starts on that same page and row. Use Left and Right to turn pages.
+- **Resume adventure** picks up your last session when Autosave is on and a session is available. Otherwise it opens your latest adventure log. **Choose a log** always opens the books on your card. Use Left and Right to turn pages.
 - **New adventure** is selected on an empty card. Finish naming the hero to save in the first unused book. **Settings → New adventures** lets you set stereo or mono, music, effects and text speed for new adventures. Existing logs keep their own settings.
 - **Manage logs** lets you delete a book. Confirm in the game. Bianca backs up the whole card before deletion and cancels if that fails. See **Protect your progress** below to restore it.
 - At a church, choose the book directly and confirm any overwrite. Card slots are automatic.
-- **F1 → Main menu** asks before discarding unsaved progress. **Quit game** closes the player. The opening plays normally. Press Start or Tab to skip when available.
+- **F1 → Main menu** asks before discarding unsaved progress. **Quit game** saves your session before closing when Autosave is on. The opening plays normally. Press Start or Tab to skip when available.
 
 ## Controls
 
@@ -148,6 +148,7 @@ Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/r
 | Reveal this page without advancing | Hold Left Ctrl | Hold R2 / RT |
 
 - **Quick saves** and **Dialogue log** are also in **Plan → Settings**. Choose a record by picture, location and local time. Confirm again to overwrite or load it. F7 also works at the title screen. A custom key binding takes priority over the keyboard shortcuts.
+- **Last session** records where you stopped when you close the game normally during play with Autosave on. It has its own row in F7. If saving fails, the game stays open. Fix the problem and retry, or turn off Autosave to quit without saving. A crash, forced shutdown or loss of power can still cost progress since the last save.
 - **Autosave** starts on. After changing areas or leaving a battle, Bianca waits for the field to settle and rotates through three separate slots. Turn it off in **Quick saves** or **Boosts**. F5 and F8 still use their own snapshots.
 - **Quick saves carry over across updates** for the same disc and profile. Loading a record never rolls back the adventure logs on your card. If it has changed, choose the same slot again within six seconds to confirm.
 - **Dialogue speed** under **Boosts** changes letter reveal independently of game speed. Choose 1×, 2×, 4× or Instant. Scripted pauses and page turns remain. The log keeps up to 32 completed message pages in memory. Use Left and Right to browse. Loading a snapshot clears the log.
@@ -183,7 +184,7 @@ After quitting, export one profile to a **new folder**. Copy the whole folder pr
 ./dq5 --language en --import-progress MyJourney
 ```
 
-The folder includes the card, newest F5 save, five manual slots and three autosaves when present. It excludes games, mods, bindings and older backups. Only import your own trusted files. A checksum catches incomplete copies. An existing destination with progress is never merged or replaced. Keep the original until you have loaded the copy. These commands require the packaged player built from current source. For older builds, copy both `saves/` and `snapshots/` to a fresh installation. RecompLauncher card backups alone exclude snapshots.
+The folder includes the card, newest F5 save, five manual slots, three autosaves and the last session when present. It excludes games, mods, bindings and older backups. Only import your own trusted files. A checksum catches incomplete copies. An existing destination with progress is never merged or replaced. Keep the original until you have loaded the copy. These commands require the packaged player built from current source. For older builds, copy both `saves/` and `snapshots/` to a fresh installation. RecompLauncher card backups alone exclude snapshots.
 
 ### Where saves live
 

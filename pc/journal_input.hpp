@@ -159,6 +159,7 @@ bool journal_navigation(const SDL_Event &e) {
             b.move(step);
         if (ok && b.accept()) {
             auto key = b.panel == journey::Panel::write ? ps2::QuickKey::save : ps2::QuickKey::load;
+            journey::confirmedCard = b.panel == journey::Panel::read && b.warning == b.row ? b.row : -1;
             journey::requested = b.row;
             g_note_wanted = true;
             close_menu("Journal");

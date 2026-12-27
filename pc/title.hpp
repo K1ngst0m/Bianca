@@ -456,10 +456,11 @@ struct Commands {
             using namespace labels;
             const auto issue = confirm::alert;
             const unsigned lines[]{
+                issue == confirm::failedExit ? exitFailed :
                 issue == confirm::changedCard ? cardMismatch :
                     issue == confirm::conflict ? saveClash : issue == confirm::storage ? saveStorage : saveDamaged,
-                issue == confirm::conflict ? saveChosen : savePreserved,
-                issue == confirm::changedCard ? cardResume :
+                issue == confirm::failedExit ? exitRetry : issue == confirm::conflict ? saveChosen : savePreserved,
+                issue == confirm::failedExit ? exitSkip : issue == confirm::changedCard ? cardResume :
                     issue == confirm::conflict ? savePreserved : issue == confirm::storage ? saveRetry : saveRecover,
                 saveAccept};
             float longest = 1;

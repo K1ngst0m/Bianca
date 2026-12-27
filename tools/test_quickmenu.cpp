@@ -263,6 +263,10 @@ static void adventure_books(int w, int h, bool wide) {
     assert(!c.hit(c.left - 1, c.top));
     assert(!selectable(create, title));
     assert(!selectable(resume, {home, create, 0, 1, 0}));
+    hasSession = true;
+    assert(selectable(resume, {home, create, 0, 1, 0}));
+    assert(!selectable(books::select, {home, create, 0, 1, 0}));
+    hasSession = false;
     draw({home, create, 1, 2, 0, 0, 2}, 450);
     assert(view().story() && !view().journal());
     assert(!c.hit(x, c.rowY(create)));
