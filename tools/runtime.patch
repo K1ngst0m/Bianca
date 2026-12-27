@@ -658,7 +658,7 @@ index 050d756..8b0bf17 100644
 +
  }  // namespace stick_map
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..a30c759 100644
+index 419c9cc..58e5182 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1,3 +1,5 @@
@@ -2699,16 +2699,17 @@ index 2fb034d..d3e1800 100644
  std::uint16_t rumble(int pad);
  void flush_cards();
 diff --git a/runtime/src/iop/spu2.cpp b/runtime/src/iop/spu2.cpp
-index 672ccb3..fda2daa 100644
+index 672ccb3..0b8ae9c 100644
 --- a/runtime/src/iop/spu2.cpp
 +++ b/runtime/src/iop/spu2.cpp
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
 +#include "../engine/runtime.hpp"
 +#include "../pc/music.hpp"
++#include "../pc/movie_audio.hpp"
  #include "spu2.hpp"
 
  #include "hw.hpp"
-@@ -430,6 +432,12 @@ void render_voice_batch(Voice &v, std::uint32_t bit, const Routing &route, std::
+@@ -430,6 +433,12 @@ void render_voice_batch(Voice &v, std::uint32_t bit, const Routing &route, std::
              if (!stopped) std::memmove(v.buffer, v.buffer + 28, 28 * sizeof(std::int16_t));
              if (block_end(v)[0]) {
                  v.end = true;
@@ -2721,7 +2722,25 @@ index 672ccb3..fda2daa 100644
                  if (!stopped && !((g_ram[v.block[0] & kRamMask] >> 8) & 2u)) {
                      phase = kRelease;
                      env.level = 0;
-@@ -713,9 +721,12 @@ void note_batch(const std::int32_t (&peak_pre)[2], std::int32_t peak_out) {
+@@ -556,8 +565,15 @@ void render_input(int core, const Routing &route, std::int32_t *dry, std::int32_
+     raw_l = k.input[slot][0];
+     raw_r = k.input[slot][1];
+     const std::int32_t l = k.input[slot][0] * static_cast<std::int16_t>(k.bvol[0]) >> 15, r = k.input[slot][1] * static_cast<std::int16_t>(k.bvol[1]) >> 15;
+-    dry[0] += l;
+-    dry[1] += r;
++    if (!core && music::movie.playing()) {
++        auto left = raw_l, right = raw_r;
++        music::movie.sample(left, right);
++        dry[0] += left * static_cast<std::int16_t>(k.bvol[0]) >> 15;
++        dry[1] += right * static_cast<std::int16_t>(k.bvol[1]) >> 15;
++    } else {
++        dry[0] += l;
++        dry[1] += r;
++    }
+     if (route.input_wet[0]) wet[0] += l;
+     if (route.input_wet[1]) wet[1] += r;
+     k.input_read = (k.input_read + 1) % kInputFrames;
+@@ -713,9 +729,12 @@ void note_batch(const std::int32_t (&peak_pre)[2], std::int32_t peak_out) {
      bump(g_totals.batches);
  }
 
@@ -2734,7 +2753,7 @@ index 672ccb3..fda2daa 100644
      std::int32_t sum[2][kBatch][2] = {}, wet[2][kBatch][2] = {}, echo[2][kBatch][2] = {};
      std::int16_t rings[2][8][kBatch] = {};
      static std::int32_t last_echo[2][2] = {};
-@@ -734,8 +745,9 @@ void tick() {
+@@ -734,8 +753,9 @@ void tick() {
                  ++active;
                  ++phases[v.phase];
              }
@@ -2746,7 +2765,7 @@ index 672ccb3..fda2daa 100644
          }
          for (unsigned n = 0; n < kBatch; ++n) {
              rings[c][4][n] = clamp16(sum[c][n][0]);
-@@ -771,6 +783,7 @@ void tick() {
+@@ -771,6 +791,7 @@ void tick() {
              mix[0] += l;
              mix[1] += r;
          }
@@ -2754,7 +2773,7 @@ index 672ccb3..fda2daa 100644
          out[n * 2] = clamp16(mix[0]);
          out[n * 2 + 1] = clamp16(mix[1]);
          peak_out = std::max({peak_out, std::abs(static_cast<std::int32_t>(out[n * 2])), std::abs(static_cast<std::int32_t>(out[n * 2 + 1]))});
-@@ -785,7 +798,7 @@ void tick() {
+@@ -785,7 +806,7 @@ void tick() {
      g_last_tick = kernel::now();
      g_chip_wav.write(out, kBatch);
      g_out_wav.write(out, kBatch);
@@ -2763,7 +2782,7 @@ index 672ccb3..fda2daa 100644
      feed_input(0);
      feed_input(1);
      g_next_tick += kBatch * kCyclesPerSample;
-@@ -888,6 +901,8 @@ void key(Core &k, std::uint32_t mask, bool on) {
+@@ -888,6 +909,8 @@ void key(Core &k, std::uint32_t mask, bool on) {
      for (int i = 0; i < 24; ++i) {
          if (!(mask & (1u << i))) continue;
          Voice &v = k.voices[i];
@@ -2772,27 +2791,61 @@ index 672ccb3..fda2daa 100644
          if (trace_kon())
              std::fprintf(stderr, "[kon] %.4f s core %d voice %d %s (pending %d phase %d env %d end %d ssa 0x%05X)\n", trace_time(), static_cast<int>(&k - g_cores), i,
                           on ? "on" : "off", v.key_on ? 1 : 0, static_cast<int>(v.phase), v.env.level, v.end ? 1 : 0, v.ssa);
-@@ -1035,6 +1050,8 @@ void write_global(std::uint32_t off, std::uint32_t value) {
+@@ -984,6 +1007,7 @@ void write_core(int core, std::uint32_t off, std::uint32_t value) {
+         break;
+     case 0x1B0:
+         k.admas = static_cast<std::uint16_t>(value);
++        if (!value && &k == g_cores) music::movie.reset();
+         if (!value) k.input_count = k.input_read = 0;
+         break;
+     case 0x340:
+@@ -1035,6 +1059,9 @@ void write_global(std::uint32_t off, std::uint32_t value) {
  }
 
  void reset() {
++    music::movie.reset();
 +    music::effects.reset();
 +    music::stream.reset();
      kernel::register_job(kernel::kJobSpuTick, [](const kernel::Job &) { tick(); });
      std::fill(g_ram.begin(), g_ram.end(), 0);
      for (Core &k : g_cores) k = Core{};
-@@ -1190,6 +1207,10 @@ namespace ps2::iop::spu2 {
+@@ -1112,7 +1139,14 @@ void dma(int core, std::uint32_t madr, std::uint32_t words, bool to_spu, int cha
+         static const bool trace_adma = std::getenv("PS2_TRACE_ADMA") != nullptr;  // porting work: when each ADMA block starts, and the blocks
+         if (trace_adma) std::fprintf(stderr, "[adma] core %d dma of %u bytes from 0x%06X at %.4f s, %u frames already waiting, %zu transfers queued\n", core, words * 4, madr,
+                                                         g_first_tick ? static_cast<double>(kernel::now() - g_first_tick) / 36864000.0 : 0.0, k.input_count, k.transfers.size());
+-        if (!k.input_count && k.transfers.empty()) align_input(k);
++        if (!core) {
++            const auto offset = phys(madr) & (kRamSize - 1);
++            music::movie.dma(offset, words * 4, k.input_count, ram_ptr(madr), kRamSize - offset);
++        }
++        if (!k.input_count && k.transfers.empty()) {
++            align_input(k);
++            if (!core) music::movie.align(k.input_count);
++        }
+         k.transfers.push_back(Transfer{madr, words * 4, channel});
+         feed_input(core);
+         return;
+@@ -1149,6 +1183,7 @@ void dma_stop(int core) {
+     if (trace_adma && !k.transfers.empty())
+         std::fprintf(stderr, "[adma] core %d dma stopped at %.4f s, %zu transfers dropped, %u frames waiting\n", core,
+                      g_first_tick ? static_cast<double>(kernel::now() - g_first_tick) / 36864000.0 : 0.0, k.transfers.size(), k.input_count);
++    if (!core) music::movie.reset();
+     k.transfers.clear();
+     kernel::cancel(kernel::kJobDmaDone, core == 0 ? 4u : 7u);  // its end must not end the transfer the driver starts next
+     bump(g_totals.adma_stops[core]);
+@@ -1190,6 +1225,11 @@ namespace ps2::iop::spu2 {
 
  void state(ps2::state::Stream &s) {
      s.tag("spu2");
 +    if (s.loading()) {
++        music::movie.reset();
 +        music::stream.reset();
 +        music::effects.reset();
 +    }
      s.vec(g_ram);
      for (Core &k : g_cores) {
          s.pod(k.voices);
-@@ -1359,3 +1380,8 @@ std::string summary() {
+@@ -1359,3 +1399,8 @@ std::string summary() {
  }
 
  }
@@ -2843,7 +2896,7 @@ index dbfc524..4f5cb3b 100644
          const std::int32_t result = static_cast<std::int32_t>(run_guest(c, Routine::kDmac, channel, h.address, channel, h.arg, 0, h.gp));
          if (result < 0) break;
 diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
-index 1c0a74c..591dbcd 100644
+index 1c0a74c..a7d853b 100644
 --- a/runtime/src/quick_keys.inc
 +++ b/runtime/src/quick_keys.inc
 @@ -123,10 +123,13 @@ bool write_whole(const fs::path &target, const void *data, std::size_t size, std
