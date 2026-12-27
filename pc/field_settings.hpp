@@ -86,6 +86,28 @@ void field_options() {
     values = std::move(v);
 }
 
+// Redraw just the moving cursor. The running title presents the result on
+// its next frame. An extra present here would block that frame on VSync.
+bool animate_settings(Uint32 now) {
+    auto &commands = books::commands;
+    auto &sword = commands.sword;
+    if (!sword.height || sword.renderScale != int(ps2::video_scale()))
+        return false;
+    auto &p = g_menu_picture;
+    int first = sword.top, end = first + sword.height;
+    sword.paint(commands.window(p, false), commands.cursor, now);
+    first = std::min(first, sword.top);
+    end = std::max(end, sword.top + sword.height);
+    const auto *rows = p.rgba.data() + first * p.width;
+#ifdef PS2_GPU
+    if (g_gpu_present)
+        return ps2::gs::gpu::overlay_rows(rows, p.width, first, end - first);
+#endif
+    if (!g_menu_texture) return false;
+    SDL_Rect rect{0, first, p.width, end - first};
+    return SDL_UpdateTexture(g_menu_texture, &rect, rows, p.width * 4) == 0;
+}
+
 void title_update() {
     static std::uint64_t shown = 0;
     auto wanted = books::display.load();
@@ -126,7 +148,9 @@ void title_update() {
     }
     if (!confirm::picker.open && g_menu.is_open() && SDL_TICKS_PASSED(now, next_pulse)) {
         next();
-        menu_paint();
+        const bool live = book.page == books::home;
+        if (!live || !animate_settings(now))
+            menu_paint(!live);
     }
     auto request = books::request.exchange(0);
     if (request == books::settings && !g_menu.is_open())

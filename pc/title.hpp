@@ -316,6 +316,37 @@ struct Commands {
         return {out, field, hyllian ? filtered : 128u};
     }
 
+    // The title task and its audio keep running behind settings. Save the
+    // pixels under the moving sword so animation never rebuilds the page.
+    struct Sword {
+        std::vector<std::uint32_t> under;
+        int panel{}, tip{}, target{}, pitch{}, left{}, top{}, width{}, height{};
+        int renderScale{};
+        float scale{};
+
+        void paint(Ink ink, Cursor &cursor, unsigned now) {
+            auto &p = ink.p;
+            auto row = [&](int i) { return p.rgba.data() + (top + i) * p.width + left; };
+            for (int i = 0; i < height; ++i)
+                std::copy_n(under.data() + i * width, width, row(i));
+
+            const float y = cursor.move(panel, target, pitch, now);
+            const float s = std::max(.36f, scale);
+            left = std::clamp(int(tip - 49 * s) - p.x - 1, 0, p.width);
+            top = std::clamp(int(y - 13 * s) - p.y - 1, 0, p.height);
+            width = std::clamp(int(tip + 3 * s) - p.x + 2, left, p.width) - left;
+            height = std::clamp(int(y + 13 * s) - p.y + 2, top, p.height) - top;
+            if (!width || !height) {
+                height = 0;
+                return;
+            }
+            under.resize(size_t(width) * height);
+            for (int i = 0; i < height; ++i)
+                std::copy_n(row(i), width, under.data() + i * width);
+            ink.pointer(tip, y, scale, true, now);
+        }
+    } sword;
+
     void text(Ink ink, unsigned id, int x, int center, int unit, int tone, std::string_view dynamic = {}) const {
         int y = center - unit / 2;
         if (line[id].empty()) {

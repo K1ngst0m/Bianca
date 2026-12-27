@@ -1,6 +1,7 @@
 #pragma once
 // The host supplies a drawing surface. Select and lay out one active panel.
 void compose_panel(int w, int h, unsigned page, bool book) {
+    books::commands.sword.height = 0;
     auto grid = [&] {
         return books::Grid(w, h, ps2::widescreen_wanted() && ps2::gs::dq5_ui_wide(),
                            g_retro && ps2::video_scale() == 1);

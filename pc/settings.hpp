@@ -302,6 +302,8 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
     out.height = std::max(1, std::min(h, hintY + px(84)) - out.y);
     out.rgba.assign(size_t(out.width) * out.height, 0);
     auto ink = font.window(out, !v.at_title);
+    auto &sword = font.sword;
+    sword.height = sword.pitch = 0;
     targets.clear();
     int commandSize = font.commandFont(g);
     auto label = [&](const Label &s, int x, int cy, int width, int tone = 255, int align = 0, int size = 34) {
@@ -333,6 +335,15 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
         targets.push_back({x, cy - step / 2, width, step, i, page});
         if (lit) {
             int panel = 2 + int(page) * 2 + int(x == right);
+            if (active && v.at_title) {
+                sword.panel = panel;
+                sword.tip = x + g.pad - px(6);
+                sword.target = cy;
+                sword.pitch = step;
+                sword.scale = scale;
+                sword.renderScale = v.scale_now;
+                return;
+            }
             float position = active ? font.cursor.move(panel, cy, step, v.ticks) : float(cy);
             ink.pointer(x + g.pad - px(6), position, scale, active, v.ticks);
         }
@@ -413,5 +424,7 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
     }
     ink.frame(left, hintY, end - left, px(84), scale);
     label(message, left + px(24), hintY + px(42), end - left - px(48), 255, 1, 33);
+    if (sword.pitch)
+        sword.paint(ink, font.cursor, v.ticks);
 }
 } // namespace quickmenu

@@ -64,6 +64,20 @@ static void panel_bounds(int w, int h) {
     };
     menu.open(true);
     auto expected = bounds();
+    // A live settings cursor must leave exactly the same pixels as a full draw.
+    auto &font = books::commands;
+    for (int direction : {1, -1}) {
+        menu.move(direction);
+        v.ticks += 16;
+        assert(bounds() == expected);
+        for (unsigned dt : {16, 16, 24, 24, 170, 500}) {
+            v.ticks += dt;
+            assert(font.sword.height > 0);
+            font.sword.paint(font.window(picture, false), font.cursor, v.ticks);
+            auto partial = picture.rgba;
+            assert(bounds() == expected && picture.rgba == partial);
+        }
+    }
     assert(menu.choose() == C::none);
     for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen,
                   C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits}) {
