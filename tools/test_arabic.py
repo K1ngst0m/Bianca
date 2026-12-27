@@ -44,6 +44,9 @@ class ArabicUI(unittest.TestCase):
                          logical(0xE454, 0xE452, 0xE4B5, 0xE499, 0xE464, 0xE4C2))
         self.assertEqual(logical(0xE568, 0xE4A8, 0xE4F3, 0xE4F4),
                          "\u0628\u0648\u0631\u0648\u0646\u063a\u0648")
+        # The status panel stores the female label in three visual cells.
+        self.assertEqual(logical(0xE4B1, 0xE45C, 0xE57C), "\u0623\u0646\u062b\u0649")
+        self.assertTrue(forms[0xE57C].endswith("\u200d"))
         self.assertEqual(forms[0xE4CF], forms[0xE85E])
         self.assertEqual(forms[0xE4CF], "\u0628\u064a\u200d")
         self.assertEqual(forms[0xE4F4], forms[0xE84F])

@@ -92,6 +92,15 @@ class SessionPlanTests(unittest.TestCase):
                     disc.seek(0xd643a000 + address - 0xb30000)
                     disc.write(data)
             extract("ar", "ar").check_returncode()
+            # Dynamic text buffers must not become executable entry points.
+            # Both edits belong to the analysis copy, never to the disc.
+            image = bytearray(windows[0xbf9000])
+            with source.open("rb") as disc:
+                disc.seek(0xd643a000 + 0xbf9000 - 0xb30000)
+                self.assertEqual(disc.read(len(image)), image)
+            for offset in (0x3300, 0x3800):
+                struct.pack_into("<I", image, offset, 0x48000000)
+            windows[0xbf9000] = bytes(image)
             self.assertEqual({int(p.name.split("_")[0], 16): p.read_bytes()
                               for p in (root / "ar").iterdir()}, windows)
             self.assertNotEqual(extract("ja", "ar").returncode, 0)

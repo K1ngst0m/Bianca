@@ -378,9 +378,14 @@ struct Ui {
                     if (style == 11)
                         journey::widths[code] = std::clamp(float((word(cursor) >> 16) & 255), 2.f, 24.f) / 24.f;
                 }
-                // A later cluster may alias an existing positional form.
-                // Prefer the basic form regardless of table order.
-                if (ar && code >= 0xe4c2 && glyph.count(raw)) continue;
+                // The compact Arabic font reuses some Japanese cells. Prefer
+                // the active cluster over that stale alias, but preserve a
+                // basic Arabic positional form shared by multiple clusters.
+                if (ar && code >= 0xe4c2) {
+                    auto previous = glyph.find(raw);
+                    if (previous != glyph.end() && (previous->second.entry.id & 65535) >= 0xe400)
+                        continue;
+                }
                 glyph[raw] = {it->second, group, (word(cursor) >> 16) & 255};
             }
         }

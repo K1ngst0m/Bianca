@@ -74,6 +74,17 @@ inline void textOverlays(const string &language, const Path &iso, const Path &di
         string data(length, 0);
         if (!in.seekg(resource + base - loadAddress).read(data.data(), length))
             throw runtime_error("Cannot read Arabic text program");
+        // The name and format buffers are addressed like functions. Their
+        // initial bytes even decode as instructions. Letting the translator
+        // follow either data pointer makes the entire text module fail its
+        // code check as soon as the game writes a label. Stop analysis at
+        // those two addresses in the private translation image only. The
+        // disc and live memory (including restored snapshots) stay intact.
+        if (base == 0x00bf9000) {
+            constexpr unsigned nonCode = 0x48000000; // invalid EE opcode in the offline decoder
+            for (unsigned buffer : {0x00bfc300u, 0x00bfc800u})
+                memcpy(data.data() + (buffer - base), &nonCode, sizeof(nonCode));
+        }
         ostringstream name;
         name << hex << base << "_text.bin";
         writeText(dir / name.str(), data);
