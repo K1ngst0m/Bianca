@@ -14,7 +14,7 @@ struct Option {
 constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},         {L::scale, C::scale},
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},   {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}, {L::screenMode, C::screen_mode},
-                              {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}};
+                              {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}, {L::fontStyle, C::font_style}};
 constexpr Option controls[] = {
     {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button}};
 constexpr Option boosts[] = {
@@ -56,6 +56,8 @@ Label value(C cmd, const Values &v) {
         if (journey::custom)
             return L::custom;
         return std::string(journey::mode == 2 ? "240i" : journey::mode == 1 ? "240p" : "HD");
+    case C::font_style:
+        return std::string(typography::pixel ? "DS Style" : "HD");
     case C::portraits:
         return journey::portraits ? L::on : L::off;
     case C::fps:
@@ -319,10 +321,7 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
             Canvas{out}.text(start - out.x, cy - 4 * unit - out.y, unit, text, rgba(tone, tone, tone, 255));
             return;
         }
-        float length = ascii ? .15f : font.measure(s.id);
-        if (ascii)
-            for (unsigned char c : text)
-                length += alphabet[c >= 32 && c < 127 ? c - 32 : '?' - 32].advance;
+        const float length = font.measure(s.id, text);
         int unit = std::max(1, std::min({commandSize, px(size), int(width / length)}));
         if (font.rtl && !ascii && !align)
             align = 2;

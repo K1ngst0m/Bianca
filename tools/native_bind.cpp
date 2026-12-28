@@ -52,15 +52,15 @@ int main(int argc, char **argv) try {
             std::cout << file << '\0';
     } else if (argc == 4 && std::string_view(argv[1]) == "vectors") {
         preparation::vectors::extract(preparation::readText(argv[2]), argv[3]);
-    } else if (argc == 4 && std::string_view(argv[1]) == "entries") {
-        preparation::writeText(argv[3], preparation::constructors(preparation::readText(argv[2])));
+    } else if (argc == 5 && std::string_view(argv[1]) == "entries") {
+        preparation::writeText(argv[3], preparation::translationEntries(preparation::readText(argv[2]), argv[4]));
     } else if (argc == 5 && std::string_view(argv[1]) == "overlays") {
         preparation::textOverlays(argv[2], argv[3], argv[4]);
     } else if (argc == 6 && std::string_view(argv[1]) == "bind") {
         preparation::bindGame(argv[2], argv[3], argv[4], argv[5]);
     } else {
         throw std::invalid_argument(
-            "Expected entries ELF OUT, vectors ELF DIRECTORY, overlays LANGUAGE ISO DIRECTORY or "
+            "Expected entries ELF OUT LANGUAGE, vectors ELF DIRECTORY, overlays LANGUAGE ISO DIRECTORY or "
             "bind FRESH_UNITS REWARDS_HEADER DISC_HASH ELF_HASH");
     }
     return 0;

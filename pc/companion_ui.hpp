@@ -62,12 +62,7 @@ struct Panel {
             int side = std::max(1, font * 56 / 46);
             for (unsigned c : line) {
                 const auto &glyph = lib.glyphs[c];
-                for (int j = 0; j < side; j++)
-                    for (int i = 0; i < side; i++) {
-                        int alpha = glyph.alpha[((2 * j + 1) * 28 / side) * 56 + (2 * i + 1) * 28 / side];
-                        if (alpha)
-                            ink.letter(int(pen) + i, top + j, shade, alpha, px(2));
-                    }
+                typography::paint<56>(ink, glyph.alpha, int(pen + .5f), top, side, side, shade);
                 pen += font * glyph.advance / 46.f;
             }
         };

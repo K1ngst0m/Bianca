@@ -132,6 +132,9 @@ def verify_launcher(manifest):
     required = {"mode", "aspect", "screen", "speed", "crt", "exp", "gold", "game_speed", "mods", "language", "kana", "models"}
     if not required <= settings.keys():
         raise ValueError("Missing launcher settings")
+    if [c["args"] for c in settings.get("font_style", {}).get("choices", [])] != [
+            [], ["--font-style", "hd"], ["--font-style", "ds"]]:
+        raise ValueError("Expected Last used, HD and DS Style font settings")
     for key in ("encounter_rate", "drop_rate", "recruit_rate"):
         flag = "--" + key.replace("_", "-")
         args = [[], *([flag, v] for v in ("0", "0.25", "0.5", "2", "4", "8", "16", "max"))]
@@ -187,7 +190,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.3.0-Linux-x64"
+    stem = "DQ5-v0.3.1-rc2-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()

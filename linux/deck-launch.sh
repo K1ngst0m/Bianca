@@ -3,10 +3,12 @@
 set -euo pipefail
 umask 077
 base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-image="$base/recomplauncher/DQ5-v0.3.0-Linux-x64.AppImage"
+image="$base/recomplauncher/DQ5-v0.3.1-rc2-Linux-x64.AppImage"
 data="$base/recomplauncher/recompdata"
 if [[ -x "$base/recomplauncher/dq5" && -f "$base/recomplauncher/version" ]]; then
     image="$base/recomplauncher/dq5"
+elif [[ ! -x "$image" ]]; then
+    image="$base/recomplauncher/DQ5-v0.3.0-Linux-x64.AppImage"
 fi
 if [[ ! -x "$image" ]]; then
     echo 'The complete Bianca AppImage is missing or is not executable.' >&2

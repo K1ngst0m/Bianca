@@ -13,9 +13,10 @@ else:
     from stage_runtime import HEADERS
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.3.0-source"
+NAME = "Bianca-v0.3.1-rc2-source"
 FILES = """
-.gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version
+.gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version linux/snapshots.hpp recomplauncher.json
+tools/test_launch.py tools/test_deck_launch.py linux/deck-launch.sh
 src/disc.cpp src/disc.hpp src/main.cpp
 extras/archive.hpp extras/container.hpp extras/dialogue.hpp extras/library.hpp extras/rig.hpp extras/fetch.hpp extras/dialogs.hpp extras/install.hpp
 extras/codec.sh extras/deps.sh extras/decoders.c extras/import.cpp extras/import.sh
@@ -23,7 +24,7 @@ docs/companion-text.md tools/companion_fonts.py tools/companion_text.py tools/te
 tools/import_ds.py tools/build.py tools/dq5.py.in tools/mods.py tools/bindings.hpp tools/card_health.hpp tools/native_bind.cpp tools/options.inc tools/options.hpp tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py tools/vector_programs.hpp
 tools/stage_runtime.py tools/scene_query.cpp tools/scene_data.hpp
-tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp docs/model-mods.md
+tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_snapshots.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl tools/crt.py
 tools/hd_ui.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
@@ -82,7 +83,7 @@ def pack():
                 raise ValueError(f"private path or binary content in {name}")
             entry = tarfile.TarInfo(f"{NAME}/{name}")
             entry.size = len(data)
-            entry.mode = 0o755 if name == "dq5" else 0o644
+            entry.mode = 0o755 if name in ("dq5", "linux/deck-launch.sh") else 0o644
             archive.addfile(entry, io.BytesIO(data))
             manifest[entry.name] = hashlib.sha256(data).hexdigest()
     result.seek(0)

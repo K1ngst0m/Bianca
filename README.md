@@ -14,6 +14,10 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 - **Linux and Steam Deck** · Extract the tar.zst and open `dq5` to select your disc.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Recomps**, then choose **Set Up** and **Play**.
 
+### Font Style in the v0.3.1 source preview
+
+Open **F1 → Picture → Font Style** and press Left or Right to preview **HD** or **DS Style**. Both work in Japanese, Chinese, English and Arabic. DS Style uses open fonts and needs no DS game. [Display settings](PLAY.md#display) cover launch options and saved preferences.
+
 ## Optional DS features
 
 [Add your US or Japanese DS game](PLAY.md#optional-ds-content) and choose **Remaster** when you start a new adventure.

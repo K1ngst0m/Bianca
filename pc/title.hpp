@@ -1,5 +1,6 @@
 #pragma once
 #include "menu.hpp"
+#include "typography.hpp"
 #include "confirm.hpp"
 #include "ps2/os.hpp"
 #include <algorithm>
@@ -85,6 +86,7 @@ struct Commands {
     struct Glyph {
         float advance;
         std::array<unsigned char, 16384> mask;
+        typography::Tile pixel;
     };
     std::vector<Glyph> line[labels::count];
     int left = 0, top = 0, width = 0, step = 0, gap = 0;
@@ -127,6 +129,7 @@ struct Commands {
             g.advance = r.advance / 16;
             if (!f.seekg(12 + 16384ull * r.offset).read((char *)g.mask.data(), 16384))
                 break;
+            g.pixel = typography::raster<128>(g.mask.data());
             line[i].push_back(g);
         }
         for (int i = 0; i < 19; ++i)
@@ -151,7 +154,16 @@ struct Commands {
                     return i + 1;
         return 0;
     }
-    float measure(unsigned id) const {
+    static unsigned asciiIndex(unsigned char c) {
+        return c >= 32 && c < 127 ? c - 32 : '?' - 32;
+    }
+    float measure(unsigned id, std::string_view dynamic = {}) const {
+        if (id == labels::ascii) {
+            float length = .15f;
+            for (unsigned char c : dynamic)
+                length += line[id].size() == 95 ? line[id][asciiIndex(c)].advance : .6f;
+            return length;
+        }
         if (line[id].empty() && id > labels::ascii)
             return std::max(1.f, float(std::string_view(labels::english(id)).size()) * .57f);
         if (line[id].empty())
@@ -192,7 +204,7 @@ struct Commands {
             if (field && x + offset < p.width && y + offset < p.height) {
                 auto &shadow = p.rgba[(y + offset) * p.width + x + offset];
                 if (!(shadow & 0xffffff))
-                    shadow = std::max(unsigned(shadow >> 24), backing + coverage * 3u / 8) << 24;
+                    shadow = std::max(unsigned(shadow >> 24), std::min(255u, backing + coverage * 3u / 8)) << 24;
             }
             auto &dst = p.rgba[y * p.width + x];
             unsigned behind = ((dst >> 24) * (255 - coverage) + 127) / 255;
@@ -349,24 +361,15 @@ struct Commands {
 
     void text(Ink ink, unsigned id, int x, int center, int unit, int tone, std::string_view dynamic = {}) const {
         int y = center - unit / 2;
-        if (line[id].empty()) {
+        if (line[id].empty() || (id == labels::ascii && line[id].size() != 95)) {
             quickmenu::Menu::fallback(ink.p, x - ink.p.x, y - ink.p.y, unit, tone, id);
             return;
         }
         float pen = float(x);
         const bool ascii = id == labels::ascii;
         for (size_t i = 0; i < (ascii ? dynamic.size() : line[id].size()); ++i) {
-            const unsigned code = ascii ? unsigned((unsigned char)dynamic[i]) - 32u : 0u;
-            const auto &glyph = line[id][ascii ? (code < 95 ? code : '?' - 32) : i];
-            int start = int(pen + .5f);
-            for (int j = 0; j < unit; ++j)
-                for (int k = 0; k < unit; ++k) {
-                    int sum = 0;
-                    for (int v = 0; v < 4; ++v)
-                        for (int u = 0; u < 4; ++u)
-                            sum += glyph.mask[((j * 128 + v * 32 + 16) / unit) * 128 + (k * 128 + u * 32 + 16) / unit];
-                    ink.letter(start + k, y + j, tone, (sum + 8) / 16, std::max(1, unit / 15));
-                }
+            const auto &glyph = line[id][ascii ? asciiIndex(dynamic[i]) : i];
+            typography::paint<128>(ink, glyph.mask.data(), int(pen + .5f), y, unit, unit, tone, &glyph.pixel);
             pen += unit * glyph.advance;
         }
     }

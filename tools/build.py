@@ -98,7 +98,7 @@ def build(args):
     if digest(elf) != meta["elf_sha256"]:
         raise ValueError("boot file differs from probe")
     entries = work / "entries.txt"
-    run(binder, "entries", elf, entries)
+    run(binder, "entries", elf, entries, lang)
     gen = work / "gen"
     gen.mkdir(exist_ok=True)
     # Compare only after applying the projection binding, so repeated

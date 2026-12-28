@@ -80,7 +80,7 @@ static void panel_bounds(int w, int h) {
     }
     assert(menu.choose() == C::none);
     for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen,
-                  C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits}) {
+                  C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style}) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);
         if (cmd == C::scale) {
@@ -105,6 +105,15 @@ static void panel_bounds(int w, int h) {
             assert(bounds() == expected && off != picture.rgba);
             journey::portraits = false;
             assert(bounds() == expected && off == picture.rgba);
+        }
+        if (cmd == C::font_style) {
+            auto hd = picture.rgba;
+            const auto width = font.measure(books::labels::ascii, "99999999 MP");
+            typography::pixel = true;
+            assert(bounds() == expected && hd != picture.rgba);
+            assert(font.measure(books::labels::ascii, "99999999 MP") == width);
+            typography::pixel = false;
+            assert(bounds() == expected && hd == picture.rgba);
         }
         menu.move(1);
     }
@@ -350,6 +359,13 @@ static void field_windows(int w, int h, bool wide, bool retro) {
     journey::masks.resize(1);
     b.draw(grid, out, 0);
     assert(pixel(middle, grid.y(210)) == 0x80000000u);
+    const int footer = grid.y(352) + grid.step / 2;
+    const int edge = grid.left + grid.px(15);
+    assert(pixel(edge, footer) == 0xf0000000u);
+    auto footerInk = books::commands.window(out, true);
+    footerInk.backing = 240;
+    footerInk.letter(edge, footer, 255, 255, 1);
+    assert(pixel(edge + 1, footer + 1) == 0xff000000u);
     b.draw(grid, out, 0, books::labels::loadReady);
     assert(pixel(grid.left + grid.px(15), grid.y(366) + grid.step / 2) == 0x80000000u);
     auto ink = books::commands.window(out, true);

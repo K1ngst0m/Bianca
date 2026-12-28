@@ -1,4 +1,6 @@
 #pragma once
+#include "../engine/snapshot_reader.hpp"
+#include "typography.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -42,15 +44,24 @@ inline std::vector<std::array<unsigned char, 64 * 64>> masks;
 inline std::unordered_map<unsigned, unsigned> glyphs;
 inline std::unordered_map<unsigned, float> widths;
 inline std::vector<Letter> line;
+// If a page contains an original bitmap with no matching outline, save
+// the complete window instead of recording only its recognized letters.
+inline bool imagePage = false;
+inline void useImage() {
+    line.clear();
+    imagePage = true;
+}
 inline void append(float x, float y, float w, float h, unsigned index, std::uint64_t frame) {
+    if (imagePage) return;
     static std::uint64_t last = 0;
     if (last != frame) {
         line.clear();
         last = frame;
     }
-    if (line.size() < 384 && index < masks.size() && x >= 0 && y >= 290 && x < 512 && y < 444 && w > 0 && h > 0 &&
-        w < 64 && h < 48)
-        line.push_back({x, y, w, h, index});
+    if (x >= 0 && y >= 290 && x < 512 && y < 444 && w > 0 && h > 0 && w < 64 && h < 48) {
+        if (line.size() >= 384 || index >= masks.size()) useImage();
+        else line.push_back({x, y, w, h, index});
+    }
 }
 struct Photo {
     Pixels pixels;
@@ -74,6 +85,7 @@ inline void collect(unsigned id, unsigned page, const Pixels &source, unsigned w
         photoId = id;
     }
     if (page) {
+        imagePage = false;
         // Retain only the message window, never a copy of the entire scene.
         unsigned top = h * 306 / 444, bottom = h * 433 / 444;
         if (line.empty())
@@ -144,14 +156,7 @@ inline bool readable(const fs::path &file, bool journal) {
         if (!e.read(file, false) || !e.data.time) return false;
         bytes = e.data.bytes;
     }
-    if (bytes < (32u << 20) + 28 || bytes >= (256u << 20)) return false;
-    std::ifstream in(file, std::ios::binary);
-    char magic[8], tag[8], end[8];
-    std::uint32_t version;
-    return in.read(magic, 8).read(reinterpret_cast<char *>(&version), 4).read(tag, 8) &&
-           !std::memcmp(magic, "PS2STATE", 8) && version >= 4 && version <= 13 &&
-           !std::memcmp(tag, "ee\0\0\0\0\0", 8) &&
-           in.seekg(bytes - 8).read(end, 8) && !std::memcmp(end, "end\0\0\0\0", 8);
+    return snapshot_reader::readable(file, bytes);
 }
 inline bool occupied(const fs::path &file) {
     std::error_code ec;

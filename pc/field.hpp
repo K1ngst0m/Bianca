@@ -157,7 +157,9 @@ struct Session {
                 previous();
         } else if (step && (page == Page::picture || page == Page::boost)) {
             constexpr C picture[]{C::look,       C::crt,       C::scale,      C::sharp_2d,    C::overscan,
-                                  C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits};
+                                  C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits,
+                                  C::font_style};
+            static_assert(std::size(picture) == 12);
             constexpr C boost[]{C::exp,   C::gold,     C::speed,  C::encounters,
                                 C::drops, C::recruits, C::reveal, C::auto_save};
             if (page == Page::picture && row < int(std::size(picture)))
@@ -250,6 +252,7 @@ struct Session {
                                                          : "HD");
             line(frameRate.text(), journey::motion == 0 ? "30" : "60");
             line(chatPortraits.text(), yesno(journey::portraits));
+            line(fontStyle.text(), typography::pixel ? "DS Style" : "HD");
             line(back.text());
             break;
         }
@@ -290,7 +293,8 @@ struct Session {
         }
         window.title(heading->text());
         // Match the disc's 22-pixel line height and title/border insets.
-        window.layout(206,92,288,38+22*rows,rows);
+        // Keep the bottom edge clear of the party panel.
+        window.layout(206, 92 - 22 * std::max(0, rows - 12), 288, 38 + 22 * rows, rows);
         if (window.row() >= unsigned(rows))
             select(0);
     }

@@ -29,7 +29,7 @@ inline void writeText(const Path &path, const string &text) {
     file.close();
 }
 
-inline string constructors(const string &elf) {
+inline string translationEntries(const string &elf, const string &language) {
     auto word = [&](uint64_t at) {
         uint32_t v;
         if (at > elf.size() || elf.size() - at < sizeof v)
@@ -56,6 +56,11 @@ inline string constructors(const string &elf) {
             throw runtime_error("Invalid constructor address");
         entries << hex << target << '\n';
     }
+    // The translator discovers jumps from the main program into either
+    // text module, but not jumps between the two modules. Include the
+    // price formatter and both continuations as module-relative entries.
+    if (language == "ar")
+        entries << "b9e000_text:750\nbf9000_text:e1c\nbf9000_text:1830\n";
     return entries.str();
 }
 

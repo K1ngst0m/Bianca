@@ -49,6 +49,11 @@ static bool player_action(quickmenu::Command c, int step) {
         apply_video_options();
         std::fprintf(stderr, "[menu] live display %d scale %d\n", journey::mode.load(), g_scale_now);
         break;
+    case Command::font_style:
+        typography::pixel = !typography::pixel;
+        preferences::save(preferences::fontStyle, typography::pixel);
+        std::fprintf(stderr, "[menu] font-style %s\n", typography::pixel ? "ds" : "hd");
+        break;
     case Command::portraits:
         journey::portraits = !journey::portraits;
         preferences::save(preferences::portraits, journey::portraits);

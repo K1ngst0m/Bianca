@@ -132,6 +132,8 @@ def proportional(k):
         )
     if ascii and len(k) == 1:
         step = min(step, (hi - lo) / 400 * 14.65 * scale + (4.8 if k in "()" else 1.42))
+    if ascii and k.isdigit():
+        step = 9.5
     if k in "\uff0c\uff1b\u3002\u3001":
         step = 15.25
     w = round(64 * 400 / (ww * scale))
@@ -143,7 +145,7 @@ def proportional(k):
     im = img.crop((360 - w, 360 - h, 360 + w, 360 + h)).resize(
         (128, 128), Image.Resampling.LANCZOS
     )
-    assert im.getbbox(), (j, k)
+    assert im.getbbox(), k
     return im, step, int(not ascii)
 
 
@@ -152,6 +154,28 @@ def face(family, weight):
     return ImageFont.truetype(
         family + "-" + weight + (".ttc" if "CJK" in family else ".ttf"), 280
     )
+
+
+@functools.lru_cache(maxsize=512)
+def square_cell(label):
+    # One Japanese em retains small kana, punctuation, dakuten and the space
+    # above a short horizontal stroke. Fitting each ink box loses those cues.
+    font = face("NotoSansCJK", "Regular")
+    side = round(font.size * 1.08)
+    ink = Image.new("L", (side, side))
+    top, bottom = font.getbbox("\u56fd", anchor="ms")[1::2]
+    ImageDraw.Draw(ink).text((side / 2, (side - top - bottom) / 2), label,
+                             font=font, anchor="ms", fill=255)
+    return ink.resize((128, 128), Image.Resampling.LANCZOS)
+
+
+def menu_cell(label, narrow):
+    # The English patch places two letters in one full-width menu cell.
+    # Center on the 8-unit advance and keep descenders below the baseline.
+    font = face("NotoSansMono" if narrow else "NotoSans", "Regular")
+    ink = Image.new("L", (340 if narrow else 312, 360))
+    ImageDraw.Draw(ink).text((91 if narrow else 156, 278), label, font=font, anchor="ms", fill=255)
+    return ink.resize((128, 128), Image.Resampling.LANCZOS)
 
 
 def cell(label, code, lang, group):
@@ -313,7 +337,14 @@ def command_glyphs():
             for i, char in enumerate(texts[language]):
                 ink = Image.new("L", (height, height))
                 ImageDraw.Draw(ink).text((0, y), char, font=font, fill=255)
-                advance = min(18, max(2, 16 * font.getlength(char) / height))
+                advance = font.getlength(char)
+                if language == 0 and row != len(COMMANDS) and char.isalpha():
+                    # Static labels can use pair kerning. Keep the dynamic
+                    # alphabet and numeric columns independently indexable.
+                    following = texts[language][i+1:i+2]
+                    if following.isalpha():
+                        advance = font.getlength(char + following) - font.getlength(following)
+                advance = min(18, max(2, 16 * advance / height))
                 key = ((4 + language) << 16) | (128 * row + i)
                 mask = ink.resize((128, 128), Image.Resampling.LANCZOS)
                 yield key, mask, advance
@@ -354,6 +385,13 @@ def build(output, font):
                 if lang == "zh" and not (0x1005 <= code <= 0x100C or code == 0x814B):
                     ink, step, flag = proportional(k)
                     flag |= 2
+                elif len(k) == 1 and ("\u3000" <= k <= "\u30ff" or "\u4e00" <= k <= "\u9fff"):
+                    ink, flag = square_cell(k), 2
+                elif len(k) == 1 and k.isascii() and (
+                    (lang == "en" and group == 48 and k.isalnum()) or
+                    (lang == "ja" and 0x824F <= code <= 0x8258)
+                ):
+                    ink, flag = menu_cell(k, lang == "en"), 2
                 else:
                     ink = cell(k, code, lang, group)
                     if ink is None:

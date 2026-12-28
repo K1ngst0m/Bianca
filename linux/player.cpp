@@ -254,7 +254,7 @@ int main(int argc, char **argv) try {
                     "dq5 --import-ds [FILE.nds|FILE.7z] [--art=DIR] [--offline] [--data=DIR]\n"
                     "dq5 --art=DIR [--data=DIR] (install verified local companion art)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
-                    "[--fps 60|30] [--fullscreen] [--r3-speed]\n"
+                    "[--font-style hd|ds] [--fps 60|30] [--fullscreen] [--r3-speed]\n"
                  << "    [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"

@@ -80,6 +80,24 @@ static void pitch() {
     assert(!fx.busy());
 }
 int main() {
+    {
+        using namespace journey;
+        masks.resize(1);
+        for (unsigned frame = 1; frame <= 36; frame++) {
+            append(20, 320, 16, 22, 0, frame);
+            if (frame % 2) {
+                append(36, 320, 16, 22, 99, frame);
+                append(52, 320, 16, 22, 0, frame);
+                assert(line.empty());
+            }
+            collect(0, frame, Pixels(128 * 96, 255), 128, 96, true);
+            assert(pages.front().text.size() == (frame % 2 ? 0 : 1));
+            assert(pages.front().pixels.empty() == (frame % 2 == 0));
+        }
+        assert(pages.size() == 32);
+        pages.clear();
+        masks.clear();
+    }
     for (unsigned speed = 1; speed <= 8; ++speed) {
         assert(music::effectRate(speed, 0) == 1);
         assert(music::effectRate(speed, 40) == 1);

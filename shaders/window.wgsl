@@ -6,6 +6,14 @@ fn uiTex(base: u32, xy: vec2<i32>) -> f32 {
     return f32((tables[base+index/4u]>>((index&3u)*8u))&255u)/255.0;
 }
 fn uiMask(base: u32, st: vec2<f32>) -> f32 {
+    // Pixel masks have four coverage levels on a fixed 16x16 grid.
+    // Sample with hard edges, integrating only the output pixel footprint.
+    if ((base & 0x80000000u) != 0u) {
+        let pt=vec2<u32>(clamp(st*16.,vec2<f32>(0.),vec2<f32>(15.)));
+        let index=pt.x+16u*pt.y;
+        let word=tables[(base&0x7fffffffu)+index/4u];
+        return f32((word>>((index&3u)*8u))&255u)/255.;
+    }
     let v=st*128.0-0.5;
     let a=vec2<i32>(floor(v));
     let t=fract(v);

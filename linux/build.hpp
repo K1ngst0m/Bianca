@@ -16,7 +16,7 @@ void extract(const Edition &ed, const Path &iso, const Path &out) {
     writeText(out / "boot.elf", elf);
     if (hashFile(out / "boot.elf") != ed.elf)
         throw runtime_error("Unexpected boot program for verified edition");
-    writeText(out / "entries.txt", preparation::constructors(elf));
+    writeText(out / "entries.txt", preparation::translationEntries(elf, ed.lang));
     preparation::vectors::extract(elf, out / "vu1");
 }
 

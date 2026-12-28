@@ -26,13 +26,13 @@
   }],
   "prepare": {
     "label": "Verify the disc and prepare Bianca",
-    "program": ["DQ5-v0.3.0-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.3.1-rc2-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"],
-    "done": ["{data}/game/ready-49", "{data}/game/library-49", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-51", "{data}/game/library-51", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.3.0-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.3.1-rc2-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--data={data}"]
   },
   "settings": [
@@ -57,6 +57,15 @@
         {"label": "Last used (default Wide layout)", "args": []},
         {"label": "Wide layout", "args": ["--ui-layout", "wide"]},
         {"label": "Compatibility layout", "args": ["--ui-layout", "compat"]}
+      ]
+    },
+    {
+      "id": "font_style", "label": "Font Style", "in": "args",
+      "help": "Change lettering independently of the rendering mode and CRT filter. Choose Last used to follow Picture settings.",
+      "choices": [
+        {"label": "Last used (default HD)", "args": []},
+        {"label": "HD", "args": ["--font-style", "hd"]},
+        {"label": "DS Style", "args": ["--font-style", "ds"]}
       ]
     },
     {

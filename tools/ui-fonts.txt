@@ -1,6 +1,8 @@
 Bianca UI coverage masks
 The build rasterizes these open fonts and adds hand-drawn symbols.
-No disc or game font file is used to produce fonts.bft.
+HD and DS Style share these sources. The player computes a 16 by 16
+coverage tile for each pixel glyph. No disc or DS font data is used
+to produce fonts.bft or companions.bft.
 
 Noto Sans CJK JP Regular
 Copyright 2014-2019 Adobe (http://www.adobe.com/).

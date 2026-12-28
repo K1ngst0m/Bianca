@@ -96,7 +96,88 @@ static void arabicMenus(bool wide, bool shadow) {
     assert(draw(176, 230, 200, 92, 5) > units + 8);
 }
 
+template<int Side> static void coverage() {
+    std::array<unsigned char, Side * Side> src{};
+    auto blank = typography::raster<Side>(src.data());
+    assert(blank == typography::Tile{});
+    src.back() = 255;
+    auto fine = typography::raster<Side>(src.data());
+    assert(fine.back() > 0 && fine.front() == 0);
+    src.fill(255);
+    auto full = typography::raster<Side>(src.data());
+    assert(std::all_of(full.begin(), full.end(), [](unsigned char c) { return c == 255; }));
+}
+
+static void fontSwitch() {
+    Ui ui;
+    ui.firstMask = 1024;
+    std::vector<uint32_t> words(ui.firstMask + 3 * 4096);
+    std::fill(words.end() - 4096, words.end(), 0xffffffffu);
+    ui.pixelBank(words);
+    assert(ui.pixelCount == 3 && words.size() % 1024 == 0);
+    assert(words[ui.firstPixel] == 0 && words[ui.firstPixel + 2 * 64] == 0xffffffffu);
+    ui.codes = {0x8372, 0x8341};
+    ui.kana = {0, ui.firstMask + 8192};
+    ps2::gs::Vertex v{};
+    v.r = 128;
+    ui.codes.insert(ui.codes.end(), {0x8293, 0x8362});
+    ui.kana.resize(ui.codes.size());
+    uint32_t record[28]{};
+    for (float scale : {1.f, .75f}) {
+        auto space = [&](unsigned i, float x) {
+            return ui.wordSpace(record, v, 1, 42, x * scale, 15 * scale, 342, 19, i);
+        };
+        assert(!space(2, 46) && space(3, 55));
+        assert(!space(0, 46) && !space(3, 62));
+        assert(!space(2, 46) && !space(3, 100));
+    }
+    auto draw = [&](unsigned idx, float x, uint64_t frame) {
+        float end = x + 11.25f, y = 80, bottom = y + 19.9375f;
+        uint32_t r[28]{};
+        r[25] = ui.firstMask + 4096 * idx;
+        ui.typeset(r, v, frame, 42, x, end, y, bottom);
+        assert(y == 80 && end - x == 11.25f);
+        return r[25];
+    };
+    for (bool ds : {false, true, false}) {
+        typography::pixel = ds;
+        unsigned base = ds ? 0x80000000u | ui.firstPixel : ui.firstMask;
+        unsigned stride = ds ? 64 : 4096;
+        assert(draw(0, 168, 1) == base);
+        assert(draw(1, 180, 1) == base + 2 * stride); // name
+        assert(draw(1, 180, 2) == base + stride);     // punctuation
+    }
+}
+
+static void reveal() {
+    Ui ui;
+    ui.firstMask = 4096;
+    ui.latin = {{8192, 12, 9}};
+    const uint64_t clip = (uint64_t(316) << 32) | (489u << 16);
+    ps2::gs::Vertex v{};
+    v.r = 128;
+    std::array<float, 34> positions{};
+    for (unsigned n = 1; n <= positions.size(); ++n) {
+        typography::pixel = n % 2;
+        for (unsigned i = 0; i < n; ++i) {
+            float x = 16 + 12 * i + 12 * (i / 7), end = x + 21.0625f, y = 321, bottom = y + 23;
+            uint32_t r[28]{};
+            r[25] = ui.firstMask;
+            ui.typeset(r, v, n, clip, x, end, y, bottom);
+            if (i + 1 < n) assert(positions[i] == x);
+            positions[i] = x;
+            assert(x >= 0 && end <= 512 && y == 319 && bottom == 346);
+        }
+    }
+    typography::pixel = false;
+}
+
 int main() {
+    coverage<56>();
+    coverage<64>();
+    coverage<128>();
+    fontSwitch();
+    reveal();
     englishDialogue(false);
     englishDialogue(true);
     for (bool wide : {false, true}) {
@@ -104,11 +185,13 @@ int main() {
             arabicMenus(wide, shadow);
             const float scale = wide ? .75f : 1.f;
             const float offset = shadow ? 1.5f : 0.f;
+            Ui ui;
+            uint64_t frame = 1;
             auto center = [&](int w, int h, float y, float x, unsigned code) {
                 auto clip = uint64_t(int(w * scale) - 1) << 16 | uint64_t(h - 1) << 48;
                 float left = (x + offset) * scale;
                 float right = left + (code == 0x1008 ? (wide ? 11.4375f : 15.3125f) : 23.f * scale);
-                Ui::alignFigure({code, 8.25f}, clip, shadow, left, right, y + offset);
+                ui.alignFigure({code, 8.25f}, frame, clip, shadow, left, right, y + offset);
                 return (left + right) * .5f / scale - offset;
             };
             // Music and effects use different bearings. Moving the pointer
@@ -120,6 +203,14 @@ int main() {
                 float cursor = center(288, 274, 24, 84 + i * 23, 0x1008);
                 assert(note == fx && cursor < fx - 8 && cursor > last + 8);
                 last = note;
+            }
+            assert(center(272, 76, 24, 96, 0x8250) == center(272, 76, 46, 101, 0x8250));
+            ++frame;
+            // In the shop these two glyphs mean 35, not volume levels 3 and 5.
+            for (int row : {24, 46}) {
+                auto tens = center(288, 274, row, 175, 0x8252);
+                auto units = center(288, 274, row, 185, 0x8254);
+                assert(units - tens == 10 && tens > 175 && units < 190);
             }
             // The same units, tens and hundreds in a single battle panel
             // and the fourth card of the party strip behind a field menu.

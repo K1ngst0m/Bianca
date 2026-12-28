@@ -17,8 +17,11 @@ struct Input {
 
 class Window : public Input {
     unsigned address;
+    // The native text area runs from +0x108 to +0x858. Use only the
+    // single-column rows needed by Settings, including its Back command.
+    static constexpr unsigned maxRows = 13;
+    static_assert(0x108 + maxRows * 64 <= 0x858);
     static void writeLine(unsigned a, const std::string &text) {
-        // The game reserves 64 bytes for each of the first twelve rows.
         // Drop an invalid line whole rather than splitting a double-byte glyph.
         if (text.size() >= 64) {
             st8(a, 0);
@@ -41,7 +44,7 @@ class Window : public Input {
             st16(address + 0x874, value);
     }
     void line(unsigned index, const std::string &value) const {
-        if (address && index < 12)
+        if (address && index < maxRows)
             writeLine(address + 0x108 + 64 * index, value);
     }
     void title(const std::string &value) const {
@@ -49,7 +52,7 @@ class Window : public Input {
             writeLine(address + 0x8b4, value);
     }
     void layout(unsigned x, unsigned y, unsigned width, unsigned height, unsigned rows) const {
-        if (!address || rows > 12)
+        if (!address || rows > maxRows)
             return;
         st16(address + 0x862, width);
         st16(address + 0x864, height);

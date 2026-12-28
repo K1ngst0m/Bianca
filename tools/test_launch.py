@@ -101,6 +101,29 @@ class SessionPlanTests(unittest.TestCase):
             manage(profile, False, digest)
             self.assertEqual(entry["sha"](card), digest)
 
+    def test_overlay_transfers(self):
+        # A single synthetic constructor is common to all four editions.
+        elf = bytearray(1024)
+        def put(offset, value):
+            struct.pack_into("<I", elf, offset, value)
+        put(24, 0x480008)
+        put(28, 52)
+        for offset, value in [(0, 1), (4, 0), (8, 0x480000), (16, len(elf))]:
+            put(52 + offset, value)
+        for offset, reg, low in [(0x270, 4, 768), (0x274, 5, 772)]:
+            put(offset, ((0x3c00 + reg) << 16) | 0x48)
+            put(offset + 16, ((0x2400 + reg * 33) << 16) | low)
+        put(768, 0x480100)
+        with tempfile.TemporaryDirectory() as temp:
+            source, target = Path(temp) / "boot", Path(temp) / "entries"
+            source.write_bytes(elf)
+            for lang in ("ar", "ja", "en", "zh"):
+                subprocess.run([self.binder, "entries", source, target, lang], check=True)
+                expected = ["480100"]
+                if lang == "ar":
+                    expected += ["b9e000_text:750", "bf9000_text:e1c", "bf9000_text:1830"]
+                self.assertEqual(target.read_text().splitlines(), expected)
+
     def test_text_overlays(self):
         # The Arabic text renderer lives outside the boot program.
         # Keep other editions empty and reject partial or reused input.
@@ -187,6 +210,19 @@ class SessionPlanTests(unittest.TestCase):
         raw, on, off = result.stdout.split(b"\0")
         return dict(line.split("=", 1) for line in raw.decode("ascii").splitlines()), on, off
 
+    def test_font_style_is_independent(self):
+        for mode in ("hd", "240p", "240i"):
+            for layout in ("wide", "compat"):
+                args = ("--mode", mode, "--ui-layout", layout, "--crt")
+                defaults, on, off = self.plan(*args)
+                self.assertEqual(defaults.pop("DQ5_FONT_STYLE"), "")
+                for style in ("hd", "ds"):
+                    values, enabled, disabled = self.plan(*args, "--font-style", style)
+                    self.assertEqual(values.pop("DQ5_FONT_STYLE"), style)
+                    self.assertEqual((values, enabled, disabled), (defaults, on, off))
+        for args in [("--font-style",), ("--font-style=pixel",), ("--font-style=DS",)]:
+            self.plan(*args, valid=False)
+
     def test_launch_policy(self):
         values, on, off = self.plan("--mode=240i", "--compat", "--crt-preset", "ZFAST-CRT",
                                     "--game-speed", "4", "--models", "--r3-speed")
@@ -208,7 +244,7 @@ class SessionPlanTests(unittest.TestCase):
         self.assertFalse(on or off or values["DQ5_EXPERIMENTAL_WIDE"])
         self.assertNotIn("DQ5_PC_MENU", values)
         self.assertEqual(self.plan("--wide", mode="headless")[0]["DQ5_EXPERIMENTAL_WIDE"], "1")
-        for args in [("--fps", "30", "--fps", "60"), ("--model", "../path"),
+        for args in [("--font-style", "ds", "--font-style", "hd"), ("--fps", "30", "--fps", "60"), ("--model", "../path"),
                      ("--models", "--model", "other"), ("--scan", "NaN"),
                      ("--mask", "-1"), ("--mode",), ("--exp=9",), ("--model=",)]:
             self.plan(*args, valid=False)
@@ -265,6 +301,7 @@ class SessionPlanTests(unittest.TestCase):
                           experimental_wide=False, r3_speed=False)
             for flags, changes in [
                 ([], {}),
+                (["--font-style=ds"], dict(font_style="ds")),
                 (["--mode=hd", "--crt", "--wide"], dict(mode="hd", crt=True, experimental_wide=True)),
                 (["--mode=240i", "--scan=0.5", "--mask=0", "--r3-speed", "--compat",
                   "--crt-preset=crt-beans-rgb", "--game-speed=4", "--exp=8", "--gold=6"],

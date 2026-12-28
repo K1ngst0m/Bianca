@@ -1,4 +1,4 @@
-Bianca   /   Windows x64   /   v0.3.0
+Bianca   /   Windows x64   /   v0.3.1-rc2
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
@@ -90,6 +90,13 @@ Move with WASD, arrows or the left stick. Confirm with Enter, E, Space or
 left click. Cancel with Esc, Backspace or right click. Tab is Start.
 R examines. F1 or Select + Start opens Plan > Settings when available.
 Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
+Select F1 > Picture > Font Style. Left or Right previews HD (default)
+or DS Style and saves your choice. Use Cancel to return in the field.
+Both work in every language with HD, 240p, 240i, CRT and either layout.
+DS Style uses open fonts. You do not need a DS game to use it.
+Override it with --font-style hd or --font-style ds. In RecompLauncher,
+choose Last used to follow the in-game setting.
+
 Select F1 > Picture > CRT and press Left or Right to switch filters.
 Bianca remembers your choice. --crt starts with CRT-Hyllian. For
 --crt-preset use zfast-crt, crt-beans-fast-rgb, crt-beans-rgb or crt-guest-advanced.

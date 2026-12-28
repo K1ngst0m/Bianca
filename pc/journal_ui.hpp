@@ -104,6 +104,7 @@ struct Browser {
             unsigned mask;
             float advance;
             bool joined;
+            char fallback;
         };
         std::vector<Item> run;
         float length = 0;
@@ -113,34 +114,29 @@ struct Browser {
             if (code == 0xaf || code == ' ')
                 code = 0x8140;
             else if (code >= 128) {
-                if (!b[1])
-                    return false;
-                code = code * 256 + *++b;
+                code = b[1] ? code * 256 + *++b : '?';
             }
             if (code == 0xe4c5 && books::commands.rtl)
                 code = 0x8140;
             auto it = glyphs.find(code);
-            if (it == glyphs.end() && code != 0x8140)
-                return false;
+            const bool missing = it == glyphs.end() || it->second >= masks.size();
+            char fallback = missing && code != 0x8140 ? (code >= 32 && code < 127 ? char(code) : '?') : 0;
             auto pos = widths.find(code);
             const float advance = pos != widths.end() ? pos->second : code == 0x8140 ? .4f : code < 128 ? .6f : 1.f;
-            run.push_back({it == glyphs.end() ? ~0u : it->second, advance, pos != widths.end()});
+            run.push_back({missing ? ~0u : it->second, advance, pos != widths.end(), fallback});
             length += advance;
         }
         if (!length || room <= 0)
             return false;
-        unit = std::min(unit, int(room / length));
+        unit = std::max(1, std::min(unit, int(room / length)));
         float pen = float(x) + (books::commands.rtl ? room - length * unit : 0);
         for (auto item : run) {
             if (item.mask < masks.size()) {
                 const auto &mask = masks[item.mask];
                 int w = item.joined ? std::max(1, int(unit * item.advance * 1.26f + .5f)) : unit;
-                for (int j = 0; j < unit; j++)
-                    for (int i = 0; i < w; i++) {
-                        int a = mask[((2 * j + 1) * 32 / unit) * 64 + (2 * i + 1) * 32 / w];
-                        if (a)
-                            ink.letter(int(pen) + i, cy - unit / 2 + j, 255, a, std::max(1, unit / 15));
-                    }
+                typography::paint<64>(ink, mask.data(), int(pen + .5f), cy - unit / 2, w, unit, 255);
+            } else if (item.fallback) {
+                books::commands.text(ink, L::ascii, int(pen + .5f), cy, unit, 255, {&item.fallback, 1});
             }
             pen += item.advance * unit;
         }
@@ -164,13 +160,7 @@ struct Browser {
         auto ink = font.window(out, books::view().page != books::home);
         auto text = [&](L::Id id, int left, int cy, int space, std::string str = {}, bool center = false,
                         int tone = 255) {
-            float n = font.measure(id);
-            if (id == L::ascii) {
-                n = .15f;
-                auto &glyphs = font.line[id];
-                for (unsigned char c : str)
-                    n += c >= 32 && c < 127 && glyphs.size() == 95 ? glyphs[c - 32].advance : .6f;
-            }
+            const float n = font.measure(id, str);
             int size = std::max(1, std::min(g.font, int(space / std::max(n, .15f))));
             if (center)
                 left += (space - int(n * size)) / 2;
@@ -212,12 +202,7 @@ struct Browser {
                         int w = std::max(1, int(std::round(c.w * factor))), h = std::max(1, int(std::round(c.h * sy)));
                         int left = int((x + end) / 2 + (c.x - 256) * factor);
                         int y = int(top + (c.y - 306) * sy);
-                        for (int j = 0; j < h; j++)
-                            for (int i = 0; i < w; i++) {
-                                int value = mask[((2 * j + 1) * 32 / h) * 64 + (2 * i + 1) * 32 / w];
-                                if (value > 0)
-                                    ink.letter(left + i, y + j, 255, value, std::max(1, h / 15));
-                            }
+                        typography::paint<64>(ink, mask.data(), left, y, w, h, 255);
                     }
                 } else {
                     image(ink, p, (x + end - pw) / 2, cy - ph / 2, pw, ph);
@@ -226,6 +211,9 @@ struct Browser {
                 text(L::ascii, right + g.gap, y + step / 2, px(194),
                      std::to_string(count - row) + " / " + std::to_string(count), true);
             }
+            // Page controls sit directly over the current spoken line.
+            // Keep the field visible through the rest of the journal.
+            if (count || talking) ink.backing = 240;
             frame(x, g.y(352), end - x, step);
             center(count ? L::flip : L::noPages, g.y(352) + step / 2);
             return;

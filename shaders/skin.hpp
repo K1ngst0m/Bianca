@@ -65,13 +65,56 @@ struct Ui {
         float x, y, next;
     };
     Row rows[2]{};
-    unsigned firstMask = 0;
+    unsigned firstMask = 0, firstPixel = 0, pixelCount = 0;
+
+    // Store both styles in one immutable GPU table. A switch changes the
+    // offset in subsequent draw packets, never the underlying texture data.
+    void pixelBank(std::vector<uint32_t> &words) {
+        constexpr unsigned stride = sizeof(typography::Tile) / sizeof(uint32_t);
+        static_assert(stride == 64);
+        firstPixel = unsigned(words.size());
+        pixelCount = (firstPixel - firstMask) / 4096;
+        // Optional credit blocks follow on a 1024-word boundary.
+        words.resize((words.size() + stride * pixelCount + 1023) & ~size_t(1023));
+        for (unsigned i = 0; i < pixelCount; ++i) {
+            auto *src = reinterpret_cast<const unsigned char *>(words.data() + firstMask + 4096 * i);
+            auto tile = typography::raster<128>(src);
+            std::memcpy(words.data() + firstPixel + stride * i, tile.data(), sizeof(tile));
+        }
+    }
     std::vector<Metric> metrics;
     struct Latin {
         unsigned mask;
         float step, advance;
     };
     std::vector<Latin> latin;
+    // English punctuation aliases share codes with small kana. In a
+    // transferred name the game still advances a full cell for each kana.
+    std::vector<unsigned> kana;
+    struct NameRun {
+        Row row{};
+        bool kana = false, latin = false;
+    } names[2]{};
+    bool wordSpace(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip,
+                   float x, float width, float y, float h, unsigned idx) {
+        if (idx >= kana.size()) return false;
+        auto &run = names[v.r < 64 && v.g < 64 && v.b < 64];
+        auto &prev = run.row;
+        const bool same = prev.clip == clip && prev.frame == frame && prev.z == v.z && prev.y == y;
+        const bool adjacent = same && run.kana && prev.next == x;
+        const unsigned code = codes[idx];
+        // The optional kana bank fills an otherwise empty slot also used
+        // between English words. A small tsu in a name keeps its full cell.
+        const float scale = width == 11.25f ? .75f : width == 15.f ? 1.f : 0.f;
+        const bool space = code == 0x8362 && h == 19 && scale && same && run.latin &&
+                           x > prev.x && x - prev.x <= 12 * scale;
+        if (kana[idx] && adjacent) r[25] = kana[idx];
+        run.kana = scale && !space && code >= 0x8340 && code <= 0x8396 && (!kana[idx] || adjacent);
+        run.latin = (code >= 0x824f && code <= 0x8258) || (code >= 0x8260 && code <= 0x8279) ||
+                    (code >= 0x8281 && code <= 0x829a);
+        prev = {frame, clip, v.z, x, y, x + 16 * scale};
+        return space;
+    }
     struct Pen {
         Row row;
         float step;
@@ -217,7 +260,12 @@ struct Ui {
         return true;
     }
 
-    static void alignFigure(Figure f, uint64_t clip, bool shadow, float &x, float &end, float y) {
+    struct VolumeRow {
+        uint64_t frame, clip;
+        float top;
+    } volume[2][2]{};
+
+    void alignFigure(Figure f, uint64_t frame, uint64_t clip, bool shadow, float &x, float &end, float y) {
         if (!f.code) return;
         // Work in the original UI grid. Both wide layouts scale horizontal
         // coordinates by 3/4, including the shadow but not the clip rounding.
@@ -232,14 +280,21 @@ struct Ui {
         const int h = int((clip >> 48) & 2047) - int((clip >> 32) & 2047) + 1;
         const float dx = (x - left) / scale, dy = y - top;
         const bool digit = f.code >= 0x824f && f.code <= 0x8258;
-        // Both volume rows share five columns. The patch inserts the cursor
-        // inline, shifting the following digits. Reserve space before each one.
-        if ((w == 288 || w == 289) && (dy == 24 || dy == 46) && dx >= 76 && dx <= 210 &&
-            (cursor || (f.code >= 0x8250 && f.code <= 0x8254))) {
-            const int column = cursor ? std::clamp(int((dx - 70) / 23), 0, 4) : int(f.code - 0x8250);
-            x = left + (119.f + column * 28.f - (cursor ? 20.f : f.width * .5f)) * scale;
-            end = x + (cursor ? 10.5f : f.width) * scale;
-            return;
+        // Sound settings and the sell list share the same width and line
+        // spacing. Only align a scale after its leading 1, never a price
+        // or stack count. The title uses a slightly narrower sound window.
+        if ((w == 272 || w == 273 || w == 288 || w == 289) && (dy == 24 || dy == 46) &&
+            dx >= 76 && dx <= 210 && (cursor || (f.code >= 0x8250 && f.code <= 0x8254))) {
+            auto &row = volume[shadow][dy == 46];
+            if (f.code == 0x8250 && dx >= 88 && dx <= 110)
+                row = {frame, clip, top};
+            if (cursor || (row.frame == frame && row.clip == clip && row.top == top)) {
+                const int column = cursor ? std::clamp(int((dx - 70) / 23), 0, 4) : int(f.code - 0x8250);
+                const float origin = w < 280 ? 108.f : 119.f;
+                x = left + (origin + column * 28.f - (cursor ? 20.f : f.width * .5f)) * scale;
+                end = x + (cursor ? 10.5f : f.width) * scale;
+                return;
+            }
         }
         if (cursor) return;
         // Battle cards have individual clips. In the field, the party shares
@@ -262,7 +317,7 @@ struct Ui {
     // A message has a distinct cell height. Leave menu columns, HP, MP
     // and save timers in the fixed grid. Keep a separate pen for shadows.
     std::vector<unsigned> codes;
-    unsigned caps[264]{};
+    unsigned caps[265]{};
     struct Line {
         uint64_t frame, clip;
         float y, last, start, shift;
@@ -366,18 +421,20 @@ struct Ui {
         if ((r[1] >> 16) != 32784u) return;
         const unsigned idx = (r[25] - firstMask) / 4096;
         if (idx < figures.size()) {
-            alignFigure(figures[idx], clip, v.r == 40 && v.g == 40 && v.b == 40, x, end, y);
+            alignFigure(figures[idx], frame, clip, v.r == 40 && v.g == 40 && v.b == 40, x, end, y);
             return;
         }
         if (idx >= metrics.size()) return;
         const float width = end - x;
-        const bool dialog = width == 15.625f && h == 22.75f;
-        const bool battle = width == 11.375f && h == 19.f;
+        const bool wide = width == 15.625f || width == 11.375f;
+        const bool dialog = (width == 15.625f || width == 20.875f) && h == 22.75f;
+        const bool battle = (width == 11.375f || width == 15.1875f) && h == 19.f;
         const auto m = metrics[idx];
         if (!dialog && m.menu) r[1] += 1u << 16;
         if (!dialog && !battle) return;
-        const float step = dialog ? 18.f : 12.75f;
-        const float advance = dialog ? m.advance : m.advance * (12.5f / 15.25f);
+        const float scale = wide ? 1.f : 4.f / 3.f;
+        const float step = (dialog ? 18.f : 12.75f) * scale;
+        const float advance = (dialog ? m.advance : m.advance * (12.5f / 15.25f)) * scale;
         Row &prev = rows[v.r == 32 && v.g == 32 && v.b == 32];
         const bool adjacent =
             prev.frame == frame && prev.z == v.z && prev.clip == clip && prev.y == y && prev.x + step == x;
@@ -392,24 +449,29 @@ struct Ui {
                  float &bottom) {
         const float h = bottom - y;
         const unsigned idx = (r[25] - firstMask) / 4096;
-        if (idx < figures.size() && idx < latin.size() && compact(r, v, frame, clip, x, end, y, bottom, idx)) return;
-        if (idx < arabicWidths.size() && arabicWidths[idx] > 0) {
+        if (wordSpace(r, v, frame, clip, x, end - x, y, h, idx)) {
+            end = x;
+            return;
+        }
+        const bool positioned = idx < figures.size() && idx < latin.size() &&
+                                compact(r, v, frame, clip, x, end, y, bottom, idx);
+        if (!positioned && idx < arabicWidths.size() && arabicWidths[idx] > 0) {
             end = x + (end - x) * arabicWidths[idx];
             // The shared em includes space for hamza above and dots below.
             // Expand into the line leading without moving the text origin.
             y -= h * .1f;
             bottom += h * .06f;
-        } else {
+        } else if (!positioned) {
             place(r, v, frame, clip, x, end, y, h);
             button(r, v, frame, clip, x, end, y, h);
         }
-        unsigned history = idx;
-        if (figures.empty() && idx < latin.size() && r[25] == firstMask + idx * 4096) {
+        if (figures.empty() && idx < latin.size() && r[25] == firstMask + idx * 4096)
             dialogue(r, v, frame, clip, x, end, y, bottom);
-            history = (r[25] - firstMask) / 4096;
-        }
+        const unsigned resolved = (r[25] - firstMask) / 4096;
         if (y >= 290 && v.r > 48 && journey::talking)
-            journey::append(x, y, end - x, bottom - y, history, frame);
+            journey::append(x, y, end - x, bottom - y, resolved, frame);
+        if (resolved < pixelCount && typography::pixel.load(std::memory_order_relaxed))
+            r[25] = 0x80000000u | (firstPixel + resolved * 64);
     }
     // BFT1 contains coverage from open fonts only. Build the upload dictionary in memory
     // from the selected disc. Never serialize the lookup keys or copy them to a package.
@@ -473,6 +535,9 @@ struct Ui {
                 }
                 if (it == lookup.end()) continue;
                 auto raw = msf.substr(off, size * size / 2);
+                // Some local aliases are intentionally blank (English menu
+                // spacing shares a kana code). Never replace empty uploads.
+                if (raw.find_first_not_of(char(0)) == std::string::npos) continue;
                 if (journey::playing && (group == 32 || !aliases.count(code))) {
                     aliases[code] = raw;
                     if (style == 11)
@@ -556,6 +621,13 @@ struct Ui {
                 else
                     latin.push_back({});
             }
+            if (lang == "en") {
+                const unsigned code = e.id & 65535;
+                const auto jp = lookup.find(code);
+                const bool alias = g.group == 48 && code >= 0x8340 && code <= 0x8396 &&
+                                   jp != lookup.end() && jp->second.mask != e.mask;
+                kana.push_back(alias ? jp->second.mask : ~0u);
+            }
             if (zh) pen.push_back({e.advance, e.flags & 1});
             codes.push_back(e.id & 65535);
             keys.emplace(raw, unsigned(words.size() + keys.size() * 4096));
@@ -564,17 +636,22 @@ struct Ui {
         firstMask = unsigned(words.size());
         words.insert(words.end(), masks.begin(), masks.begin() + keys.size() * 4096);
         std::unordered_map<unsigned, unsigned> offsets;
-        for (auto &letter : latin) {
-            if (!letter.advance) continue;
-            auto [it, fresh] = offsets.emplace(letter.mask, unsigned(words.size()));
+        auto resolve = [&](unsigned &mask) {
+            auto [it, fresh] = offsets.emplace(mask, unsigned(words.size()));
             if (fresh) {
                 words.resize(words.size() + 4096);
-                if (!in.seekg(12 + 16384ULL * letter.mask).read(reinterpret_cast<char *>(words.data() + it->second), 16384))
+                if (!in.seekg(12 + 16384ULL * mask).read(reinterpret_cast<char *>(words.data() + it->second), 16384))
                     return false;
             }
-            letter.mask = it->second;
+            mask = it->second;
+            return true;
+        };
+        for (auto &letter : latin)
+            if (letter.advance && !resolve(letter.mask)) return false;
+        for (auto &mask : kana) {
+            if (mask == ~0u) mask = 0;
+            else if (!resolve(mask)) return false;
         }
-        const size_t textCount = keys.size() + offsets.size();
         for (unsigned i = 0; i < std::size(caps); ++i) {
             auto hit = lookup.find((10u << 16) | i);
             if (hit == lookup.end()) continue;
@@ -584,6 +661,7 @@ struct Ui {
                 return false;
             caps[i] = unsigned(offset);
         }
+        pixelBank(words);
         if (journey::playing) {
             journey::glyphs.clear();
             for (const auto &[code, raw] : aliases) {
@@ -591,8 +669,8 @@ struct Ui {
                 if (it != keys.end())
                     journey::glyphs[code] = (it->second - firstMask) / 4096;
             }
-            journey::masks.resize(textCount);
-            for (size_t k = 0; k < textCount; ++k) {
+            journey::masks.resize(pixelCount);
+            for (size_t k = 0; k < pixelCount; ++k) {
                 auto src = reinterpret_cast<const unsigned char *>(words.data() + firstMask + 4096 * k);
                 for (int y = 0; y < 64; y++)
                     for (int x = 0; x < 64; x++) {
@@ -651,7 +729,9 @@ struct Ui {
             std::fprintf(stderr, "[ui-hd] proportional text, %u advances\n", count);
         }
         if (in.peek() != EOF) return;
+        firstMask = unsigned(words.size());
         words.insert(words.end(), masks.begin(), masks.end());
+        pixelBank(words);
         ink.swap(map);
         titles(path, words);
         verbose = std::getenv("BIANCA_HD_STATS") != nullptr;
@@ -687,6 +767,9 @@ struct Ui {
         unsigned id = 0;
         if (bp == 0x3f6c && fmt == 20 && size == 0x55 && u == 8 && y == 8) {
             if (!cached) {
+                if (journey::playing && journey::talking && want && want == used &&
+                    std::any_of(tile, tile + used, [](unsigned char c) { return c != 0; }))
+                    journey::useImage();
                 ++misses;
                 return;
             }

@@ -209,6 +209,8 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
+- **Font Style** (v0.3.1 source preview) changes menus, dialogue, battle text, Party Chat and PC panels. In **F1 → Picture → Font Style**, press Left or Right for an immediate preview. Use Cancel to return from Picture in the field. **HD** is the default, including for older profiles. **DS Style** uses pixel lettering made from open fonts. It needs no DS game. Both work with HD, 240p, 240i, CRT and either menu layout.
+- Bianca saves the in-game choice with your profile. Use `--font-style hd` or `--font-style ds` for a launch override. In RecompLauncher, **Font Style → Last used** follows the profile. Selecting HD or DS Style in the launcher overrides it on each launch. Switching fonts requires no rebuild and leaves adventure logs untouched.
 - **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Game speed, combat and music are independent of this setting.
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
