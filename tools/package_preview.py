@@ -34,6 +34,7 @@ shaders/upstream/fetch.py shaders/upstream/sources.lock.json
 
 # Only these exact window captures can exceed the source file size limit.
 SHOWCASE = {
+    "docs/showcase/ds-dance.gif": (5076621, "cf0afe76aab621ace0e710c3d5ee96e1aaec37a493bbc40dbb6f07c9dd5fa437"),
     "docs/showcase/ds-voyage.png": (3114060, "050b6346d729897a8cfc25a4b771bd62118a5f1a040df9cc9f82a3c10d39289c"),
     "docs/showcase/ds-brides.png": (3202913, "96e0e9d6a9b51763ba2eab9458d6e674423671d749d9fdd145f8e628ea570f13"),
     "docs/showcase/ds-party-chat.png": (2747755, "9fbe5679551415db292fcf02d434cc2d8e703f413132cfdaafc6ed67046e1eb4"),
