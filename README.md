@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.3.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.0)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.0/DQ5-v0.3.0-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.0/DQ5-v0.3.0-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.0/DQ5-v0.3.0-Linux-x64.AppImage)
+**[Download v0.3.1](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.1)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.1/DQ5-v0.3.1-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.1/DQ5-v0.3.1-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.1/DQ5-v0.3.1-Linux-x64.AppImage)
 
 ## Play
 
@@ -13,10 +13,6 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 - **Windows** · Extract the ZIP, open `dq5.exe` and select your disc.
 - **Linux and Steam Deck** · Extract the tar.zst and open `dq5` to select your disc.
 - **[RecompLauncher](https://recomplauncher.com)** · Import the extracted folder under **Bring Your Recomps**, then choose **Set Up** and **Play**.
-
-### Font Style in the v0.3.1 source preview
-
-Open **F1 → Picture → Font Style** and press Left or Right to preview **HD** or **DS Style**. Both work in Japanese, Chinese, English and Arabic. DS Style uses open fonts and needs no DS game. [Display settings](PLAY.md#display) cover launch options and saved preferences.
 
 ## Optional DS features
 
@@ -48,6 +44,7 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 
 - Resume your latest save or pick an adventure log directly.
 - Quick-save with **F6**. Browse five manual saves and three autosaves with **F7**.
+- Switch between **HD** and **DS Style** lettering in [Picture settings](PLAY.md#display). No DS game required.
 - Set text speed separately and revisit dialogue with **F10**.
 - Play at 60 FPS or choose the original 30 FPS.
 - Play in 2× HD, Retro 240p or 240i.

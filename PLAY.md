@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.3.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.0). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.3.1](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.1). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.3.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.0). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode to use the system file picker (KDialog or Zenity), or use the setup command below. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.3.0-Linux-x64.AppImage
-./DQ5-v0.3.0-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.3.1-Linux-x64.AppImage
+./DQ5-v0.3.1-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -209,7 +209,7 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
-- **Font Style** (v0.3.1 source preview) changes menus, dialogue, battle text, Party Chat and PC panels. In **F1 → Picture → Font Style**, press Left or Right for an immediate preview. Use Cancel to return from Picture in the field. **HD** is the default, including for older profiles. **DS Style** uses pixel lettering made from open fonts. It needs no DS game. Both work with HD, 240p, 240i, CRT and either menu layout.
+- **Font Style** changes menus, dialogue, battle text, Party Chat and PC panels. In **F1 → Picture → Font Style**, press Left or Right for an immediate preview. Choose Back or press Cancel to return in the field. **HD** is the default, including for older profiles. **DS Style** uses pixel lettering made from open fonts. It needs no DS game. Both work with HD, 240p, 240i, CRT and either menu layout.
 - Bianca saves the in-game choice with your profile. Use `--font-style hd` or `--font-style ds` for a launch override. In RecompLauncher, **Font Style → Last used** follows the profile. Selecting HD or DS Style in the launcher overrides it on each launch. Switching fonts requires no rebuild and leaves adventure logs untouched.
 - **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Game speed, combat and music are independent of this setting.
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
