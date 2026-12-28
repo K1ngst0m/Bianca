@@ -634,7 +634,7 @@ static void reactionKeys() {
 
 static void ballroom() {
     using namespace bianca::detail;
-    std::vector<uint8_t> ram(0x500000, 0);
+    std::vector<uint8_t> ram(0x900000, 0);
     Memory m{ram};
     constexpr unsigned code = 0x490000, bride = 81, hero = 84;
     auto command = [&](unsigned pc, unsigned op, unsigned actor) {
@@ -684,6 +684,34 @@ static void ballroom() {
     }
     assert(actor(29041) == hero && actor(29061) == hero);
     assert(actor(29125) == bride && actor(29131) == hero);
+    auto word = [&](unsigned at, unsigned value) { std::memcpy(&ram[at], &value, 4); };
+    constexpr unsigned fiber = GuestEvents::home + 816 + 25608 + 72 * 15;
+    constexpr unsigned dancer = GuestEvents::player + 992;
+    std::memcpy(&ram[0x7b7840], "cdf3b", 6);
+    word(0x704d34, code);
+    word(0x7fb7b8, 2);
+    ram[fiber + 5] = 1;
+    word(fiber + 8, 29180);
+    word(dancer + 284, 11);
+    word(dancer + 288, 64);
+    word(dancer + 332, 16);
+    auto lift = [&](unsigned left) {
+        word(dancer - 640 + 40, left);
+        return FamilyEvents::ballroomLift(m);
+    };
+    assert(lift(30) == 0 && lift(27) == .5f && lift(24) == 1 && lift(15) == 1);
+    assert(lift(6) == 1 && lift(3) == .5f && lift(0) == 0 && lift(31) == 0);
+    word(dancer + 332, 0);
+    assert(lift(15) == 0);
+    word(dancer + 332, 16);
+    word(fiber + 8, 28872);
+    assert(lift(15) == 0);
+    word(fiber + 8, 29180);
+    for (unsigned partner : {bride, 78u}) {
+        command(29125, 162, hero);
+        command(29131, 68, partner);
+        assert(lift(15) == 0);
+    }
     std::copy(original.begin(), original.end(), ram.begin());
     command(29131, 68, 78);
     FamilyEvents::Plan unknown{m, code, 0, {}, {}};

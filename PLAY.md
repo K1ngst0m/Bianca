@@ -175,6 +175,8 @@ Use `0` for Off and `max` for 100%. Multipliers apply per roll, capped at 100%. 
 
 You can update without a new church save. On first play, Bianca copies your latest F5 save and the newest record in each manual and automatic slot from the old cache. It leaves the originals in place. Start each profile you use before clearing an old cache. If a record can't be read, the game warns you. Try the version that created it or restore a backup. A missing DS expansion can be reimported.
 
+If setup stops during an upgrade, reopen the same new player with the same data folder. It restores the previous players and receipts before retrying setup. If the disk is full, free space first. Leave the game folder and old cache intact during recovery.
+
 ### Move to another PC or Steam Deck
 
 After quitting, export one profile to a **new folder**. Copy the whole folder privately. On the other device, prepare the same disc and optional DS content, then import **before first play**. Use the same language and mod options on both devices. Use `dq5.exe` on Windows and add `--data PATH` for a custom or RecompLauncher library.

@@ -239,6 +239,38 @@ struct FamilyEvents {
         swap(29125, 162, hero);
         swap(29131, 68, bride);
     }
+    // The bride's resident rig lacks the leader's arm clip. Sample the
+    // partner's actual turn, including after a restore or a skipped draw.
+    static float ballroomLift(Memory m) {
+        if (m.string(0x7b7840, 16, true) != "cdf3b")
+            return 0;
+        constexpr unsigned dance = GuestEvents::home + 816 + 25608 + 72 * 15;
+        if (!m.bytes[dance + 5] || m.word(dance + 8) != 29180)
+            return 0;
+        const auto code = m.word(0x704d34);
+        if (code < 0x480000 || code > m.bytes.size() - 29189 ||
+            m.half(code + 29125) != 162 || m.half(code + 29127) != 81 ||
+            m.half(code + 29131) != 68 || m.half(code + 29133) != 84)
+            return 0;
+        const unsigned count = m.word(0x7fb7b8);
+        if (count > 256)
+            return 0;
+        for (unsigned i = 0; i < count; ++i) {
+            const unsigned a = GuestEvents::player + 992 * i;
+            // The procession and party also contain the hero. Only the
+            // independent dancer has a resident body and a running spin.
+            if (m.word(a + 284) != 11 || m.word(a + 288) != 64 || !(m.word(a + 332) & 16))
+                continue;
+            const auto left = m.word(a - 640 + 40);
+            if (left > 30)
+                return 0;
+            // The other leaders take six field steps to raise the hand
+            // and reverse that motion over the last six steps.
+            const float t = std::min({left, 30 - left, 6u}) / 6.f;
+            return t * t * (3.f - 2.f * t);
+        }
+        return 0;
+    }
     // The entrance has its own celebration. Leave the kiss cues alone.
     // Dormant cruise passenger scripts are not running during the ceremony.
     static void deck(Plan &p) {

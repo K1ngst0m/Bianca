@@ -21,7 +21,11 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. The launcher checks `ready-51`, `library-51`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-51` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. The launcher checks `ready-52`, `library-52`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-52` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+
+Under the library lock, setup moves replaced files into `game/.setup-undo`. A failed install restores all affected editions. After a process interruption the next launch of this version restores them before reading language choices. Renaming the log to `.setup-undo.done` commits the library. Cleanup can resume independently. The log never includes a card or snapshot.
+
+Run `c++ -std=c++20 tools/test_setup_transaction.cpp -o /tmp/check-setup && /tmp/check-setup` from the repository root to exercise interrupted updates. The Linux test exits before and after each replacement.
 
 ## Check CRT filters
 
@@ -57,7 +61,7 @@ See [NOTICE](NOTICE) for credits and [component sources](SOURCES.md) for the exa
 
 ## Existing Steam Deck shortcut
 
-For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then tries the v0.3.1 AppImage and finally the v0.3.0 AppImage. All use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
+For the Bianca installation under `~/Games/Bianca`, install [deck-launch.sh](deck-launch.sh) as `bin/recomplauncher`. The existing `bin/steam-recomplauncher` shortcut can keep its Steam ID and artwork. The script uses the unpacked `recomplauncher/dq5` and its sibling `version` file first, then tries the v0.3.2 and v0.3.1 AppImages and finally the v0.3.0 AppImage. All use `recomplauncher/recompdata`. With no arguments, it starts fullscreen in HD with R3 battle speed available. Explicit arguments replace those defaults. The script clears inherited launcher data routing and rejects a second `--data` argument.
 
 Keep the complete AppImage. Its mounted `version`, executable, shaders, libraries and offline compiler must stay together. Copying a single `dq5` executable over a different extracted package produces a player/toolchain mismatch. After updating the package, use `bin/recomplauncher --prepare` while the game is closed to rebuild retained editions and regenerate their verified completion markers. Preserve the existing saves and caches. Avoid editing a marker to claim another build is installed.
 

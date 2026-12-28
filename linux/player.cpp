@@ -384,15 +384,16 @@ int main(int argc, char **argv) try {
     if (setup) {
         if (library.primary.empty() && input.empty())
             throw invalid_argument("Select a PS2 ISO or CHD first.");
-        fs::remove(complete);
+        SetupTransaction update(game);
+        update.protect(complete);
         string added;
-        if (!input.empty()) added = library.install(input, requestedImport);
+        if (!input.empty()) added = library.install(update, input, requestedImport);
         for (const auto &ed : editions) {
             if (added == ed.lang) continue;
             const auto copy = library.slot(ed) / "disc.iso";
             if (!fs::is_regular_file(copy) && library.primary != ed.lang) continue;
             if (!library.ready(ed, true) || (input.empty() && ed.lang == library.primary))
-                library.install(copy, ed.lang);
+                library.install(update, copy, ed.lang);
         }
         if (!added.empty()) remembered = added;
         if (remembered.empty()) remembered = library.primary;
@@ -400,8 +401,10 @@ int main(int argc, char **argv) try {
         if (!cartridge.empty() || !art.empty())
             cout << "progress 0.97 Preparing optional content" << endl;
         install();
+        update.protect(library.choice());
         commitText(library.choice(), remembered);
         commitText(complete, library.primary);
+        update.commit();
         cout << "progress 1 Ready to play" << endl;
         if (!interactive) return 0;
     }

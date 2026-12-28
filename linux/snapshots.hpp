@@ -1,6 +1,10 @@
 #pragma once
 #include "journal.hpp"
 #include <iostream>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 // A build number invalidates native code, never player progress. Run under
 // the profile lock, after resolving the disc, font and resource overrides.
@@ -34,8 +38,20 @@ inline void importFile(const Path &source, const Path &dest) {
         throw std::runtime_error("Snapshot destination is occupied");
     if (fs::is_regular_file(temp)) fs::remove(temp);
     try {
+        const auto stamp = fs::last_write_time(source);
+        const auto size = fs::file_size(source);
         fs::copy_file(source, temp);
-        fs::last_write_time(temp, fs::last_write_time(source));
+        if (fs::file_size(temp) != size || fs::file_size(source) != size ||
+            fs::last_write_time(source) != stamp ||
+            (dest.extension() != ".ps2" && !journey::readable(temp, dest.extension() == ".slot")))
+            throw std::runtime_error("Save changed during import. Retry with the original file.");
+        fs::last_write_time(temp, stamp);
+#ifndef _WIN32
+        int fd = ::open(temp.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0) throw std::runtime_error("Cannot confirm the imported save.");
+        int result = ::fsync(fd);
+        if (::close(fd) || result) throw std::runtime_error("Cannot finish save import. Check free space.");
+#endif
         fs::rename(temp, dest);
     } catch (...) {
         std::error_code ec;

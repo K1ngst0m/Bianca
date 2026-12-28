@@ -43,7 +43,7 @@ extern "C" void dq5_prompt(unsigned code, unsigned end) {
 
 // A painted field actor owns a distinct palette, even while both sisters
 // share a native rig. Copy the live joint transforms only during that draw.
-extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices) {
+extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices, float *lift) {
     using namespace bianca::detail;
     // The generated projection already contains the selected aspect in row 8.
     if (age > 2 || ps2::gs::queue::active() || dq5_draw_camera(camera) != 0x81b480) return false;
@@ -55,6 +55,7 @@ extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices) 
     const auto node = GuestEvents::drawNode(m, stone ? 58u : age ? 74u : 86u, age ? 39u : 46u,
                                              stone ? 0xb2066eb9u : age ? 0xec22502cu : 0x876f0d97u);
     if (!node) return false;
+    *lift = age == 1 ? FamilyEvents::ballroomLift(m) : 0.f;
     const auto bone = m.word(node + 440);
     // The native bones have two matrices per element. The first gives
     // world pivots and the second is the animated inverse-bind product.

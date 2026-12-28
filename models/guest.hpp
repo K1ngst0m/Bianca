@@ -3,7 +3,7 @@
 #include "../gpu/gpu.hpp"
 
 namespace ps2::gs::model {
-extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices);
+extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices, float *lift);
 
 struct Resident {
     int age = -1;
@@ -30,8 +30,8 @@ struct Resident {
     }
 
     bool prepare(const Mesh &asset) {
-        float c[80], joints[21 * 16];
-        if (!dq5_resident_pose(stone ? 2 : age, c, joints))
+        float c[80], joints[21 * 16], lift;
+        if (!dq5_resident_pose(stone ? 2 : age, c, joints, &lift))
             return false;
         // The field uses a left-handed view. The author's bind pose faces
         // positive Z and the field's forward axis is negative Z.
@@ -64,6 +64,49 @@ struct Resident {
                     rotate(from.x.z, from.y.z, from.z.z)};
         }
         r[8] = r[7];
+        if (lift > 0) {
+            // Turn the right shoulder into the arch and open the free
+            // arm. Work in the moving frame of the dancers so the wrist
+            // follows the forearm even as they travel across the floor.
+            const Vec up = unit(view({0, 1, 0}));
+            const Vec reach = (row(8, 3) - row(6, 3)) + (row(11, 3) - row(9, 3));
+            const Vec front = unit(reach - up * up.dot(reach));
+            const Vec side = unit(row(9, 3) - row(6, 3));
+            auto swing = [&](unsigned k, Vec start, Vec target) {
+                const Vec end = unit(start * (1.f - lift) + unit(target) * lift);
+                const Vec axis = cross(start, end);
+                const float d = 1.f + start.dot(end);
+                if (d < .001f) return;
+                auto turn = [&](Vec v) {
+                    const Vec w = cross(axis, v);
+                    return v + w + cross(axis, w) * (1.f / d);
+                };
+                r[k] = {turn(r[k].x), turn(r[k].y), turn(r[k].z)};
+            };
+            swing(2, up, up + front * .32f);
+            swing(3, side, side * .42f + front * .87f + up * .44f);
+            auto arm = [&](unsigned k, Vec target) {
+                swing(k, unit(row(k + 1, 3) - row(k, 3)), target);
+            };
+            arm(9, front * .58f + up * .86f + side * .10f);
+            arm(10, front * .78f + up * .78f - side * .30f);
+            // Match the original leader in shoulder space. The elbow
+            // goes back, but the forearm returns toward the waist.
+            arm(6, side * -.42f - up * .76f - front * .49f);
+            arm(7, side * -.56f - up * .12f + front * .82f);
+            // The handhold starts palm up. Unwind the forearm around
+            // its own axis as the hand opens, keeping the wrist in place.
+            const Vec axis = unit(r[7] * (asset.pivot[8] - asset.pivot[7]));
+            const float angle = 1.24f * lift;
+            const float sine = std::sin(angle), cosine = std::cos(angle);
+            auto roll = [&](Vec v) {
+                return v * cosine + cross(axis, v) * sine + axis * (axis.dot(v) * (1.f - cosine));
+            };
+            r[7] = {roll(r[7].x), roll(r[7].y), roll(r[7].z)};
+            // Keep the fingertips turned toward the partner as the elbow opens.
+            r[8] = r[7];
+            swing(8, front, front + side * .53f);
+        }
         r[11] = r[10];
         // The original statue hides bent legs under a floor-length skirt.
         // The shorter dress exposes the shoes, and transferring that bend

@@ -1,3 +1,4 @@
+#include "setup_transaction.hpp"
 // The first edition stays in game/ so an existing single-disc install upgrades
 // in place. Additional editions have their own verified ISO, player and stamp.
 const Edition &byLanguage(const string &id) {
@@ -37,6 +38,7 @@ struct Library {
     }
     void open() {
         noLink(game);
+        SetupTransaction::recover(game);
         noLink(game / "disc.iso");
         noLink(game / "primary");
         ifstream(game / "primary") >> primary;
@@ -62,7 +64,7 @@ struct Library {
     }
     // Verify before changing any installed language. Failed additions leave
     // the existing library playable, even if the compiler was interrupted.
-    string install(Path input, const string &expected = "") {
+    string install(SetupTransaction &update, Path input, const string &expected = "") {
         cout << "progress 0.01 Checking disc" << endl;
         if (!fs::is_regular_file(input)) throw invalid_argument("Select a PS2 ISO or CHD first.");
         const Path staged = game / "incoming.iso";
@@ -86,8 +88,8 @@ struct Library {
         const auto dir = slot(ed), disc = dir / "disc.iso", player = dir / playName;
         fs::create_directories(dir);
         const bool built = ready(ed, true);
-        const bool retained = fs::is_regular_file(disc) && fs::equivalent(input, disc);
-        if (built && (retained || hashFile(disc) == ed.hash)) {
+        const bool retained = fs::is_regular_file(disc) && (fs::equivalent(input, disc) || hashFile(disc) == ed.hash);
+        if (built && retained) {
             fs::remove(staged);
             cout << "progress 0.96 Already built" << endl;
             return ed.lang;
@@ -105,19 +107,28 @@ struct Library {
         fs::remove_all(temp);
         fs::create_directories(temp);
         compileGame(ed, input, root, temp);
-        fs::remove(stamp(dir));
-        if (!retained) fs::rename(staged, disc);
+        update.protect(stamp(dir));
+        if (!retained) {
+            update.protect(disc);
+            fs::rename(staged, disc);
+        } else fs::remove(staged);
+        update.protect(player);
         fs::rename(temp / playName, player);
         fs::remove_all(temp);
-        if (primary == ed.lang) commitText(game / "primary", primary);
+        if (primary == ed.lang && !fs::exists(game / "primary")) {
+            update.protect(game / "primary");
+            commitText(game / "primary", primary);
+        }
+        vector<Path> obsolete;
         for (const auto &entry : fs::directory_iterator(dir)) {
             const auto name = entry.path().filename().string();
             if (name.starts_with("ready-") && name.size() > 6 &&
                 name.find_first_not_of("0123456789", 6) == string::npos &&
                 !entry.is_symlink() && entry.is_regular_file() && entry.file_size() < 256 &&
                 readText(entry.path()).starts_with(name.substr(6) + "\n"))
-                fs::remove(entry.path());
+                obsolete.push_back(entry.path());
         }
+        for (const auto &file : obsolete) update.protect(file);
         commitText(stamp(dir), launch::receipt(build, ed.hash, hashFile(player)));
         cout << "progress 0.96 Built " << ed.name << endl;
         return ed.lang;
