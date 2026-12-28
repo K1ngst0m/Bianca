@@ -381,7 +381,29 @@ static void field_windows(int w, int h, bool wide, bool retro) {
     books::commands.hyllian = false;
 }
 
+static void management_catalog() {
+    using namespace desk;
+    unsetenv("BIANCA_DESK");
+    assert(!Catalog{}.enabled);
+    setenv("BIANCA_DESK",
+           "3 101 book|ja / DS\n6 102 * summer|v1\n9 103 |\n10 104 |\n11 105 |\n"
+           "99 106 invalid|bad\n3 99 low|bad\n4 241 high|bad\n", 1);
+    Catalog catalog;
+    assert(catalog.enabled && catalog.pages[0].size() == 10);
+    assert(catalog.pages[0][backup].code == 91 && catalog.pages[0][send].code == 92);
+    assert(catalog.pages[restore].size() == 2 && catalog.pages[restore][0].detail == "ja / DS");
+    assert(catalog.pages[receive].size() == 1);
+    assert(catalog.pages[model][0].name == "* summer");
+    assert(catalog.pages[desk::access].size() == 4);
+    for (auto &page : catalog.pages)
+        assert(page.back().kind == back);
+    auto view = books::View::from(books::View{books::home, books::manage, 0, 1, 208, 3, 1}.pack());
+    assert(view.manager() && !view.story() && view.row == 3 && view.choice == 1);
+    unsetenv("BIANCA_DESK");
+}
+
 int main() {
+    management_catalog();
     books::Cursor cursor;
     assert(cursor.move(0, 100, 40, 0) == 100);
     assert(cursor.move(0, 140, 40, 16) == 100);

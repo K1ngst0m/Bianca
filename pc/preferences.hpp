@@ -34,13 +34,69 @@ constexpr const char *keys[count] = {"filter", "scale",    "text",     "crop",  
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
                                      "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
                                      "portraits", "font-style"};
+// One writer owns preferences.ini.tmp. Only whole snapshots cross the
+// thread boundary, so consecutive edits can share one durable write.
+struct Writer {
+    std::mutex mutex;
+    std::condition_variable wake;
+    std::thread worker;
+    bool dirty = false, closing = false;
+    std::string pending;
+
+    static void write(const std::string &file, const std::string &contents) {
+        if (!ps2::os::replace_file(file, contents.data(), contents.size()))
+            std::fprintf(stderr, "[preferences] unable to write settings\n");
+    }
+
+    void run(const std::string &file) {
+        std::unique_lock lock(mutex);
+        for (;;) {
+            wake.wait(lock, [this] { return dirty || closing; });
+            if (!dirty) break;
+            auto data = std::move(pending);
+            dirty = false;
+            lock.unlock();
+            write(file, data);
+            lock.lock();
+        }
+    }
+
+    void save(std::string data) {
+        if (!worker.joinable()) {
+            try {
+                worker = std::thread(&Writer::run, this, path());
+            } catch (const std::system_error &) {
+                return write(path(), data);
+            }
+        }
+        {
+            std::lock_guard lock(mutex);
+            pending = std::move(data);
+            dirty = true; // An empty profile restores launcher defaults.
+        }
+        wake.notify_one();
+    }
+
+    void finish() {
+        if (!worker.joinable()) return;
+        {
+            std::lock_guard lock(mutex);
+            closing = true;
+        }
+        wake.notify_one();
+        worker.join();
+    }
+
+    ~Writer() { finish(); }
+};
+static Writer writer;
+
 static void persist() {
     std::string data;
     for (int i = 0; i < count; i++)
         if (initial[i] != current[i])
             data += std::string(keys[i]) + " " + std::to_string(initial[i]) + " " + std::to_string(current[i]) + "\n";
-    if (!ps2::os::replace_file(path(), data.data(), data.size()))
-        std::fprintf(stderr, "[preferences] unable to write settings\n");
+    writer.save(std::move(data));
 }
 static void save(Key id, int value) {
     if (current[id] == value)

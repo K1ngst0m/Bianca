@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.3.2
+Bianca   /   Linux x64   /   v0.3.3
 
 A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.
@@ -128,7 +128,17 @@ Start each profile you use before clearing an older cache. If a record
 cannot be read, the game warns you and keeps the original. Try the old
 version or a backup. Restoring a damaged card keeps its original in recovery/.
 
-Move progress between devices (same language, disc and mod options)
+Manage logs at the title screen
+Back up progress creates a local backup. Restore a copy and Import a copy
+open separate profiles. Switch profile returns to main or any other copy.
+To move between devices, choose Export to Transfers. Copy the whole new
+folder to Transfers in the other installation's data folder. Prepare the
+same game and optional content, then choose Import a copy. Times are UTC.
+Choose PS2 under Character models or Resource mods to turn a mod off.
+Readability adjusts menu text, window contrast and cursor flashing.
+Confirming a change reloads the title screen.
+
+Command-line transfer to an empty profile (same disc, language and mods)
   ./dq5 --export-progress MyJourney
   ./dq5 --import-progress MyJourney
 Quit before exporting. Move the entire new folder privately. On the other

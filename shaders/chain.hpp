@@ -323,7 +323,7 @@ struct Chain {
 
 std::unique_ptr<Chain> active;
 U failed = 0;
-bool load(U id, Size input, Size output) {
+std::unique_ptr<Chain> load(U id, Size input, Size output) {
     auto candidate = std::make_unique<Chain>();
     wgpuDevicePushErrorScope(g_device, WGPUErrorFilter_Validation);
     bool ok = true;
@@ -344,27 +344,59 @@ bool load(U id, Size input, Size output) {
     };
     wgpuDevicePopErrorScope(g_device, cb);
     if (ok) {
-        active = std::move(candidate);
         std::fprintf(stderr, "[crt] %s: %u passes, %ux%u -> %ux%u\n", names[id], counts[id], input.w, input.h, output.w, output.h);
     } else {
-        failed = id;
+        candidate.reset();
         std::fprintf(stderr, "[crt] %s unavailable, using Hyllian\n", names[id]);
     }
-    return ok;
+    return candidate;
 }
+
+// Build at most one chain at a time. Never bind intermediate textures or
+// feedback from a different viewport. Keep a compatible chain until ready.
+struct Pending {
+    std::thread thread;
+    std::atomic<bool> ready{false};
+    std::unique_ptr<Chain> result;
+    U requested = 0;
+    ~Pending() { if (thread.joinable()) thread.join(); }
+    void poll(U id, Size input, Size output) {
+        if (thread.joinable()) {
+            if (!ready.load(std::memory_order_acquire)) return;
+            thread.join();
+            if (requested == id && id) {
+                if (!result) failed = id;
+                else if (!(result->input != input) && !(result->viewport != output)) active = std::move(result);
+            }
+            result.reset();
+        }
+        if (!id || id == failed || (active && active->preset == id)) return;
+        requested = id;
+        ready.store(false, std::memory_order_relaxed);
+        try {
+            thread = std::thread([this,id,input,output] {
+                result = load(id,input,output);
+                ready.store(true,std::memory_order_release);
+            });
+        } catch (const std::system_error &) {
+            failed = id;
+        }
+    }
+};
+Pending pending;
 
 Pass *prepare(WGPUCommandEncoder enc, U options, Size output) {
     const U id = (options & 0x40000000u) ? (options >> 24) & 7u : 0;
     if (id != failed) failed = 0;
     if (!id || id > 4 || id == failed) {
+        pending.poll(0, {}, {});
         active.reset();
         return nullptr;
     }
     Size input = (options & 0x08000000u) ? Size{320,240} : Size{g_last_src.width*g_scale, g_last_src.height*g_scale};
-    if (!active || active->preset != id || active->input != input || active->viewport != output) {
-        active.reset();
-        if (!load(id, input, output)) return nullptr;
-    }
-    return &active->encode(enc);
+    if (active && (active->input != input || active->viewport != output)) active.reset();
+    pending.poll(id,input,output);
+    if (failed == id) active.reset();
+    return active ? &active->encode(enc) : nullptr;
 }
 } // namespace crt

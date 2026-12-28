@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.3.2](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.2)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.2/DQ5-v0.3.2-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.2/DQ5-v0.3.2-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.2/DQ5-v0.3.2-Linux-x64.AppImage)
+**[Download v0.3.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.3)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Linux-x64.AppImage)
 
 ## Play
 
@@ -45,6 +45,7 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 ## Features
 
 - Resume your latest save or pick an adventure log directly.
+- [Back up your adventure](PLAY.md#move-to-another-pc-or-steam-deck) or bring a copy to another device from **Manage logs**.
 - Quick-save with **F6**. Browse five manual saves and three autosaves with **F7**.
 - Switch between **HD** and **DS Style** lettering in [Picture settings](PLAY.md#display). No DS game required.
 - Set text speed separately and revisit dialogue with **F10**.

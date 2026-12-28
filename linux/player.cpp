@@ -175,6 +175,7 @@ int run(const vector<string> &args, bool watch = false) {
 #include "extras/dialogs.hpp"
 #include "cards.hpp"
 #include "progress.hpp"
+#include "manager.hpp"
 
 struct InvalidCartridge : invalid_argument { using invalid_argument::invalid_argument; };
 #include <cmath>
@@ -490,6 +491,31 @@ int main(int argc, char **argv) try {
         throw runtime_error("--keep-current-card requires --resume");
     if (resume && (listing || !restore.empty()))
         throw runtime_error("Card management runs separately from the game.");
+    const auto originalDisc=disc, originalKeys=keys, originalMod=mod;
+    const auto initialModel=session.model;
+    const Path config=data/"saves"/ed.lang;
+    noLink(config);
+    fs::create_directories(config);
+    const auto initialDir=fs::current_path();
+    const bool canMods=!pack && !kana && originalMod.empty() && importFrom.empty();
+    string result;
+    for (;;) {
+    fs::current_path(initialDir);
+    keys=originalKeys;
+    disc=originalDisc;
+    mod=originalMod;
+    session.model=initialModel;
+    const auto resource=canMods?manager::choice(config/"resource"):string();
+    if (!resource.empty()) {
+        mod=data/"mods"/ed.lang;
+        if(resource!="default") mod=mod/"packs"/resource;
+    }
+    if(session.model.empty() && importFrom.empty()) session.model=manager::choice(config/"model");
+    if(initialModel.empty() && !session.model.empty() &&
+       !manager::Menu::modelValid(data/"mods"/"models"/(session.model+".bmodel"))) {
+        result="mod";
+        session.model.clear();
+    }
     Path save = data / "saves" / ed.lang, profile = cache / ed.lang / library.build;
     if (acceptLoss && importFrom.empty()) throw runtime_error("--accept-name-loss is only for --import-card-from.");
     if (!importFrom.empty() && (!pinned || pack || options.size() != (acceptLoss ? 3u : 2u) || configured || importFrom == language ||
@@ -507,9 +533,25 @@ int main(int argc, char **argv) try {
         profile /= "kana";
     }
     if (!mod.empty()) {
-        string id = modImage(disc, ed, mod, cache / "mods", pack);
+        string id;
+        try {
+            if (!resource.empty() && fs::weakly_canonical(mod)!=mod) throw runtime_error("Linked resource directory.");
+            id = modImage(disc, ed, mod, cache / "mods", pack);
+        } catch (const exception &e) {
+            if (resource.empty()) throw;
+            cerr << e.what() << endl;
+            commitText(config/"resource","");
+            result="mod";
+            continue;
+        }
         save = pack ? save / id : save / "mods" / id;
         profile = pack ? profile / id : profile / "mods" / id;
+    }
+    if (fs::weakly_canonical(save)!=save) throw runtime_error("Linked profile.");
+    manager::Menu deskMenu(data,save,profile,ed.lang,library.build,ed.hash,config);
+    if (importFrom.empty()) {
+        save=deskMenu.save;
+        profile=deskMenu.profile;
     }
     auto card = save / "card.ps2", backups = save / "backups";
     if (fs::weakly_canonical(save) != fs::weakly_canonical(data) / save.lexically_relative(data) ||
@@ -528,8 +570,7 @@ int main(int argc, char **argv) try {
         return 4;
     if (!transfer.empty() || journey::occupied(save / ".incoming-progress")) {
         const auto where = snapshots::location(data, ed.lang, profile, library.build);
-        const auto suffix = where.lexically_relative(data / "snapshots");
-        progress::Profile moving{save, where, ed.hash + "/" + suffix.generic_string(), false};
+        progress::Profile moving{save, where, deskMenu.id, false};
         bool interrupted = journey::occupied(moving.pending());
         moving.finish();
         if (interrupted && !transfer.empty() && !exporting)
@@ -663,6 +704,9 @@ int main(int argc, char **argv) try {
     put("DQ5_LANGUAGES", menu);
     put("DQ5_LANGUAGE_FILE", library.choice());
     const auto script = extras::Install(game, cache, root).select(ed.lang == "ja");
+    deskMenu.list(canMods,session.model,initialModel.empty(),resource,!script.empty());
+    if(result.empty()) unsetenv("BIANCA_RESULT");
+    else put("BIANCA_RESULT",result);
     put("BIANCA_DS_DISABLED", script.empty() ? "1" : "0");
     if (!script.empty())
         put("BIANCA_DS", script);
@@ -728,6 +772,25 @@ int main(int argc, char **argv) try {
 #endif
         // A bad interior section may pass the cheap envelope check. Discard
         // the failed process and show recovery advice in a clean game.
+        if (status == 88) {
+            try {
+                deskMenu.apply(!script.empty());
+                result="ok";
+            } catch (const exception &e) {
+                cerr << "[manager] " << e.what() << endl;
+                string reason=e.what();
+                result=reason.find("model mod")!=string::npos?"mod":reason.find("disc language")!=string::npos || reason.find("DS content")!=string::npos?"wrong":"bad";
+            }
+#ifdef _WIN32
+            // The next iteration rotates run0.log. The CRT stream still owns
+            // a handle without FILE_SHARE_DELETE after the child exits.
+            if (!_wfreopen(L"NUL", L"wb", stderr))
+                throw runtime_error("Cannot release the session log.");
+#endif
+            resume=false;
+            break;
+        }
+        unsetenv("BIANCA_RESULT");
         if (status == 87 && resume) put("BIANCA_SAVE_WARNING", "unreadable");
         else if (status != 86) return status;
         else unsetenv("BIANCA_SAVE_WARNING");
@@ -735,6 +798,7 @@ int main(int argc, char **argv) try {
             args.resize(args.size()-2);
             resume = false;
         }
+    }
     }
 } catch (const InvalidCartridge &e) {
     cout << "wrong-input dlc1 " << e.what() << endl;

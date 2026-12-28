@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.3.2](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.2). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.3.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.3). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.3.2](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.2). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode to use the system file picker (KDialog or Zenity), or use the setup command below. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.3.2-Linux-x64.AppImage
-./DQ5-v0.3.2-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.3.3-Linux-x64.AppImage
+./DQ5-v0.3.3-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -107,7 +107,7 @@ Select an adventure log directly. Bianca handles the memory card slot for you.
 
 - **Resume adventure** picks up your last session when Autosave is on and a session is available. Otherwise it opens your latest adventure log. **Choose a log** always opens the books on your card. Use Left and Right to turn pages.
 - **New adventure** is selected on an empty card. Finish naming the hero to save in the first unused book. **Settings → New adventures** lets you set stereo or mono, music, effects and text speed for new adventures. Existing logs keep their own settings.
-- **Manage logs** lets you delete a book. Confirm in the game. Bianca backs up the whole card before deletion and cancels if that fails. See **Protect your progress** below to restore it.
+- **Manage logs** in the packaged player lets you back up progress, switch profiles, change mods and adjust menu readability. To delete a book, select **Delete an adventure log**. Confirm in the game. Bianca backs up the whole card before deletion and cancels if that fails. See **Protect your progress** below to restore it.
 - At a church, choose the book directly and confirm any overwrite. Card slots are automatic.
 - **F1 → Main menu** asks before discarding unsaved progress. **Quit game** saves your session before closing when Autosave is on. The opening plays normally. Press Start or Tab to skip when available.
 
@@ -179,6 +179,18 @@ If setup stops during an upgrade, reopen the same new player with the same data 
 
 ### Move to another PC or Steam Deck
 
+In the packaged player, open **Manage logs** at the title screen. Confirming a change reloads the title. Cancel before confirming to leave everything as it was.
+
+1. Choose **Export to Transfers**. Copy the entire new folder from [your data directory](PLAY.md#where-saves-live) to `Transfers/` on the other device. Keep the folder name intact. Times are UTC.
+2. Prepare the same disc language and any DS content or resource mods you used. Choose **Import a copy**. Check the preview and confirm. A church save alone has no screenshot.
+3. The copy opens in a new profile. **Switch profile** returns to `main` or another copy. Progress stays separate. Keep your original files until you have played the copy.
+
+For a local backup, use **Back up progress** and **Restore a copy**. Restoring also keeps the previous profile. Backups take disk space and stay on this device. Keep an exported copy elsewhere in case of drive failure.
+
+**Readability** lets you enlarge menu text, darken menu windows and reduce cursor flashing. These preferences apply to PC menus for the current language.
+
+### Command-line transfer to an empty profile
+
 After quitting, export one profile to a **new folder**. Copy the whole folder privately. On the other device, prepare the same disc and optional DS content, then import **before first play**. Use the same language and mod options on both devices. Use `dq5.exe` on Windows and add `--data PATH` for a custom or RecompLauncher library.
 
 ```sh
@@ -239,6 +251,8 @@ Try `./dq5 --mode 240p --crt-preset crt-beans-rgb`. If performance drops, try zf
 For Retro and CRT, check for `presenting through WebGPU` in the log. SDL fallback and headless captures bypass this step. To customize the filter, copy [display.wgsl](shaders/display.wgsl), keep all five placeholders and use `--crt-template my.wgsl --crt`. Custom templates replace the preset list. The source build also accepts `--shader FILE` for a complete shader with constants filled in. That option disables F3.
 
 ## Character models
+
+In **Manage logs**, open **Character models** or **Resource mods**. Select an installed entry, or **PS2** to disable it. An asterisk marks the active choice. Use lowercase letters, digits and hyphens for names (up to 32 characters). For example, install `mods/models/summer.bmodel` or `mods/en/packs/summer/DATA/`. The menu remembers choices per language. Explicit launch options take priority. Turn off forced mod options in the launcher to use the in-game selector.
 
 You can [replace adult Bianca’s regular field model](docs/model-mods.md). No models are bundled.
 

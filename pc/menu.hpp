@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdlib>
+#include "desk.hpp"
 #include <atomic>
 #include <cstdint>
 
@@ -24,6 +25,7 @@ struct View {
                 unsigned(value >> 40)};
     }
     bool journal() const { return page == list && message != 12; }
+    bool manager() const { return page == home && message >= 200 && message <= 209; }
     bool story() const { return page == home && item == create && choice; }
     bool parent() const { return journal() || (page == scan && (item == select || item == manage)); }
 };
@@ -57,6 +59,7 @@ inline bool enabled() {
 }
 inline View view() { return View::from(display.load()); }
 inline bool selectable(unsigned row, const View &v) {
+    if (v.manager() || (row==manage && desk::catalog().enabled)) return true;
     if (v.story())
         return row < 2;
     if (row == resume && hasSession) return true;

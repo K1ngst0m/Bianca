@@ -38,6 +38,10 @@ def runtime_patch():
         # The first locally distributed patch predates the stamp.
         previous = (stamp.read_text().strip() if stamp.is_file() else
                     "fbaf76749ad639f9934495caa4801cb671ff7b9cc09b38ac970221150a76f550")
+        # The 0.3.2 patch had stale postimage IDs. Accept only its exact
+        # recorded stamp and the canonical diff of the applied patch.
+        if previous == "a5c881f1469c0c35696a82df540f531b353982eb825f20b2c786e830b69cf570":
+            previous = "d1c524ae81a1d0d09f7a4ed0dba0d08ca7c8b895685eba81bdcbb8bba3533d4e"
         if old and old_hash != previous:
             raise ValueError("local runtime edits detected, leaving them in place")
         run(*git, "diff", "--cached", "--quiet")

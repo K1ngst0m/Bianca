@@ -131,6 +131,7 @@ struct Session {
             hasSession = journey::automatic && journey::readable(last, true) &&
                          (companions::library() || !quick::diary::requiresDS(last));
 #endif
+            const bool returned = !entered && desk::catalog().enabled && !os::env("BIANCA_RESULT").empty();
             if (!entered)
                 action = (hasSession || index.latest) ? resume : create;
             if (!selectable(action, {home, action, index.latest, index.empty, 0}))
@@ -143,7 +144,8 @@ struct Session {
             back = false;
             haveBackup = false;
             pointer = 0;
-            show(home, index.valid ? 0 : 15);
+            if (returned) { action=manage; show(home,200,1); }
+            else show(home, index.valid ? 0 : 15);
             task.press(0);
             return;
         }
@@ -157,7 +159,51 @@ struct Session {
         }
         unsigned key = task.edge();
         unsigned repeat = task.repeat();
-        if (storyChoice) {
+        if (view().manager()) {
+            task.press(0);
+            task.hold(0);
+            const auto v = view();
+            const unsigned page = v.message - 200;
+            const auto &rows = desk::catalog().pages[page];
+            unsigned n = v.row - 1;
+            if (key & Cancel) {
+                if (v.choice) show(home,v.message,v.row);
+                else if (page) show(home,200,page+1);
+                else show(home);
+                return;
+            }
+            if (hit && !v.choice) n = n/7*7 + ((hit-1)&7);
+            else if (!v.choice && (repeat & 0x50050))
+                n = (n + ((repeat & 0x10010) ? rows.size()-1 : 1)) % rows.size();
+            if (n>=rows.size()) return;
+            if (!(key & 0x340a) && hit<9) {
+                show(home,v.message,n+1,v.choice);
+                return;
+            }
+            const auto &item = rows[n];
+            if (item.kind == desk::back) {
+                if (page) show(home,200,page+1);
+                else show(home);
+                return;
+            }
+            if (item.kind != desk::erase) {
+                if (!item.code) show(home,200+item.kind,1);
+                else if (!v.choice) show(home,v.message,n+1,1);
+                else {
+                    auto job = os::env("BIANCA_JOB");
+                    auto command = std::to_string(item.code);
+                    if (job.empty() || !os::replace_file(job,command.data(),command.size())) {
+                        show(home, v.message, n+1);
+                        return;
+                    }
+                    desk::result = item.code;
+                    restart = true;
+                    request = leave;
+                }
+                return;
+            }
+            if (!index.latest) return;
+        } else if (storyChoice) {
             task.press(0);
             task.hold(0);
             if (key & Cancel) {
@@ -186,6 +232,10 @@ struct Session {
             show(home, index.valid ? 0 : 15);
             if (!(key & 0x340a) && hit < 9)
                 return;
+            if (action == manage && desk::catalog().enabled) {
+                show(home,200,1);
+                return;
+            }
             if (action == resume && hasSession) {
                 task.hold(0);
                 request = openSession;

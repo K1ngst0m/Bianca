@@ -10,19 +10,20 @@ fn solid_surface(@builtin(global_invocation_id) id: vec3<u32>) {
     let side = id.y >= height;
     let surface = select(0u, 0x100000u, side);
     let y = select(id.y, id.y - height, side);
-    let word = y * width + id.x;
+    // Adjacent lanes write adjacent samples, even at 4x.
+    let samples = SCALE * SCALE;
+    let word = y * width + id.x / samples;
+    let k = id.x % samples;
     let color = (surface + data[setup + 1u] * 64u + word) * SCALE * SCALE;
     let depth = (surface + data[setup + 5u] * 64u + (word ^ 1536u)) * SCALE * SCALE;
     let z = min(data[p + 24u], 0xffffffu);
     let rgba = data[p + 13u];
-    for (var k = 0u; k < SCALE * SCALE; k++) {
-        let old = atomicLoad(&vram[depth + k]);
-        if ((data[setup] & F_ZMSK) == 0u) {
-            atomicStore(&vram[color + k], rgba);
-            atomicStore(&vram[depth + k], (old & 0xff000000u) | z);
-        } else if ((old & 0xffffffu) <= z) {
-            let dst = atomicLoad(&vram[color + k]);
-            atomicStore(&vram[color + k], (dst & 0xffffffu) | (rgba & 0xff000000u));
-        }
+    let old = atomicLoad(&vram[depth + k]);
+    if ((data[setup] & F_ZMSK) == 0u) {
+        atomicStore(&vram[color + k], rgba);
+        atomicStore(&vram[depth + k], (old & 0xff000000u) | z);
+    } else if ((old & 0xffffffu) <= z) {
+        let dst = atomicLoad(&vram[color + k]);
+        atomicStore(&vram[color + k], (dst & 0xffffffu) | (rgba & 0xff000000u));
     }
 }

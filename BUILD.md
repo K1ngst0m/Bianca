@@ -28,7 +28,7 @@ After upgrading, repeat preparation for each language. The launcher checks the b
 
 Use `./dq5 prepare` once per disc. Choose a language below for the first launch. Later, `./dq5` follows the last windowed selection. Under **F1 → Language**, use Left or Right, then Enter to select the next launch or Esc to cancel. Save and quit normally. Each edition uses its own executable, resources and saves.
 
-The source launcher uses registered files in place. To use the card import, language packs or English kana fallback in the [player guide](PLAY.md), build the packaged player from the full repository.
+The source launcher uses registered files in place. To use the in-game progress manager, card import, language packs or English kana fallback in the [player guide](PLAY.md), build the packaged player from the full repository.
 
 ```sh
 ./dq5 --language ja --mode hd

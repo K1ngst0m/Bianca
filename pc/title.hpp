@@ -1,5 +1,6 @@
 #pragma once
 #include "menu.hpp"
+#include "journal.hpp"
 #include "typography.hpp"
 #include "confirm.hpp"
 #include "ps2/os.hpp"
@@ -54,7 +55,7 @@ struct Grid {
         top = y(Layout::top) + cap;
         width = x(Layout::left + Layout::width) - left;
         pad = px(44);
-        font = px(34);
+        font = px(desk::option(0) ? 38 : 34);
     }
 };
 // Only animate a single step in the same list. Input, hit testing and the
@@ -142,6 +143,11 @@ struct Commands {
     int rowY(int i) const { return top + i * step + (i >= 4 ? gap : 0); }
     int storyX() const { return left + width + gap / 2; }
     unsigned hit(int x, int y) const {
+        if (view().manager()) {
+            if (view().choice) return x>=left && x<left+width && y>=top+7*step ? (view().row-1)%7+1 : 0;
+            int i = y-top;
+            return step && x>=left && x<left+width && i>=0 && i<7*step ? 1+i/step : 0;
+        }
         if (view().story()) {
             const int dy = y - rowY(create);
             if (step && x >= storyX() && x < storyX() + width && dy >= 0 && dy < 2 * step)
@@ -263,7 +269,7 @@ struct Commands {
                     }
                 return;
             }
-            if (active)
+            if (active && !desk::option(2))
                 tip += scale * 2.5f * std::sin(ticks * .0062831853f);
             constexpr unsigned outline = 0x4a270c;
             auto shade = [](float x, float y) -> unsigned {
@@ -325,7 +331,7 @@ struct Commands {
     bool hyllian = false;
     Ink window(quickmenu::Picture &out, bool field) const {
         static const unsigned filtered = unsigned(std::lround(255 * (1 - std::pow(127. / 255, 2.4 / 2.2))));
-        return {out, field, hyllian ? filtered : 128u};
+        return {out, field, desk::option(1) ? 205u : hyllian ? filtered : 128u};
     }
 
     // The title task and its audio keep running behind settings. Save the
@@ -476,6 +482,70 @@ struct Commands {
             for (int i = 0; i < 4; ++i)
                 text(ink, lines[i], (w - int(measure(lines[i]) * unit)) / 2,
                      y0 + (i == 3 ? 2 : 1) * cap + i * step + step / 2, unit, 255);
+            return;
+        }
+        if (v.manager()) {
+            using namespace labels;
+            constexpr unsigned ids[] = {eraseBook, fullCopy, sendCopy, readCopy, bringCopy, switchCopy,
+                modelPick, resourcePick, accessPick, largeType, contrastType, steadyType, copyReturn};
+            const unsigned page = v.message-200, n = v.row-1;
+            const auto &rows = desk::catalog().pages[page];
+            if (n>=rows.size()) return;
+            const auto &item = rows[n];
+            begin(x(24),y(16),x(488),y(430));
+            auto label = [&](unsigned id, const std::string &value, int l, int r, int cy, int tone=255) {
+                int size=std::max(1,std::min(unit,int((r-l)/std::max(1.f,measure(id,value)))));
+                text(ink,id,rtl?r-int(measure(id,value)*size):l,cy,size,tone,value);
+            };
+            width=x(252)-left;
+            top=y(86);
+            step=px(55);
+            ink.frame(left,y(24),width,px(80),scale);
+            label(page?ids[page]:manageLogs,{},left+grid.pad,x(249),y(49));
+            ink.frame(left,top-cap,width,7*step+2*cap,scale);
+            for (unsigned j=n/7*7; j<rows.size() && j<n/7*7+7; ++j) {
+                auto &r=rows[j];
+                int cy=top+step*(j%7)+step/2;
+                bool named=!r.name.empty() && r.kind<desk::large;
+                label(named?unsigned(ascii):ids[r.kind],named?r.name:"",left+grid.pad,x(244),cy,
+                      (r.kind==desk::erase && !v.latest)?116:255);
+                if (j==n) ink.pointer(left+px(32),cy,scale,true,ticks);
+            }
+            ink.frame(x(258),y(24),x(480)-x(258),y(331)-y(24),scale);
+            auto detail=[&](unsigned id,const std::string &s,int at){label(id,s,x(270),x(469),y(at));};
+            detail(ids[item.kind],{},51);
+            if (item.kind>=desk::large && item.kind<=desk::steady)
+                detail(desk::option(item.kind-desk::large)?copyOn:copyOff,{},96);
+            else if (page && rows.size()==1) detail(copyNone,{},96);
+            else if (!item.detail.empty()) detail(ascii,item.detail,94);
+            else if (!page) detail(ascii,ps2::os::env("BIANCA_ACTIVE"),94);
+            if (item.code) {
+                static unsigned last=0;
+                static journey::Entry entry;
+                if (last!=item.code) {
+                    last=item.code;
+                    entry={};
+                    auto key="BIANCA_PREVIEW_"+std::to_string(last);
+                    auto file=ps2::os::env(key.c_str());
+                    if (!file.empty()) entry.read(ps2::os::path(file));
+                }
+                const auto &photo=entry.photo;
+                if (!photo.pixels.empty()) {
+                    int a=x(270),b=x(468),hh=(b-a)*(photo.wide?9:12)/16;
+                    for (int j=0;j<hh;++j) for(int i=0;i<b-a;++i) {
+                        auto c=photo.pixels[(j*photo.h/hh)*photo.w+i*photo.w/(b-a)];
+                        ink.dot(a+i,y(120)+j,c&255,c>>8&255,c>>16&255);
+                    }
+                    detail(ascii,entry.data.location,302);
+                }
+            }
+            ink.frame(left,y(342),x(480)-left,px(119),scale);
+            auto note=ps2::os::env("BIANCA_RESULT");
+            unsigned msg=note=="ok"?copyDone:note=="bad"?copyFail:note=="wrong"?copyWrong:
+                         note=="mod"?modBroken:copyHint;
+            label(v.choice?unsigned(confirmCopy):msg,{},left+grid.pad,x(465),y(363));
+            label(ascii,std::to_string(n+1)+" / "+std::to_string(rows.size())+"    "+ps2::os::env("BIANCA_ACTIVE"),
+                  left+grid.pad,x(465),y(396),195);
             return;
         }
         if (main || parent) {
