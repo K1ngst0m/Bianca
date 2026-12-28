@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.3.3
+Bianca   /   Linux x64   /   v0.4.0
 
 A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.
@@ -7,6 +7,11 @@ In RecompLauncher, import the extracted folder under Bring Your Games.
 Choose your Japanese, Chinese, Arabic or English v1.2 DQ PS2 disc.
 Setup verifies your ISO or DVD CHD and builds native code offline.
 Allow 5 GB per language plus room for mods. Use Play to start the game.
+
+Journey log
+Press G or choose Journey log under Quick saves in Settings. Use Left and
+Right to change pages and Confirm to filter. Both modes read your actual
+adventure. Earlier visits and special chests may be missing.
 
 Optional DS content
 Open dq5 in Desktop Mode with KDialog or Zenity, or use the command below.
@@ -177,3 +182,6 @@ This build includes sharper game text, windows and cursors. Chinese messages
 use proportional spacing. F1 lets you switch the camera aspect and UI layout
 independently. Compatibility keeps the original layout. When upgrading, keep
 your data directory and run setup once to rebuild the installed languages.
+
+For Party Chat, tap T or click the left stick. Hold it to choose a
+companion, including those in the wagon where it can follow.

@@ -265,12 +265,25 @@ struct Speech {
         return true;
     }
 };
-inline std::atomic<bool> request{}, ready{}, chatEnabled{};
+struct Choice {
+    unsigned actor{}, message{};
+    Text name;
+    bool reserve{}, accessible{}, alive{};
+    Speech speech;
+};
+struct PartyList {
+    std::vector<Choice> rows;
+    uint64_t token{};
+};
+inline PartyList list;
+inline std::atomic<uint64_t> selected{};
+inline std::atomic<bool> request{}, choosing{}, ready{}, chatEnabled{};
 inline std::mutex lock;
 inline Speech next;
 inline void publish(Speech speech) {
     std::lock_guard guard(lock);
     if (!ready) {
+        list = {};
         next = std::move(speech);
         ready = true;
     }

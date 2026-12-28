@@ -174,7 +174,7 @@ struct Group {
             names[5] = lib.speakers[debora ? 7 : 6];
         } else if (story.test(Milestone::biancaRoute) == true)
             names[5] = lib.speakers[2];
-        // A speaker must be alive and active, but the people named in
+        // Automatic speakers must be alive and active, but the people named in
         // the line may be riding in the wagon.
         for (const auto &a : team.party) {
             unsigned token = 0;
@@ -199,40 +199,10 @@ struct Group {
         auto member = [&](unsigned i) { return lib.name(team.party[i].stats.name); };
         for (unsigned i = 0; i < team.active; i++) {
             auto &a = team.party[i];
-            if (!a.stats.hp)
-                continue;
-            switch (a.character) {
-            case 1:
-            case 2:
-            case 3:
-            case 4:
-            case 8:
-            case 9:
-                present[a.character] = true;
-                break;
-            case 5:
-                present[debora ? 7 : 6] = true;
-                break;
-            case 6:
-                present[13] = true;
-                break;
-            case 7:
-                present[14] = true;
-                break;
-            case 10:
-                present[2] = true;
-                break;
-            case 16:
-            case 17:
-                present[a.character] = true;
-                break;
-            default:
-                if (a.character >= 18 && a.character <= 85) {
-                    present[a.character] = true;
-                    monsters.try_emplace(a.character, member(i));
-                }
-                break;
-            }
+            auto id = speaker(a.character);
+            if (!a.stats.hp || !id) continue;
+            present[id] = true;
+            if (id >= 18) monsters.try_emplace(id, member(i));
         }
         if (names[1].empty())
             for (auto &a : v.party)
@@ -241,6 +211,16 @@ struct Group {
         for (auto guest : team.guestModels)
             if (baseAppearance(guest & 4095) == 52)
                 present[5] = true;
+    }
+    unsigned speaker(unsigned character) const {
+        switch (character) {
+        case 5: return debora ? 7 : 6;
+        case 6: return 13;
+        case 7: return 14;
+        case 10: return 2;
+        default: return (character >= 1 && character <= 9) ||
+                        (character >= 16 && character <= 85) ? character : 0;
+        }
     }
     int face(unsigned actor, unsigned era) const {
         switch (actor) {
@@ -297,8 +277,14 @@ struct Director {
     unsigned turn{};
     bianca::detail::BrideAdapter bride;
     bool day(const View &v) const { return !v.clock || v.clock->phase != Clock::Phase::night; }
+    PartyList pending;
+    void consume(unsigned actor, unsigned message) {
+        spoken[actor] = ++turn;
+        ++uses[message];
+        std::fprintf(stderr, "[party] %s selected speaker %u page %u\n", area.c_str(), actor, message);
+    }
     void chat(const Library &lib, const View &v, const Story &story, const Group &team,
-              std::optional<Realm> realm = {}) {
+              std::optional<Realm> realm = {}, Choice *preview = nullptr) {
         if (!story.era())
             return;
         auto location = v.map;
@@ -344,7 +330,7 @@ struct Director {
                 if (!matches(r.check, r.a) || !matches(r.second, r.b))
                     continue;
             }
-            auto &count = uses[r.message];
+            auto count = uses.contains(r.message) ? uses.at(r.message) : 0u;
             // Let everyone with a fresh topic speak before another turn.
             // A new response to an NPC still takes precedence.
             std::array<unsigned, 4> order{r.era == 4            ? 2u
@@ -362,10 +348,6 @@ struct Director {
         }
         if (best) {
             const unsigned lastActor = best->actor;
-            spoken[lastActor] = ++turn;
-            ++uses[best->message];
-            std::fprintf(stderr, "[party] %s topic %u speaker %u page %u\n", area.c_str(), best->key,
-                         lastActor, best->message);
             Speech speech{std::move(chosen), team.face(lastActor, era)};
             for (unsigned i = 1; i < 12 && best->message <= UINT32_MAX - i; ++i) {
                 unsigned id = best->message + i;
@@ -387,12 +369,56 @@ struct Director {
                         }
                 speech.replies.push_back({std::move(reply), portrait});
             }
+            if (preview) {
+                preview->message = best->message;
+                preview->speech = std::move(speech);
+                return;
+            }
+            consume(lastActor, best->message);
             publish(std::move(speech));
-        } else {
+        } else if (!preview) {
             Page quiet;
             quiet.line = lib.literal(lib.japanese ? U"\u2026\u2026" : U"...");
             publish({std::move(quiet)});
         }
+    }
+    void accept(uint64_t chosen) {
+        if (chosen && (chosen >> 8) == pending.token && (chosen & 255) < pending.rows.size()) {
+            auto &row = pending.rows[chosen & 255];
+            if (!row.speech.page.line.empty()) consume(row.actor, row.message);
+            pending = {};
+        }
+    }
+    void offers(const Library &lib, const View &v, const Story &story, const Supplies &team, const Group &group,
+                std::optional<Realm> realm) {
+        // Snapshot the offers on the game thread. Reading a menu never spends a topic.
+        static uint64_t serial = 0;
+        pending = {};
+        pending.token = ++serial;
+        auto add = [&](unsigned id, Text name, bool reserve, bool living) {
+            if (!id) return;
+            Choice row;
+            row.actor = id;
+            row.reserve = reserve;
+            row.accessible = !reserve || team.reserveAccessible;
+            row.alive = living;
+            if (name.empty() && id < lib.speakers.size()) name = lib.speakers[id];
+            row.name = std::move(name);
+            if (row.alive && row.accessible) {
+                auto single = group;
+                single.present.fill(false);
+                single.present[id] = true;
+                if (id >= 18) single.monsters[id] = row.name;
+                chat(lib, v, story, single, realm, &row);
+                if (!row.speech.page.name.empty()) row.name = row.speech.page.name;
+            }
+            pending.rows.push_back(std::move(row));
+        };
+        for (unsigned i = 0; i < team.party.size(); ++i) {
+            auto &a = team.party[i];
+            add(group.speaker(a.character), lib.name(a.stats.name), i >= team.active, a.stats.hp != 0);
+        }
+        if (group.present[5]) add(5, {}, false, true);
     }
     void tick(const Session &s, uint8_t *memory) {
         const auto &lib = *library();
@@ -401,9 +427,16 @@ struct Director {
             lib.pages.contains(40057) ? detail::FamilyEvents::prepareCast : nullptr;
         const auto stamp = v.stamp;
         bool ask = request.exchange(false);
+        bool pick = choosing.exchange(false);
+        auto chosen = selected.exchange(0);
         if (generation != stamp.generation || area != v.map || scene != v.scene) {
             if (generation != stamp.generation) {
                 bride.restore();
+            }
+            pending = {};
+            if (generation) {
+                ready = false;
+                pick = ask = false;
             }
             generation = stamp.generation;
             area = v.map;
@@ -414,6 +447,7 @@ struct Director {
             trigger = lastLine = 0;
             bianca::detail::guest.reset();
         }
+        accept(chosen);
         if (v.scene == Scene::battle) {
             bride.battle(lib, memory, FamilyText{lib, s.language() == "en"});
             return;
@@ -479,7 +513,7 @@ struct Director {
                 detail::Household::news(memory, area, FamilyText{lib, s.language() == "en"});
         }
         bride.update(lib, s, story, memory, familyColors, FamilyText{lib, s.language() == "en"});
-        if (!ask || v.owner != Owner::movement || ready)
+        if ((!ask && !pick) || v.owner != Owner::movement || ready)
             return;
         Field field;
         if (!s.field(stamp, field) || !field.freeMovement)
@@ -487,8 +521,14 @@ struct Director {
         Supplies team;
         if (!s.supplies(stamp, team))
             return;
-        chat(lib, v, story, Group(lib, v, team, story, bride.chosen(memory)),
-             v.scene == Scene::world ? detail::worldRealm({{memory, detail::BrideAdapter::size}}) : std::nullopt);
+        Group group(lib, v, team, story, bride.chosen(memory));
+        auto realm = v.scene == Scene::world ? detail::worldRealm({{memory, detail::BrideAdapter::size}}) : std::nullopt;
+        if (!pick) return chat(lib, v, story, group, realm);
+        offers(lib, v, story, team, group, realm);
+        std::lock_guard guard(lock);
+        list = pending;
+        next = {};
+        ready = true;
     }
 };
 inline Director director;
@@ -505,7 +545,8 @@ inline bool active(uint8_t *ram) {
             detail::GuestActor::beginRoom = nullptr;
             detail::guest.reset();
             director = {};
-            request = false;
+            request = choosing = false;
+            selected = 0;
             ready = false;
         }
     }

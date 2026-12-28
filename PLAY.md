@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic
 
 ## Download the player
 
-Get [v0.3.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.3). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.4.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.0). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,17 +22,25 @@ Get [v0.3.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.3). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode to use the system file picker (KDialog or Zenity), or use the setup command below. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.3.3-Linux-x64.AppImage
-./DQ5-v0.3.3-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.4.0-Linux-x64.AppImage
+./DQ5-v0.4.0-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
+
+## Journey log
+
+While exploring, press **G** or choose **Settings → Quick saves → Journey log**. Use Left and Right to turn pages, Confirm to filter and Cancel to return. Classic and Remaster both use the current adventure, including older saves.
+
+- **Monsters** lists encounters the game remembers. Filter for companions in your care, including those at the depot. Rates are base chances for loot and first recruitment. Story, battle conditions and boosts still apply.
+- **Places** shows known locations. The gold squares show explored terrain in that realm. Filter to see map markers.
+- **Treasure chests** groups confirmed records by location. Filter for unopened chests. Locked entries are separate. Some earlier visits, special containers and former companions cannot be reconstructed. There is no completion percentage.
 
 ## Optional DS content
 
 You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. The US game supplies English and Japanese, the Japanese game supplies Japanese. Bianca uses Japanese with the Japanese PS2 edition and English elsewhere when available. You only need one PS2 disc.
 
-Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
+Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
 
 **Add it later** by dropping the DS file onto `dq5.exe`, launching `./dq5 --import-ds`, or using **Game Settings → Change** in RecompLauncher. On Steam Deck, run the command in Desktop Mode or set `--import-ds` as a launch option once. Remove that option before playing. Use the same data folder for setup and play.
 

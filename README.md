@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.3.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.3)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Linux-x64.AppImage)
+**[Download v0.4.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.0)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Linux-x64.AppImage)
 
 ## Play
 
@@ -21,7 +21,7 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 [Add your US or Japanese DS game](PLAY.md#optional-ds-content) and choose **Remaster** when you start a new adventure.
 
 - Meet **Debora** on the opening voyage. Later, you can choose her, Bianca or Nera as your bride.
-- Press **T** or click the **left stick** for **Party Chat** as you explore.
+- Press **T** or click the **left stick** for **Party Chat**. Hold to pick a speaker, even in the wagon.
 
 <table>
   <tr>
@@ -45,6 +45,7 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 ## Features
 
 - Resume your latest save or pick an adventure log directly.
+- Check monsters, places and chests in the [Journey log](PLAY.md#journey-log) with **G**.
 - [Back up your adventure](PLAY.md#move-to-another-pc-or-steam-deck) or bring a copy to another device from **Manage logs**.
 - Quick-save with **F6**. Browse five manual saves and three autosaves with **F7**.
 - Switch between **HD** and **DS Style** lettering in [Picture settings](PLAY.md#display). No DS game required.

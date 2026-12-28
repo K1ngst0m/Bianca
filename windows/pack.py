@@ -37,7 +37,7 @@ top = {'companions.bft', 'fonts.bft', 'dq5.exe', 'PLAY.txt', 'NOTICE', 'version'
        'recomplauncher.json', 'licenses', 'libexec', 'crt'}
 if {p.name for p in tree.iterdir()} != top:
     raise ValueError('Unexpected top-level inventory')
-output = Path('release/DQ5-v0.3.3-Windows-x64.zip')
+output = Path('release/DQ5-v0.4.0-Windows-x64.zip')
 output.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as z:
     for p in sorted(tree.rglob('*')):

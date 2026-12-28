@@ -190,7 +190,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.3.3-Linux-x64"
+    stem = "DQ5-v0.4.0-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()

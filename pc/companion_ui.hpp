@@ -6,6 +6,22 @@
 namespace companions {
 struct Panel {
     Speech speech;
+    PartyList choices;
+    int focus{}, top{}, step{}, left{}, right{};
+    bool picking() const { return choices.token != 0; }
+    void move(int n) {
+        auto count = int(choices.rows.size());
+        if (count) focus = (focus + n + count) % count;
+    }
+    bool choose() {
+        if (choices.rows.empty()) return true;
+        auto &row = choices.rows[focus];
+        if (row.speech.page.line.empty()) return false;
+        selected = (choices.token << 8) | unsigned(focus);
+        speech = std::move(row.speech);
+        choices = {};
+        return false;
+    }
     bool active{};
     size_t page{};
     unsigned total{};
@@ -16,6 +32,9 @@ struct Panel {
         if (!ready.exchange(false))
             return false;
         speech = std::move(next);
+        choices = std::move(list);
+        list = {};
+        focus = 0;
         active = true;
         page = total = 0;
         return true;
@@ -34,6 +53,52 @@ struct Panel {
     void draw(const books::Grid &g, quickmenu::Picture &out) {
         const auto &lib = *library();
         auto px = [&](int n) { return g.px(n); };
+        if (picking()) {
+            namespace L = books::labels;
+            auto &font = books::commands;
+            if (!font.loaded) font.read();
+            int width = px(698);
+            left = (g.w - width) / 2;
+            right = left + width;
+            int n = std::max(1, int(choices.rows.size()));
+            step = g.step;
+            top = (g.h - (n + 1) * step) / 2 + step;
+            out.x = left - px(12);
+            out.y = top - step - px(16);
+            out.width = width + px(24);
+            out.height = (n + 1) * step + px(32);
+            out.rgba.assign(size_t(out.width) * out.height, 0);
+            auto ink = font.window(out, true);
+            ink.frame(left, out.y, width, out.height, g.scale);
+            auto label = [&](L::Id id, int cx, int cy, int width, int tone) {
+                auto m = font.measure(id, {});
+                int size = std::min(g.font, int(width / std::max(m, .1f)));
+                font.text(ink, id, cx - int(size * m / 2), cy, size, tone, {});
+            };
+            label(L::chooseFriend, g.w / 2, top - step/2, width - px(50), 255);
+            if (choices.rows.empty()) label(L::aloneNow, g.w / 2, top + step/2, width - px(50), 196);
+            for (int i = 0; i < int(choices.rows.size()); ++i) {
+                auto &row = choices.rows[i];
+                int cy = top + i * step + step/2;
+                if (focus == i) ink.pointer(left + px(36), cy, g.scale, true, SDL_GetTicks());
+                bool silent = row.speech.page.line.empty();
+                int tone = silent ? 155 : 255;
+                auto status = !row.accessible ? L::unreachable : !row.alive ? L::unwell :
+                              silent ? L::noReply : row.reserve ? L::inWagon : L::inFront;
+                label(status, font.rtl ? left + px(198) : right - px(165), cy, px(287), tone);
+                float length = 0;
+                for (auto c : row.name) length += lib.glyphs[c].advance / 46.f;
+                int size = std::min(g.font, int(px(303)/std::max(.1f, length)));
+                float x = font.rtl ? right - px(38) - size*length : left + px(71);
+                for (auto c : row.name) {
+                    auto &glyph = lib.glyphs[c];
+                    int side = size * 56 / 46;
+                    typography::paint<56>(ink, glyph.alpha, int(x+.5f), cy-size/2, side, side, tone);
+                    x += size * glyph.advance / 46.f;
+                }
+            }
+            return;
+        }
         const int height = px(178), w = px(944), x = (g.w - w) / 2, y = g.y(423) - height;
         out.x = x;
         out.y = y;

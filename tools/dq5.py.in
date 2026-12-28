@@ -430,6 +430,7 @@ def main():
         for key in ("DQ5_PICK_DISC", "DQ5_LANGUAGE_PINNED", "DQ5_LANGUAGES", "DQ5_LANGUAGE_FILE"):
             env.pop(key, None)
         # A private save profile still uses the installed cartridge and rigs.
+        env["BIANCA_LOG_DISC"] = str(disc)
         env["BIANCA_COMPANIONS"] = str(WORK / "companions")
         env["BIANCA_COMPANION_FONT"] = str(WORK / "hd-ui/companions.bft")
         env["BIANCA_COMPANION_TEXT"] = str(WORK / "languages")

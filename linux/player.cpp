@@ -697,6 +697,7 @@ int main(int argc, char **argv) try {
         put("BIANCA_FONT_DISC", library.slot(ed) / "disc.iso");
         put("BIANCA_FONT_LANGUAGE", language);
     }
+    put("BIANCA_LOG_DISC", disc);
     put("BIANCA_COMMAND_FONT", root / "fonts.bft");
     put("BIANCA_COMPANION_FONT", root / "companions.bft");
     put("BIANCA_COMPANION_TEXT", data / "languages");

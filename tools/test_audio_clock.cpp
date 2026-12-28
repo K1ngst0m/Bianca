@@ -82,8 +82,27 @@ static void handoff() {
     assert(pipe.overlay_frames(split, 1024) == 1024);
 }
 
+// During a restore the producer is blocked by the rollback copy and
+// state validation. Check the actual samples, not only the dry counter.
+static void restore(int block) {
+    ps2sound::SoundPipe pipe;
+    std::vector<int16_t> pcm(2*6000, 2700);
+    pipe.push(pcm.data(), 5500, 0.);
+    double t=0;
+    for (int i=0; i<30; ++i) {
+        if (t >= .15) pipe.push(pcm.data(), block, t);
+        pipe.render(pcm.data(),block,t,nullptr,t<.15);
+        for (int j=0; j<block*2; ++j) assert(pcm[j] > 0);
+        t += double(block)/48000;
+    }
+    auto stats=pipe.stats();
+    assert(!stats.dropped && !stats.silence && !stats.dry);
+}
+
 int main() {
     handoff();
+    restore(512);
+    restore(1024);
     for (int block : {512, 1024})
         for (int hz : {50, 60})
             for (int phase : {0, 5, 9, 15, 20})

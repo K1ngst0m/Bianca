@@ -14,6 +14,9 @@ static bool save_on_exit(journey::Exit source) {
 static bool player_action(quickmenu::Command c, int step) {
     using quickmenu::Command;
     switch (c) {
+    case Command::travel_log:
+        almanac::requested = true;
+        return true;
     case Command::history:
         open_menu("Dialogue log", journey::Panel::history);
         return true;

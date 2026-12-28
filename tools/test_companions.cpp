@@ -121,6 +121,41 @@ static void realmChat() {
     visit(1, {21, 22});
     visit(3, {21, 22});
     visit(2, {31, 32, 35, 33, 34});
+    // Opening or cancelling must not spend a response. Selections
+    // from a previous menu (including across a load) must be ignored.
+    Director d;
+    auto choose = [&] {
+        companions::Group g(lib, v, team, story, true);
+        d.offers(lib, v, story, team, g, Realm::dark);
+        return d.pending.token << 8;
+    };
+    team.active = 1;
+    team.reserveAccessible = false;
+    auto oldPick = choose();
+    assert(d.pending.rows.size() == 3 && !d.pending.rows[0].reserve);
+    assert(d.pending.rows[1].reserve && !d.pending.rows[1].accessible && !d.pending.rows[1].message);
+    team.reserveAccessible = true;
+    team.party[2].stats.hp = 0;
+    auto current = choose();
+    assert(d.pending.rows[1].message == 32 && d.pending.rows[1].accessible);
+    assert(!d.pending.rows[2].alive && !d.pending.rows[2].message);
+    d.accept(oldPick | 1);
+    assert(d.uses.empty());
+    d.accept(current | 1);
+    d.accept(current | 1);
+    assert(d.uses.size() == 1 && d.uses.at(32) == 1 && d.spoken[14]);
+    team.party.pop_back();
+    team.party[1].character = 5;
+    companions::Group nera(lib,v,team,story,false);
+    d.offers(lib,v,story,team,nera,Realm::dark);
+    assert(d.pending.rows.size() == 2 && d.pending.rows[1].actor == 6 && !d.pending.rows[1].message);
+    assert(nera.speaker(1) == 1 && nera.speaker(0) == 0 && group.speaker(5) == 7);
+    d.accept((d.pending.token << 8) | 1);
+    assert(d.uses.size() == 1);
+    team.active = 0;
+    team.party.clear();
+    choose();
+    assert(d.pending.rows.empty());
     visit(255, {0});
 }
 

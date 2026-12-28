@@ -6,6 +6,11 @@ namespace bianca::detail {
 // Borrowed simulation-thread observations. Never keep the memory view after resuming.
 struct Game {
     Memory m;
+    // The native bestiary records each encounter separately from its
+    // minimum level, defeat and item counters. An escape can still count.
+    bool encountered(unsigned id) const {
+        return id < 244 && m.half(0x799e28 + id * 16) == 1;
+    }
     Scene scene() const {
         switch (m.word(0x82d5f0)) {
         case 0x72b880:
@@ -113,7 +118,13 @@ struct Game {
                 for (size_t j = 0; j < name.size(); j++)
                     if ((unsigned char)name[j] >= 128) {
                         unsigned c = (unsigned char)name[j++];
-                        if (c < 0x88 && c != 0x81)
+                        // A translated name may end with a full-width floor
+                        // number or letter. Kana still means untranslated.
+                        unsigned trail = j < name.size() ? (unsigned char)name[j] : 0;
+                        bool suffix = c == 0x82 && ((trail >= 0x4f && trail <= 0x58) ||
+                                                   (trail >= 0x60 && trail <= 0x79) ||
+                                                   (trail >= 0x81 && trail <= 0x9a));
+                        if (!trail || (c < 0x88 && c != 0x81 && !suffix))
                             localized = false;
                     }
                 if (!localized)

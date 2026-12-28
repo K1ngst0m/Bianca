@@ -23,6 +23,7 @@ using Pixels = std::vector<Pixel>;
 namespace fs = std::filesystem;
 // The last session is independent of both the autosave ring and F5.
 constexpr int manual = 5, lastSession = manual + 3, slots = lastSession + 1, width = 480, height = 270;
+inline std::atomic<bool> restoring{}, splice{};
 inline std::atomic<bool> playing{}, automatic{true}, hurry{}, talking{};
 inline std::atomic<bool> portraits{false};
 inline std::atomic<int> mode{0}, motion{-1};

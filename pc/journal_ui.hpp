@@ -1,13 +1,14 @@
 #pragma once
 #include "journal.hpp"
 #include "title.hpp"
+#include "almanac_ui.hpp"
 #include <ctime>
 
 // Draw with the same command glyphs, bevels, cursor and safe area as the
 // adventure log. This panel never owns a second OS window or an input loop.
 namespace journey {
 namespace L = books::labels;
-enum class Panel { closed, write, read, history };
+enum class Panel { closed, write, read, history, atlas };
 struct Browser {
     Panel panel = Panel::closed;
     int row = 0, count = 0;
@@ -24,7 +25,10 @@ struct Browser {
         warning = -1;
         armed = false;
         row = 0;
-        if (history()) {
+        if (p == Panel::atlas) {
+            almanac::reader.open();
+            count = 0;
+        } else if (history()) {
             std::lock_guard guard(lock);
             log = pages;
             count = int(log.size());
@@ -118,6 +122,14 @@ struct Browser {
             }
             if (code == 0xe4c5 && books::commands.rtl)
                 code = 0x8140;
+            // Use the same proportional Latin advances as the command
+            // font, including floor numbers embedded in Arabic names.
+            if (code >= 33 && code < 127 && books::commands.line[L::ascii].size() == 95) {
+                float advance = books::commands.line[L::ascii][code-32].advance;
+                run.push_back({~0u, advance, false, char(code)});
+                length += advance;
+                continue;
+            }
             auto it = glyphs.find(code);
             const bool missing = it == glyphs.end() || it->second >= masks.size();
             char fallback = missing && code != 0x8140 ? (code >= 32 && code < 127 ? char(code) : '?') : 0;
@@ -143,6 +155,7 @@ struct Browser {
         return true;
     }
     void draw(const books::Grid &g, quickmenu::Picture &out, unsigned ticks, L::Id note = L::none) {
+        if (panel == Panel::atlas) return almanac::reader.draw(g, out, ticks, placeName);
         auto &font = books::commands;
         if (!font.loaded)
             font.read();

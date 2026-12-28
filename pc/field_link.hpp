@@ -46,7 +46,8 @@ enum class Command {
     key_edit,    // keys page: the highlighted line waits for a key (capturing() is true from now on)
     key_defaults, // keys page: put back the default keys (asked once, like Quit)
     portraits,
-    font_style
+    font_style,
+    travel_log
 };
 
 }

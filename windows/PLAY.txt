@@ -1,4 +1,4 @@
-Bianca   /   Windows x64   /   v0.3.3
+Bianca   /   Windows x64   /   v0.4.0
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
@@ -11,6 +11,11 @@ For RecompLauncher, import the extracted folder under Bring Your Games. Select
 the Japanese, Chinese, Arabic or English v1.2 DQ disc and choose Set Up, then Play.
 Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Setup works
 offline. No extra compiler, WSL, account or BIOS is needed.
+
+Journey log
+Press G or choose Journey log under Quick saves in Settings. Use Left and
+Right to change pages and Confirm to filter. Both modes read your actual
+adventure. Earlier visits and special chests may be missing.
 
 Optional DS content
 Open dq5.exe and choose both games, or drop your DS file on dq5.exe later.
@@ -180,3 +185,6 @@ This build includes sharper game text, windows and cursors. Chinese messages
 use proportional spacing. F1 lets you switch the camera aspect and UI layout
 independently. Compatibility keeps the original layout. When upgrading, keep
 your data directory and run setup once to rebuild the installed languages.
+
+For Party Chat, tap T or click the left stick. Hold it to choose a
+companion, including those in the wagon where it can follow.

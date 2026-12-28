@@ -136,6 +136,8 @@ struct Session {
         } else if (page == Page::records) {
             if (row == 2 && step)
                 send(C::auto_save, step);
+            else if (ok && row == 3)
+                send(C::travel_log);
             else if (ok && row < 2)
                 send(row ? C::browse_load : C::browse_save);
             else if (ok)
@@ -230,6 +232,7 @@ struct Session {
             line(save.text());
             line(load.text());
             line(autoSave.text(), yesno(journey::automatic));
+            line(logbook.text());
             line(back.text());
             break;
         case Page::picture: {
