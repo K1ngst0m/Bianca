@@ -50,14 +50,17 @@ struct Orbit {
     Camera last{}, now{};
     float m[4][3]{};
     bool active{};
-    void advance(const Camera &next) {
+    // A still camera can still have moving actors. A projection change,
+    // however, invalidates even local matches between identical UVs.
+    bool advance(const Camera &next) {
         last = now;
         now = next;
         active = false;
-        if (!now.id || last.id != now.id || last.cx != now.cx || last.cy != now.cy || last.fx != now.fx ||
+        if (!now.id) return !last.id;
+        if (last.id != now.id || last.cx != now.cx || last.cy != now.cy || last.fx != now.fx ||
             last.fy != now.fy || last.w != now.w || last.slope != now.slope || last.offset != now.offset)
-            return;
-        if (std::equal(now.view, now.view + 16, last.view)) return;
+            return false;
+        if (std::equal(now.view, now.view + 16, last.view)) return true;
         // Row vectors: current view -> world -> previous view. Combine
         // before applying it to the vertices to avoid world-space rounding.
         for (int j = 0; j < 3; ++j) {
@@ -66,13 +69,14 @@ struct Orbit {
                 double dot = 0;
                 for (int k = 0; k < 3; ++k)
                     dot += double(now.view[4 * k + i]) * last.view[4 * k + j];
-                if (i == j && !(dot > .97 && dot < 1.001)) return;
+                if (i == j && !(dot > .97 && dot < 1.001)) return false;
                 m[i][j] = float(dot);
                 shift -= double(now.view[12 + i]) * dot;
             }
             m[3][j] = float(shift);
         }
         active = true;
+        return true;
     }
     bool project(const Vertex &v, Vertex &p) const {
         // GS depth is affine in reciprocal clip W. Reject UI and passes
@@ -274,7 +278,10 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
     if (kind == 1 && !(setup[0] & 2u) && rec[2] == 0 && rec[3] == (511u | (447u << 16)) && v[1].z == 1) {
         if (page == bp) reset();
         page = bp;
-        orbit.advance(pending);
+        if (!orbit.advance(pending)) {
+            poses[serial & 1].clear();
+            neighbour = {};
+        }
         pages[bp >> 12] = {++serial};
         poses[serial & 1].clear();
     }

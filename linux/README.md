@@ -21,7 +21,7 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. The launcher checks `ready-56`, `library-56`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-56` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. The launcher checks `ready-57`, `library-57`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-57` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
 
 Under the library lock, setup moves replaced files into `game/.setup-undo`. A failed install restores all affected editions. After a process interruption the next launch of this version restores them before reading language choices. Renaming the log to `.setup-undo.done` commits the library. Cleanup can resume independently. The log never includes a card or snapshot.
 

@@ -197,11 +197,12 @@ int main() {
     m::Camera view;
     view.read(1, camera);
     m::Orbit orbit;
-    orbit.advance(view);
+    assert(!orbit.advance(view));
     assert(!orbit.active);
+    assert(orbit.advance(view) && !orbit.active); // still view, actors may move
     camera[12] = 1;
     view.read(1, camera);
-    orbit.advance(view);
+    assert(orbit.advance(view));
     assert(orbit.active);
     auto current = point(100, 80);
     Vertex old{};
@@ -212,15 +213,30 @@ int main() {
     assert(!orbit.project(current, old)); // unrelated depth pass
     camera[12] = 0;
     view.read(2, camera);
-    orbit.advance(view);
+    assert(!orbit.advance(view));
     assert(!orbit.active); // scene cut
     camera[0] = -1;
     view.read(2, camera);
-    orbit.advance(view);
+    assert(!orbit.advance(view));
     assert(!orbit.active); // abrupt turn
     camera[27] = 0;
     view.read(2, camera);
     assert(!view.id);
+
+    // A loaded page can predate a widescreen projection change. Its UVs
+    // still match, but averaging those screen positions shears the scene.
+    m::reset();
+    camera[0] = camera[27] = 1;
+    m::pending.read(1, camera);
+    draw(0, 10);
+    camera[32] = .75f;
+    m::pending.read(1, camera);
+    draw(4096, 12);
+    m::select(4096);
+    assert(!m::secondary(4096));
+    draw(0, 14);
+    m::select(0);
+    assert(m::secondary(0));
 
     m::reset();
     draw(0, 10);

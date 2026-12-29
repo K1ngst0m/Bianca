@@ -3,7 +3,7 @@
 #include "../gpu/gpu.hpp"
 
 namespace ps2::gs::model {
-extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices, float *lift);
+extern "C" bool dq5_resident_pose(unsigned age, float *camera, float *matrices, float *lift, bool *world);
 
 struct Resident {
     int age = -1;
@@ -29,9 +29,10 @@ struct Resident {
         }
     }
 
-    bool prepare(const Mesh &asset) {
+    bool prepare(const Mesh &asset, const Vertex *source) {
         float c[80], joints[21 * 16], lift;
-        if (!dq5_resident_pose(stone ? 2 : age, c, joints, &lift))
+        bool world;
+        if (!dq5_resident_pose(stone ? 2 : age, c, joints, &lift, &world))
             return false;
         // The field uses a left-handed view. The author's bind pose faces
         // positive Z and the field's forward axis is negative Z.
@@ -46,6 +47,14 @@ struct Resident {
         Pose pose{};
         pose.origin = row(0, 3) + Vec{c[12], c[13], -c[14]};
         pose.scale = age ? 17.1f : 14.25f;
+        // The world map scales the skeleton below its unscaled root.
+        // Recover this before normalizing the animated axes.
+        if (world) {
+            const Vec axis = row(1, 0);
+            const float scale = std::sqrt(axis.dot(axis));
+            if (!(scale > .5f && scale < 2.f)) return false;
+            pose.scale *= scale;
+        }
         auto &r = pose.axes;
         for (unsigned k = 0; k < 21; ++k)
             r[k] = {unit(row(k, 0)), unit(row(k, 1)), unit(row(k, 2) * -1.f)};
@@ -116,7 +125,8 @@ struct Resident {
             for (unsigned k = 12; k < 18; ++k)
                 r[k] = r[1];
         Camera cam{};
-        cam.up = unit(view({0, 1, 0}));
+        // On the globe, ground is tangent to the actor's local frame.
+        cam.up = world ? r[0].y : unit(view({0, 1, 0}));
         cam.x = c[76] * 16;
         cam.y = c[77] * 16;
         cam.fx = c[16] * c[32] * c[64] * 16;
@@ -128,7 +138,21 @@ struct Resident {
         cam.offset = c[78] + double(c[74]) * c[26] / c[27];
         cam.floor = pose.origin.dot(cam.up);
         cam.brightness = 255;
-        return skin(pose, cam, projected, asset, stone);
+        if (!skin(pose, cam, projected, asset, stone)) return false;
+        if (world && !asset.colors.empty()) {
+            // Keep the painted shading and pick up the native time-of-day
+            // tint from the first triangle of this actor's own draw.
+            auto tint = [](unsigned sum) { return std::min(1.f, sum / (3.f * 128.f)); };
+            const float red = tint(source[0].r + source[1].r + source[2].r);
+            const float green = tint(source[0].g + source[1].g + source[2].g);
+            const float blue = tint(source[0].b + source[1].b + source[2].b);
+            for (auto &v : projected) {
+                v.r = std::lround(v.r * red);
+                v.g = std::lround(v.g * green);
+                v.b = std::lround(v.b * blue);
+            }
+        }
+        return true;
     }
 
     bool draw(const State &s, int path) {
@@ -140,7 +164,7 @@ struct Resident {
         if (drawn)
             return true;
         auto &asset = daughter[age];
-        if (!prepare(asset)) {
+        if (!prepare(asset, s.queue)) {
             age = -1;
             return false;
         }
