@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.4.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.0)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Linux-x64.AppImage)
+**[Download v0.4.1](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.1)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.1/DQ5-v0.4.1-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.1/DQ5-v0.4.1-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.1/DQ5-v0.4.1-Linux-x64.AppImage)
 
 ## Play
 

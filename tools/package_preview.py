@@ -13,7 +13,7 @@ else:
     from stage_runtime import HEADERS
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.4.0-source"
+NAME = "Bianca-v0.4.1-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version linux/snapshots.hpp recomplauncher.json
 tools/test_launch.py tools/test_deck_launch.py linux/deck-launch.sh
