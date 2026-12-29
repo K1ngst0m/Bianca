@@ -64,6 +64,9 @@ struct Ui {
         unsigned z;
         float x, y, next;
     };
+    // Synchronous rendering has no queued present counter. Use the GS
+    // draw boundary for both paths so history records just one text pass.
+    uint64_t drawSerial = 1;
     Row rows[2]{};
     unsigned firstMask = 0, firstPixel = 0, pixelCount = 0;
 
@@ -120,6 +123,7 @@ struct Ui {
         float step;
     } pens[2]{};
 
+    static constexpr float battleAspect = 512.f * 3 / (444 * 4);
     // English dialogue uses proportional source positions, including a
     // nearly full letter for each blank. Recover word boundaries from
     // those positions, but keep line breaks and the text reveal in game.
@@ -159,7 +163,9 @@ struct Ui {
             end = start + width;
             return;
         }
-        const float size = battle ? 20.25f : 24.f;
+        // The 512 by 444 game grid is presented at 4:3 even inside the
+        // wide HUD. A square battle mask needs narrower source pixels.
+        const float size = battle ? 20.25f * battleAspect : 24.f;
         const float advance = letter.advance * (size / 18.f) * scale;
         // Preserve the original line budget on exceptionally wide runs.
         start = std::min(start, x + 2 * scale);
@@ -197,11 +203,12 @@ struct Ui {
         const float cell = w == 192 ? 80.f : 96.f;
         const float anchor = (x - origin) / scale > cell ? cell + 32.f : 32.f;
         const float start = continued ? prev.next : origin + anchor * scale;
-        const float advance = letter.advance * commandSize * scale;
-        prev = {frame, clip, v.z, x, y, start + advance};
         const float size = 18.f * commandSize;
-        x = start + (advance - size * scale) * .5f;
-        end = x + size * scale;
+        const float cellWidth = w == 208 ? (size + 1.f) * battleAspect : size;
+        const float advance = letter.advance * (cellWidth / 18.f) * scale;
+        prev = {frame, clip, v.z, x, y, start + advance};
+        x = start + (advance - cellWidth * scale) * .5f;
+        end = x + cellWidth * scale;
         y += (20.f - size) * .5f;
         bottom = y + size + 1.f;
         r[25] = letter.mask;

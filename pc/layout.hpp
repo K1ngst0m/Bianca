@@ -75,48 +75,16 @@ struct Dq5Placement {
     constexpr bool unchanged() const { return shift == 0 && vertical == 0; }
 };
 
-// On a hit the game moves the message panel and just the injured
-// character's card by two pixels. Match their resting anchors but keep
-// the original vertices and clip offsets, including the shake.
-static constexpr bool battle_anchor(int pos, int rest) {
-    return pos >= rest - 2 && pos <= rest + 2;
-}
-
 static constexpr Dq5Placement dq5_placement(unsigned camera, int x, int y, int w, int h, bool contents) {
-    const int bottom = y + h;
-    // Fixed line breaks belong to the original frame. Only translate
-    // side panels, leaving centered text, borders and cursors together.
+    // Battle commands and messages overlap the party cards by design.
+    // Keep the whole stack in one coordinate system, including effect
+    // tags, selection lifts, closing clips and the game's hit shake.
+    if (camera != unsigned(bianca::Scene::field) && camera != unsigned(bianca::Scene::world))
+        return {};
     if (contents) {
         y -= 6;
         h += 6;
     }
-    if (camera == unsigned(bianca::Scene::battle)) {
-        // Keep the original 96-unit frames, 16-unit gaps and per-member colors.
-        // A one-line effect tag sits flush on its party card. Match both
-        // passes by the card's top so the tag follows every selection lift.
-        const int cardY = h == 32 ? y + h : y;
-        if (w == 96 && (h == 96 || h == 32) && cardY >= 262 && cardY <= 286) {
-            // The selection lift uses three stops. Scale the lift to fit
-            // above the commands, never the hit offset relative to a stop.
-            const int stop = 264 + ((cardY - 264 + 5) / 10) * 10;
-            const int rest = battle_anchor(cardY, stop) ? stop : cardY;
-            for (int slot = 0; slot < 4; ++slot)
-                if (battle_anchor(x, 40 + 112 * slot))
-                    return {0, 232 - (284 - rest) * 2 / 5 - rest};
-        }
-        // Closing windows briefly extend the clip to row 439. The actual
-        // geometry keeps the same top and width through the last draw.
-        if (bottom == 435 || bottom == 439) {
-            if (x == 40 && ((w == 208 && (y == 380 || y == 355)) || (w == 320 && y == 333)))
-                return {-66};
-            if (x == 360 && w == 144 && y == 333)
-                return {42};
-        }
-        // Leave target labels and multi-column selection lists intact.
-        return {};
-    }
-    if (camera != unsigned(bianca::Scene::field) && camera != unsigned(bianca::Scene::world))
-        return {};
     // On cancel, the lower clip edge sweeps past the resting height.
     // The command and MP panels keep their origin and width throughout.
     if (x == 32 && y == 16 && w == 192)
@@ -142,34 +110,23 @@ static_assert([] {
             return false;
         for (int slot = 0; slot < 4; ++slot) {
             for (int inset : {0, 6}) {
-                const auto card = dq5_placement(battle, 40 + slot * 112 + delta, 284 + inset - delta, 96,
-                                                96 - inset, inset != 0);
-                if (card.shift != 0 || card.vertical != -52)
-                    return false;
                 for (int stop : {264, 274, 284}) {
                     const int left = 40 + slot * 112 + delta, top = stop + inset - delta;
-                    auto tag = dq5_placement(battle, left, top - 32, 96, 32 - inset, inset != 0);
-                    auto lifted = dq5_placement(battle, left, top, 96, 96 - inset, inset != 0);
-                    if (tag.shift != card.shift || lifted.shift != card.shift || tag.vertical != lifted.vertical)
+                    if (!dq5_placement(battle, left, top - 32, 96, 32 - inset, inset != 0).unchanged() ||
+                        !dq5_placement(battle, left, top, 96, 96 - inset, inset != 0).unchanged())
                         return false;
                 }
             }
         }
     }
     for (int bottom : {435, 439}) {
-        if (dq5_placement(battle, 40, 380, 208, bottom - 380, false).shift != -66 ||
-            dq5_placement(battle, 40, 361, 208, bottom - 361, true).shift != -66 ||
-            dq5_placement(battle, 360, 333, 144, bottom - 333, false).shift != 42)
+        if (!dq5_placement(battle, 40, 380, 208, bottom - 380, false).unchanged() ||
+            !dq5_placement(battle, 40, 361, 208, bottom - 361, true).unchanged() ||
+            !dq5_placement(battle, 360, 333, 144, bottom - 333, false).unchanged())
             return false;
     }
-    return dq5_placement(battle, 40, 334, 432, 105, false).unchanged() &&
-           dq5_placement(battle, 40, 264, 96, 96, false).vertical == -40 &&
-           dq5_placement(battle, 40, 274, 96, 96, false).vertical == -46 &&
-           dq5_placement(battle, 48, 284, 96, 96, false).shift == 0 &&
-           dq5_placement(battle, 40, 334, 432, 80, false).unchanged();
+    return true;
 }());
-static_assert(dq5_placement(unsigned(bianca::Scene::battle), 40, 264, 96, 96, false).shift == 0);
-static_assert(dq5_placement(unsigned(bianca::Scene::battle), 376, 290, 96, 90, true).shift == 0);
 static_assert(dq5_placement(unsigned(bianca::Scene::field), 32, 22, 192, 76, true).shift == -60);
 static_assert(dq5_placement(unsigned(bianca::Scene::world), 160, 328, 336, 104, false).shift == 48);
 static_assert(dq5_placement(unsigned(bianca::Scene::battle), 146, 64, 96, 32, false).unchanged());

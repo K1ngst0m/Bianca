@@ -103,8 +103,9 @@ static void battleLine(bool wide, bool shadow) {
             ui.dialogue(r, v, 9, clip, x, end, y, bottom);
             assert(r[25] == ui.latin[i].mask);
             assert(y == 362.375f + shake + (shadow ? 1.5f : 0.f));
-            assert(bottom - y == 20.25f && end - x == 20.25f * scale);
-            if (i == 2) assert(x - prior == 10.125f * scale);
+            const float displayWidth = (end - x) * (444.f * 4 / 3 / 512) / scale;
+            assert(bottom - y == 20.25f && std::abs(displayWidth - (bottom - y)) < .001f);
+            if (i == 2) assert(std::abs(x - prior - 10.125f * scale * Ui::battleAspect) < .001f);
             prior = x;
         }
     }
