@@ -220,6 +220,35 @@ static void fontSwitch() {
     }
 }
 
+static void japaneseMessage(bool wide, bool shadow) {
+    Ui ui;
+    ui.japanese = true;
+    ui.firstMask = 4096;
+    ui.codes = {0x8175, 0x82a8};
+    ps2::gs::Vertex v{};
+    v.r = v.g = v.b = shadow ? 32 : 128;
+    const float scale = wide ? .75f : 1.f;
+    const float width = wide ? 15.75f : 21.0625f;
+    const unsigned left = wide ? 70 : 8;
+    const uint64_t clip = left | uint64_t(511 - left) << 16 | uint64_t(316) << 32 | uint64_t(447) << 48;
+    auto draw = [&](unsigned i, float dx, int line) {
+        float x = left + (24 + dx + (shadow ? 2 : 0)) * scale, end = x + width;
+        float y = 318 + 30 * line + (shadow ? 2 : 0), bottom = y + 23;
+        uint32_t r[28]{};
+        r[25] = ui.firstMask + i * 4096;
+        ui.typeset(r, v, line, clip, x, end, y, bottom);
+        return std::pair{x, end - x};
+    };
+    const auto [quote, qw] = draw(0, 18, 0);
+    const auto [kana, kw] = draw(1, 30, 0);
+    // Rightmost quote ink must clear the next cell even with its shadow.
+    assert(quote + qw * 119 / 128 + 2 * scale < kana + kw * 17 / 128);
+    assert(kw < width && kana == draw(1, 30, 1).first);
+    assert(draw(1, 52, 0).first > kana + kw);
+    ui.japanese = false;
+    assert(draw(1, 30, 0).second == width);
+}
+
 static void reveal() {
     Ui ui;
     ui.firstMask = 4096;
@@ -253,6 +282,7 @@ int main() {
     englishDialogue(true);
     for (bool wide : {false, true}) {
         for (bool shadow : {false, true}) {
+            japaneseMessage(wide, shadow);
             partyGrid(wide, shadow);
             battleLine(wide, shadow);
             arabicMenus(wide, shadow);

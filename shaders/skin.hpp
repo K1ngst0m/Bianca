@@ -558,6 +558,23 @@ struct Ui {
         x = pen + (advance - width) * .5f;
         end = x + width;
     }
+    bool japanese = false;
+    void japaneseLine(uint64_t clip, unsigned code, float &x, float &end, float h) const {
+        const int left = clip & 2047, top = (clip >> 32) & 2047;
+        const int span = int(clip >> 16 & 2047) + 1 - left;
+        const float width = end - x;
+        if (h != 23.f || (width != 15.75f && width != 21.0625f) ||
+            top < 280 || (span != 372 && span != 496)) return;
+        const float scale = span == 372 ? .75f : 1.f;
+        // The opening corner occupies the right half of a square outline.
+        // The game gives it only 12 of the 21 units before the next glyph.
+        if (code == 0x8175) x -= 9.f * scale;
+        // Scale from the text inset so continuation lines stay aligned and
+        // a newly revealed letter never moves the preceding text.
+        const float origin = left + 24.f * scale;
+        x = origin + (x - origin) * .92f;
+        end = x + width * .90f;
+    }
     void typeset(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float &y,
                  float &bottom) {
         const float h = bottom - y;
@@ -581,6 +598,7 @@ struct Ui {
         }
         if (figures.empty() && idx < latin.size() && r[25] == firstMask + idx * 4096)
             dialogue(r, v, frame, clip, x, end, y, bottom);
+        if (japanese && idx < codes.size()) japaneseLine(clip, codes[idx], x, end, h);
         const unsigned resolved = (r[25] - firstMask) / 4096;
         if (y >= 290 && v.r > 48 && journey::talking)
             journey::append(x, y, end - x, bottom - y, resolved, frame);
@@ -596,6 +614,7 @@ struct Ui {
         const bool es = lang == "es";
         const bool latinDisc = es || lang == "en";
         const bool translated = lang == "ja" && os::env("BIANCA_TRANSLATION") == "ds-en";
+        japanese = lang == "ja" && !translated;
         // Japanese command labels have five cells. The English disc
         // uses up to seven. Other discs keep their own menu metrics.
         commandSize = translated ? 1.125f : lang == "en" ? .96f : 0.f;
