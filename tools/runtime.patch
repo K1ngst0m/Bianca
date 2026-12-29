@@ -2197,7 +2197,7 @@ index 432d5a2..cdaa997 100644
 +        rec[1] = 1;
 +        skin::ui.mark(rec, c.tex0, attr, v);
 +        if ((rec[1] >> 16) == 32784u)
-+            skin::ui.typeset(rec, v[1], ps2::gs::present_frame(), c.scissor, x0, x1, y0, y1);
++            skin::ui.typeset(rec, v[1], skin::ui.drawSerial, c.scissor, x0, x1, y0, y1);
          minx = std::max(0, std::max(scax0, static_cast<int>(std::ceil(std::min(x0, x1)))));
          maxx = std::min(2047, std::min(scax1, static_cast<int>(std::ceil(std::max(x0, x1))) - 1));
          miny = std::max(0, std::max(scay0, static_cast<int>(std::ceil(std::min(y0, y1)))));
@@ -2261,7 +2261,7 @@ index 432d5a2..cdaa997 100644
      if (im.pending.empty() && !im.lead_bits) {
          const std::uint64_t used = queue_upload(data, bytes, 0);
          const std::size_t whole = static_cast<std::size_t>(used / 8);
-@@ -6062,8 +6194,13 @@ void load_clut(std::uint64_t tex0, std::uint64_t texclut) {
+@@ -6062,8 +6194,14 @@ void load_clut(std::uint64_t tex0, std::uint64_t texclut) {
 
  void texflush() { ++g_texflushes; }
 
@@ -2272,6 +2272,7 @@ index 432d5a2..cdaa997 100644
 +
 +void flush(std::uint32_t bp, std::uint32_t tick) {
      if (g_mode == Mode::off) return;
++    ++skin::ui.drawSerial;
 +    motion::finish(bp, tick);
      flush_all();
      submit();

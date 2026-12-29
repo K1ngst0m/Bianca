@@ -373,7 +373,14 @@ static void field_windows(int w, int h, bool wide, bool retro) {
         b.log.front() = glyphs;
         journey::talking = true;
         b.draw(grid, out, 0);
-        assert(pixel(middle, pageY) == 0xff000000u);
+        const int previous = grid.y(215);
+        assert(pixel(middle, previous) == 0x80000000u);
+        assert(pixel(middle, pageY) == 0x80000000u); // dim the live text only
+        assert(pixel(grid.x(460), grid.top + grid.step / 2) == 0x80000000u);
+        journey::livePage = b.log.front().pageId = 7;
+        b.draw(grid, out, 0);
+        assert(!pixel(middle, previous) && !pixel(middle, pageY));
+        journey::livePage = 0;
         journey::talking = false;
     }
     b.draw(grid, out, 0);

@@ -91,6 +91,7 @@ int main() {
                 assert(line.empty());
             }
             collect(0, frame, Pixels(128 * 96, 255), 128, 96, true);
+            assert(pages.front().pageId == frame);
             assert(pages.front().text.size() == (frame % 2 ? 0 : 1));
             assert(pages.front().pixels.empty() == (frame % 2 == 0));
         }

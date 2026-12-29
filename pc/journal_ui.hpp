@@ -198,22 +198,29 @@ struct Browser {
                                      : L::load,
              x + g.pad, y + step / 2, right - x - g.pad * 2, {}, true);
         if (history()) {
+            const bool live = fieldPage && talking;
             if (count) {
                 auto &p = log[row];
-                // In wide layout replay right over the live dialogue. Use the
-                // 444 active lines of the capture, not the 448-line host grid.
+                // Leave the live window to the game. Earlier pages sit just
+                // above it so the two translucent text layers never collide.
+                // The capture uses 444 active lines, not the 448-line host grid.
                 const int pw = fieldPage ? (p.wide ? g.canvas : g.canvas * 3 / 4)
                                          : (end - x - px(20)) * (p.wide ? 4 : 3) / 4;
                 const int ph = int(pw * (p.wide ? 9. / 16 : 3. / 4) * 127 / 444);
-                const int pageY = fieldPage ? (g.h - g.tall) / 2 + g.tall * 306 / 444 : g.y(202) - ph / 2;
-                if (!p.text.empty()) {
+                const int liveY = (g.h - g.tall) / 2 + g.tall * 306 / 444;
+                const int pageY = fieldPage ? liveY - (live ? ph + px(9) : 0) : g.y(202) - ph / 2;
+                const bool current = live && p.pageId && p.pageId == livePage;
+                if (live && !current) {
+                    // Dim the inactive window without replacing its silver rim.
+                    for (int j = liveY + px(9); j < liveY + g.tall * 127 / 444 - px(9); ++j)
+                        for (int i = g.messageLeft + px(10); i < g.messageLeft + g.messageWidth - px(10); ++i)
+                            ink.dot(i, j, 0, 0, 0, 128);
+                }
+                if (!current && !p.text.empty()) {
                     const int top = fieldPage ? pageY : g.y(134);
                     const int bottom = fieldPage ? pageY + ph : g.y(287);
-                    auto panel = ink;
-                    if (fieldPage && talking)
-                        panel.backing = 255;
                     if (fieldPage)
-                        panel.frame(g.messageLeft, top, g.messageWidth, bottom - top, g.scale);
+                        ink.frame(g.messageLeft, top, g.messageWidth, bottom - top, g.scale);
                     else
                         frame(x, top, end - x, bottom - top);
                     float factor = fieldPage ? pw / 512.f : float(end - x - px(44)) / (p.wide ? 360.f : 452.f);
@@ -227,15 +234,22 @@ struct Browser {
                         int y = int(top + (c.y - 306) * sy);
                         typography::paint<64>(ink, mask.data(), left, y, w, h, 255);
                     }
-                } else {
+                } else if (!current) {
                     // Bitmap pages cover the whole scanline. Show only the
                     // message, without shrinking the type or copying scenery.
                     int inset = fieldPage ? (pw - g.messageWidth) / 2 : 0;
                     image(ink, p, (g.w - pw) / 2, pageY, pw, ph, inset);
                 }
-                frame(right + g.gap, y, px(194), step);
-                text(L::ascii, right + g.gap, y + step / 2, px(194),
+                const int counter = right + g.gap;
+                frame(counter, y, px(194), step);
+                text(L::ascii, counter, y + step / 2, px(194),
                      std::to_string(count - row) + " / " + std::to_string(count), true);
+                if (live) {
+                    const int hint = counter + px(194) + g.gap;
+                    frame(hint, y, end - hint, step);
+                    text(L::flip, hint + px(10), y + step / 2, end - hint - px(20), {}, true);
+                    return;
+                }
             }
             if (!fieldPage && (count || talking)) ink.backing = 240;
             hintLine(count ? L::flip : L::noPages, g.y(fieldPage ? 249 : 352));

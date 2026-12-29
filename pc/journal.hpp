@@ -33,7 +33,7 @@ inline std::atomic<int> requested{-1}, confirmedCard{-1};
 enum class Exit { idle, window, menu };
 inline std::atomic<Exit> closing{Exit::idle};
 inline std::atomic<bool> inAdventure{};
-inline std::atomic<unsigned> pageRequest{}, photoRequest{}, resetPages{};
+inline std::atomic<unsigned> pageRequest{}, photoRequest{}, resetPages{}, livePage{};
 // Store glyph placement in the original display coordinate system. The
 // history viewer can redraw it against the current field with no scene crop.
 struct Letter {
@@ -69,6 +69,7 @@ struct Photo {
     unsigned w = 0, h = 0;
     bool wide = true;
     std::vector<Letter> text{};
+    unsigned pageId = 0;
 };
 inline std::mutex lock;
 inline Photo latest;
@@ -95,6 +96,7 @@ inline void collect(unsigned id, unsigned page, const Pixels &source, unsigned w
             pages.push_front({{}, 512, 127, wide, line});
             line.clear();
         }
+        pages.front().pageId = page;
         if (pages.size() > 32)
             pages.pop_back();
     }

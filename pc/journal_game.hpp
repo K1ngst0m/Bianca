@@ -61,11 +61,13 @@ struct Events {
     void reset() {
         *this = {};
         talking = false;
+        livePage = 0;
         pageRequest = 0;
         ++resetPages;
     }
     void speech(unsigned state) {
         talking = state > 0 && state <= 3;
+        if (state != 2) livePage = 0;
         if (state == 1 && message != 1) {
             began = g_frames;
             fastest = 1;
@@ -93,8 +95,10 @@ struct Events {
                          (unsigned long long)(g_frames - began), unsigned(game_view().reveal().length));
         if (state == 2 && message != 2 && game_view().reveal().started)
             wait = 4;
-        if (wait && !--wait)
+        if (wait && !--wait) {
             pageRequest = ++serial;
+            if (state == 2) livePage = serial;
+        }
         message = state;
     }
     bool tick() {
