@@ -111,6 +111,34 @@ static void englishDialogue(bool wide) {
     assert(x == 48 && end == x + width && rec[25] == ui.firstMask);
 }
 
+static void battleLine(bool wide, bool shadow) {
+    Ui ui;
+    ui.firstMask = 4096;
+    // One upper-case letter, two digits and punctuation from the compact font.
+    ui.latin = {{24576, 13, 10}, {28672, 12, 9}, {32768, 12, 9}, {36864, 8, 4}};
+    const float scale = wide ? .75f : 1.f;
+    const int left = wide ? 70 : 8;
+    for (int shake : {-2, 0, 2}) {
+        const auto clip = uint64_t(342 + shake) << 32 | uint64_t(left + 496 * scale - 1) << 16 | left;
+        ps2::gs::Vertex v{};
+        v.r = v.g = v.b = shadow ? 40 : 128;
+        float prior = 0;
+        for (unsigned i = 0; i < 4; ++i) {
+            float x = left + (48 + i * 12 + (i ? 1 : 0) + (shadow ? 1.5f : 0.f)) * scale;
+            float y = 363 + shake + (shadow ? 1.5f : 0.f);
+            float end = x + 15 * scale, bottom = y + 19;
+            uint32_t r[28]{};
+            r[25] = ui.firstMask + i * 4096;
+            ui.dialogue(r, v, 9, clip, x, end, y, bottom);
+            assert(r[25] == ui.latin[i].mask);
+            assert(y == 362.375f + shake + (shadow ? 1.5f : 0.f));
+            assert(bottom - y == 20.25f && end - x == 20.25f * scale);
+            if (i == 2) assert(x - prior == 10.125f * scale);
+            prior = x;
+        }
+    }
+}
+
 static void arabicMenus(bool wide, bool shadow) {
     Ui ui;
     ui.codes = {0x8289, 0x828c, 0x826b, 0x8275, 0x8250, 0x8146, 0x8267, 0x826f, 0x826d, 0x82a0};
@@ -256,6 +284,7 @@ int main() {
     for (bool wide : {false, true}) {
         for (bool shadow : {false, true}) {
             partyGrid(wide, shadow);
+            battleLine(wide, shadow);
             arabicMenus(wide, shadow);
             const float scale = wide ? .75f : 1.f;
             const float offset = shadow ? 1.5f : 0.f;

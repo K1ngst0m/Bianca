@@ -128,11 +128,18 @@ struct Ui {
         const unsigned idx = (r[25] - firstMask) / 4096;
         const float width = end - x;
         if (commandSize && idx < latin.size() && commandLabel(r, v, frame, clip, x, end, y, bottom, idx)) return;
-        if (idx >= latin.size() || !latin[idx].step || bottom - y != 23.f ||
-            (width != 15.75f && width != 21.0625f) || ((clip >> 32) & 2047) < 280 ||
-            int((clip >> 16) & 2047) - int(clip & 2047) < 360)
-            return;
-        const float scale = width == 15.75f ? .75f : 1.f;
+        if (idx >= latin.size() || !latin[idx].step) return;
+        const int top = (clip >> 32) & 2047;
+        const int span = int((clip >> 16) & 2047) + 1 - int(clip & 2047);
+        // The battle log uses compact cells on the wide message scissor.
+        // Use one em for the entire line, including values inserted by the
+        // game. Keep the two-pixel shake and the original reveal positions.
+        const bool battle = bottom - y == 19.f && (width == 11.25f || width == 15.f) &&
+                            top >= 340 && top <= 344 && (span == 372 || span == 496);
+        const bool field = bottom - y == 23.f && (width == 15.75f || width == 21.0625f) &&
+                           top >= 280 && span > 360;
+        if (!battle && !field) return;
+        const float scale = (width == 15.75f || width == 11.25f) ? .75f : 1.f;
         const auto &letter = latin[idx];
         auto &pen = pens[v.r < 64 && v.g < 64 && v.b < 64];
         auto &prev = pen.row;
@@ -140,7 +147,7 @@ struct Ui {
         float start = x;
         const bool continues = prev.frame == frame && prev.clip == clip && prev.z == v.z &&
                                prev.y == y && x > prev.x && gap >= -2 && gap <= 23;
-        if (continues) start = prev.next + (gap >= 8 ? 6.f * scale : 0.f);
+        if (continues) start = prev.next + (gap >= 8 ? (battle ? 5.f : 6.f) * scale : 0.f);
         // A name from the save can be in kana even in an English sentence.
         // Keep its own glyph and bearing, but continue the proportional pen.
         if (!letter.mask) {
@@ -152,15 +159,17 @@ struct Ui {
             end = start + width;
             return;
         }
-        const float advance = letter.advance * (4.f / 3.f) * scale;
+        const float size = battle ? 20.25f : 24.f;
+        const float advance = letter.advance * (size / 18.f) * scale;
         // Preserve the original line budget on exceptionally wide runs.
         start = std::min(start, x + 2 * scale);
         prev = {frame, clip, v.z, x, y, start + advance};
         pen.step = letter.step;
-        x = start + (advance - 24 * scale) * .5f;
-        end = x + 24 * scale;
-        y -= 2.f;
-        bottom += 2.f;
+        x = start + (advance - size * scale) * .5f;
+        end = x + size * scale;
+        const float pad = battle ? .625f : 2.f;
+        y -= pad;
+        bottom += pad;
         r[25] = letter.mask;
     }
 
@@ -736,15 +745,19 @@ struct Ui {
                 // but advances it like narrow punctuation.
                 const unsigned code = e.id & 65535;
                 const float step = code == 0x8392 ? 8.f : float(g.advance + 1);
-                auto metric = lookup.find((((e.id >> 16) == 14 ? 16u : 12u) << 16) | code);
+                const bool accent = (e.id >> 16) == 14 || (e.id >> 16) == 15;
+                auto metric = lookup.find(((accent ? 16u : 12u) << 16) | code);
                 const bool letter = (code >= 0x8260 && code <= 0x8279) || (code >= 0x8281 && code <= 0x829a) ||
                                     (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z');
-                const bool use = tabular ? (letter || code == 0x8146) : g.group == 32 || (commandSize && g.group == 48 && letter);
-                if (use && metric != lookup.end())
-                    latin.push_back({metric->second.mask, step, metric->second.advance});
-                else if (translated && ((code >= 0x829f && code <= 0x82f1) ||
-                                      (code >= 0x8340 && code <= 0x8396)))
+                // The English patch repurposes some kana cells for punctuation.
+                // On a Japanese disc the same codes still belong to names.
+                const bool nativeKana = translated && ((code >= 0x829f && code <= 0x82f1) ||
+                                                       (code >= 0x8340 && code <= 0x8396));
+                const bool use = tabular ? (letter || code == 0x8146) : (g.group == 32 || g.group == 48);
+                if (nativeKana)
                     latin.push_back({0, step, 0});
+                else if (use && metric != lookup.end())
+                    latin.push_back({metric->second.mask, step, metric->second.advance});
                 else
                     latin.push_back({});
             }
