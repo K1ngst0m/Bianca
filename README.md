@@ -4,7 +4,9 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.4.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.0)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.0/DQ5-v0.4.0-Linux-x64.AppImage)
+**[Download v0.3.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.3.3)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.3.3/DQ5-v0.3.3-Linux-x64.AppImage)
+
+[Source builds](BUILD.md) also support Spanish, DS English, choosing a party speaker and the Journey log.
 
 ## Play
 
@@ -36,7 +38,7 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 | Language | Required PS2 disc |
 | --- | --- |
 | Japanese | Original |
-| English | English v1.2 DQ patch or [DS English](PLAY.md#ds-english) with the Japanese disc and a US DS game |
+| English | English v1.2 DQ patch, or [DS English](PLAY.md#ds-english) with a Japanese or English PS2 disc and the US DS game |
 | Chinese | Chinese patch |
 | Arabic | Arabic patch |
 | Spanish | [Spanish patch v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) |
