@@ -4,6 +4,7 @@ name=DQ5-v0.4.0-Linux-x64
 dest=${1:-release}
 mkdir -p "$dest"
 test ! -e AppDir/recompdata
+test -x AppDir/libexec/picker
 for item in companions.bft licenses/cartridge/{sources,LZMA,stb_image,cgltf}.txt fonts.bft licenses/ui-fonts.txt crt/{zfast-crt,crt-beans-fast-rgb,crt-beans-rgb,crt-guest-advanced}/chain.txt licenses/crt/source.tar.gz dq5 AppRun version recomplauncher.json PLAY.txt NOTICE licenses/ubuntu/packages.txt libexec/cxx libexec/chdunpack libexec/host.o libexec/rewards.hpp libexec/libps2runtime.a; do
     test -s "AppDir/$item"
 done

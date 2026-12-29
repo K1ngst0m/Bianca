@@ -14,7 +14,8 @@ Right to change pages and Confirm to filter. Both modes read your actual
 adventure. Earlier visits and special chests may be missing.
 
 Optional DS content
-Open dq5 in Desktop Mode with KDialog or Zenity, or use the command below.
+Open dq5 in Desktop Mode and choose your disc. Bianca includes a file
+browser for systems without KDialog or Zenity.
 Use your own US or Japanese .nds or a .7z containing one game. The US version
 includes English and Japanese. The Japanese version includes Japanese.
 In RecompLauncher, open Game Settings, select your PS2 disc and click Next.

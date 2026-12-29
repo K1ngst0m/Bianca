@@ -28,5 +28,10 @@ clang++-15 -I. -iquote native/runtime/src/pc -Ideps -Ideps/sdk/C -std=c++20 -O2 
 strip AppDir/dq5
 cp AppDir/dq5 AppDir/AppRun
 cp AppDir/dq5.svg AppDir/.DirIcon
+clang++-15 -std=c++20 -O2 -static-libgcc -static-libstdc++ \
+    -include /w/sdl/include-config-release/SDL2/SDL_config.h \
+    -I SDL2-2.32.10/include -I sdl/include-config-release/SDL2 picker.cpp \
+    AppDir/usr/lib/libSDL2-2.0.so.0 -Wl,-rpath,'$ORIGIN/../usr/lib' -o AppDir/libexec/picker
+strip AppDir/libexec/picker
 bash licenses.sh
 bash pack.sh

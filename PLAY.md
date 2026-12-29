@@ -19,7 +19,7 @@ Get [v0.4.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.0). Extract th
 .\dq5.exe --mode hd --wide --exp 2 --gold 2 --game-speed 2
 ```
 
-**Linux and Steam Deck** · Open `dq5` in Desktop Mode to use the system file picker (KDialog or Zenity), or use the setup command below. For the AppImage, make it executable first. To unpack it, use
+**Linux and Steam Deck** · Open `dq5` in Desktop Mode and choose your disc. If KDialog and Zenity are unavailable, Bianca opens its own file browser. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
 chmod +x DQ5-v0.4.0-Linux-x64.AppImage

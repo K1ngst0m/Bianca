@@ -35,14 +35,11 @@ inline void warn(const string &body) {
 }
 #else
 inline bool available() {
-    return (!env("DISPLAY").empty() || !env("WAYLAND_DISPLAY").empty()) &&
-           (!access("/usr/bin/kdialog", X_OK) || !access("/usr/bin/zenity", X_OK));
+    return !env("DISPLAY").empty() || !env("WAYLAND_DISPLAY").empty();
 }
-// Use the system picker directly. The returned path is data, never a command.
-inline optional<string> dialog(vector<string> kde, vector<string> gtk) {
-    if (!available())
-        return {};
-    auto &args = !access("/usr/bin/kdialog", X_OK) ? kde : gtk;
+// The selected filename is data, never a command. A cancelled desktop dialog
+// is final. Only try the packaged browser if the helper is absent or failed.
+inline optional<string> runDialog(vector<string> args, bool &failed) {
     int fds[2];
     if (pipe2(fds, O_CLOEXEC))
         throw runtime_error("Cannot open file picker.");
@@ -78,15 +75,30 @@ inline optional<string> dialog(vector<string> kde, vector<string> gtk) {
     while (waitpid(child, &status, 0) < 0)
         if (errno != EINTR)
             throw runtime_error("File picker interrupted.");
-    if (!WIFEXITED(status) || WEXITSTATUS(status))
+    failed = !WIFEXITED(status) || WEXITSTATUS(status) > 1;
+    if (failed || WEXITSTATUS(status))
         return {};
     if (!value.empty() && value.back() == '\n')
         value.pop_back();
     return value;
 }
+inline optional<string> dialog(vector<string> kde, vector<string> gtk, string action, string body) {
+    if (!available()) return {};
+    bool failed = false;
+    for (auto *args : {&kde, &gtk}) {
+        if (access(args->front().c_str(), X_OK)) continue;
+        auto value = runDialog(std::move(*args), failed);
+        if (!failed) return value;
+    }
+    auto picker = fs::canonical("/proc/self/exe").parent_path() / "libexec" / "picker";
+    auto value = runDialog({picker.string(), action, body}, failed);
+    if (failed && action != "warn" && action != "info")
+        throw runtime_error("Cannot open setup. Use --prepare --game=DISC [--ds=FILE] from a terminal.");
+    return value;
+}
 inline Path pick(Input type) {
     if (!available())
-        throw runtime_error("Use --prepare --game=DISC [--ds=FILE], or install KDialog or Zenity.");
+        throw runtime_error("Open Bianca on a desktop or use --prepare --game=DISC [--ds=FILE].");
     string title = type == disc ? "Select your Dragon Quest V PS2 disc" :
                    type == cartridge ? "Select your Dragon Quest V DS game (Cancel to skip)" :
                                        "Select either GLB from your art folder";
@@ -94,20 +106,21 @@ inline Path pick(Input type) {
                   type == cartridge ? "*.nds *.NDS *.7z *.7Z" : "*.glb";
     return dialog({"/usr/bin/kdialog", "--title", title, "--getopenfilename", env("HOME"), glob},
                   {"/usr/bin/zenity", "--file-selection", "--title=" + title,
-                   "--file-filter=" + glob, "--file-filter=All files | *"}).value_or("");
+                   "--file-filter=" + glob, "--file-filter=All files | *"},
+                  type == disc ? "disc" : type == cartridge ? "cartridge" : "art", title).value_or("");
 }
 inline bool question(const string &body) {
     return dialog({"/usr/bin/kdialog", "--title", "Bianca", "--yesno", body},
-                  {"/usr/bin/zenity", "--question", "--title=Bianca", "--no-markup", "--text=" + body}).has_value();
+                  {"/usr/bin/zenity", "--question", "--title=Bianca", "--no-markup", "--text=" + body}, "question", body).has_value();
 }
 inline void info(const string &body) {
     dialog({"/usr/bin/kdialog", "--title", "Bianca", "--msgbox", body},
-           {"/usr/bin/zenity", "--info", "--title=Bianca", "--no-markup", "--text=" + body});
+           {"/usr/bin/zenity", "--info", "--title=Bianca", "--no-markup", "--text=" + body}, "info", body);
 }
 inline void warn(const string &body) {
     if (available())
         dialog({"/usr/bin/kdialog", "--title", "Bianca", "--error", body},
-               {"/usr/bin/zenity", "--error", "--title=Bianca", "--no-markup", "--text=" + body});
+               {"/usr/bin/zenity", "--error", "--title=Bianca", "--no-markup", "--text=" + body}, "warn", body);
 }
 #endif
 

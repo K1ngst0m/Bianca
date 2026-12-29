@@ -11,6 +11,31 @@ import tempfile
 import tarfile
 
 
+def verify_standalone(tree, base):
+    # No host libraries, desktop session, personal library or launcher settings.
+    env = dict(PATH="/usr/bin:/bin", HOME=str(base / "empty home"), SDL_AUDIODRIVER="dummy")
+    Path(env["HOME"]).mkdir()
+    headless = subprocess.run([tree/"AppRun"], env=env, capture_output=True, text=True, timeout=10)
+    if headless.returncode != 3 or "--prepare --game=DISC" not in headless.stderr:
+        raise ValueError("Missing setup instructions without a desktop")
+    # The packaged SDL driver can exercise the picker without a display server.
+    # SDL turns SIGTERM into a normal window close. Cancellation returns no path.
+    env["SDL_VIDEODRIVER"] = "dummy"
+    with subprocess.Popen([tree/"libexec/picker", "disc", "Select a disc"], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        try:
+            child.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            child.terminate()
+        try:
+            out, err = child.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            raise ValueError("Setup browser ignored window close")
+        if child.returncode != 1 or out:
+            raise ValueError(f"Setup browser failed offline startup or cancellation: {err!r}")
+
+
 def verify_compiler(tree, base):
     # Use only headers and tools from the archive. Exercise paths with spaces
     # and a real compile, link and execution without importing a disc.
@@ -225,6 +250,7 @@ def verify(folder, previous=None):
                 raise ValueError(f"unexpected payload {f}")
             if any(s in data for s in (os.fsencode(str(Path.home())+"/"), b"/mnt/ssd", b"/.local/run/")):
                 raise ValueError(f"private path in {f}")
+        verify_standalone(tree, base)
         verify_compiler(tree, base)
         if (tree/"AppRun").read_bytes() != (tree/"dq5").read_bytes():
             raise ValueError("AppRun and dq5 differ")
@@ -255,7 +281,7 @@ def verify(folder, previous=None):
                                  env=env, capture_output=True, text=True, timeout=10)
             if bad.returncode != 2 or "wrong-input game " not in bad.stdout or (base/"data/game"/stamp).exists():
                 raise ValueError("invalid input left a ready installation")
-        print(f"{files} files, identical contents, offline C++ compiler, native entries, notices "
+        print(f"{files} files, identical contents, offline C++ compiler, setup browser, native entries, notices "
               "and invalid-input handling verified")
         if previous:
             verify_upgrade(previous, base, unpacked, stamp)
