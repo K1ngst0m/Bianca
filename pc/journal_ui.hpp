@@ -83,11 +83,11 @@ struct Browser {
         armed = true;
         return false;
     }
-    static void image(books::Commands::Ink ink, const Photo &p, int x, int y, int w, int h) {
+    static void image(books::Commands::Ink ink, const Photo &p, int x, int y, int w, int h, int inset = 0) {
         if (p.pixels.empty())
             return;
         for (int j = 0; j < h; j++)
-            for (int i = 0; i < w; i++) {
+            for (int i = inset; i < w - inset; i++) {
                 Pixel c = p.pixels[(j * p.h / h) * p.w + i * p.w / w];
                 ink.dot(x + i, y + j, c & 255, (c >> 8) & 255, (c >> 16) & 255);
             }
@@ -168,7 +168,8 @@ struct Browser {
         out.x = std::max(0, x - px(16));
         out.y = g.top - g.cap;
         out.width = end - out.x;
-        out.height = g.y(426) - out.y;
+        const bool fieldPage = history() && count && g.wideLayout;
+        out.height = g.y(fieldPage ? 441 : 426) - out.y;
         out.rgba.assign(size_t(out.width) * out.height, 0);
         auto ink = font.window(out, books::view().page != books::home);
         auto text = [&](L::Id id, int left, int cy, int space, std::string str = {}, bool center = false,
@@ -182,11 +183,12 @@ struct Browser {
             font.text(ink, id, left, cy, size, tone, str);
         };
         auto frame = [&](int left, int y, int w, int h) { ink.frame(left, y - g.cap, w, h + 2 * g.cap, g.scale); };
-        auto center = [&](L::Id id, int cy) { text(id, x + px(20), cy, end - x - px(40), {}, true); };
+        auto hintLine = [&](L::Id id, int y) {
+            frame(g.messageLeft, y, g.messageWidth, step);
+            text(id, g.messageLeft + px(20), y + step / 2, g.messageWidth - px(40), {}, true);
+        };
         if (note != L::none) {
-            int y = g.y(366);
-            frame(x, y, end - x, step);
-            center(note, y + step / 2);
+            hintLine(note, g.y(366));
             return;
         }
         int y = g.top;
@@ -198,17 +200,25 @@ struct Browser {
         if (history()) {
             if (count) {
                 auto &p = log[row];
-                int pw = end - x - px(20);
-                if (!p.wide)
-                    pw = pw * 3 / 4;
-                int ph = int(pw * (p.wide ? 9. / 16 : 3. / 4) * 127 / 444);
-                int cy = g.y(202);
+                // In wide layout replay right over the live dialogue. Use the
+                // 444 active lines of the capture, not the 448-line host grid.
+                const int pw = fieldPage ? (p.wide ? g.canvas : g.canvas * 3 / 4)
+                                         : (end - x - px(20)) * (p.wide ? 4 : 3) / 4;
+                const int ph = int(pw * (p.wide ? 9. / 16 : 3. / 4) * 127 / 444);
+                const int pageY = fieldPage ? (g.h - g.tall) / 2 + g.tall * 306 / 444 : g.y(202) - ph / 2;
                 if (!p.text.empty()) {
-                    int top = g.y(134), bottom = g.y(287);
-                    frame(x, top, end - x, bottom - top);
-                    float factor = float(end - x - px(44)) / (p.wide ? 454.f : 452.f);
+                    const int top = fieldPage ? pageY : g.y(134);
+                    const int bottom = fieldPage ? pageY + ph : g.y(287);
+                    auto panel = ink;
+                    if (fieldPage && talking)
+                        panel.backing = 255;
+                    if (fieldPage)
+                        panel.frame(g.messageLeft, top, g.messageWidth, bottom - top, g.scale);
+                    else
+                        frame(x, top, end - x, bottom - top);
+                    float factor = fieldPage ? pw / 512.f : float(end - x - px(44)) / (p.wide ? 360.f : 452.f);
                     float sy = factor * (p.wide ? 512.f * 9 / 16 : 512.f * 3 / 4) / 444;
-                    if (!p.wide)
+                    if (!fieldPage)
                         sy = std::min(sy, (bottom - top) / 122.f);
                     for (const auto &c : p.text) {
                         auto &mask = masks[c.mask];
@@ -218,17 +228,17 @@ struct Browser {
                         typography::paint<64>(ink, mask.data(), left, y, w, h, 255);
                     }
                 } else {
-                    image(ink, p, (x + end - pw) / 2, cy - ph / 2, pw, ph);
+                    // Bitmap pages cover the whole scanline. Show only the
+                    // message, without shrinking the type or copying scenery.
+                    int inset = fieldPage ? (pw - g.messageWidth) / 2 : 0;
+                    image(ink, p, (g.w - pw) / 2, pageY, pw, ph, inset);
                 }
                 frame(right + g.gap, y, px(194), step);
                 text(L::ascii, right + g.gap, y + step / 2, px(194),
                      std::to_string(count - row) + " / " + std::to_string(count), true);
             }
-            // Page controls sit directly over the current spoken line.
-            // Keep the field visible through the rest of the journal.
-            if (count || talking) ink.backing = 240;
-            frame(x, g.y(352), end - x, step);
-            center(count ? L::flip : L::noPages, g.y(352) + step / 2);
+            if (!fieldPage && (count || talking)) ink.backing = 240;
+            hintLine(count ? L::flip : L::noPages, g.y(fieldPage ? 249 : 352));
             return;
         }
         frame(x, top, right - x, step * count);
@@ -300,14 +310,12 @@ struct Browser {
             std::strftime(s, sizeof s, "%Y-%m-%d  %H:%M:%S", &time);
             text(L::ascii, col, line + step, room, s);
         }
-        int hint = g.y(355);
-        frame(x, hint, end - x, step);
-        center(protectedSlot[row] ? L::saveRecover
-               : armed && row == warning ? L::cardCheck
-               : armed                 ? (panel == Panel::write ? L::replaceSlot : L::readSlot)
-               : panel == Panel::write ? L::pickSlot
-                                       : L::pickLoad,
-               hint + step / 2);
+        const auto hint = protectedSlot[row]     ? L::saveRecover
+                          : armed && row == warning ? L::cardCheck
+                          : armed                   ? (panel == Panel::write ? L::replaceSlot : L::readSlot)
+                          : panel == Panel::write   ? L::pickSlot
+                                                    : L::pickLoad;
+        hintLine(hint, g.y(355));
     }
 };
 inline Browser browser;

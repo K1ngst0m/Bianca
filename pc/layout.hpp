@@ -9,9 +9,6 @@ void dq5_set_ui_wide(bool value) {
 }
 
 #ifndef BIANCA_HEADLESS
-// The compact journal uses half-width letters. Track the header run separately on each page.
-static int journal_start[512]{};
-
 // Window depths depend on party size and on the number of menus underneath.
 // Identify DQ5's shared fill, frame/cursor and glyph textures instead of
 // selecting a few window slots. Fades and battle effects use other packets.
@@ -63,6 +60,8 @@ static constexpr Dq5LayoutRect dq5_layout_rect(bool wide) {
     const int width = wide ? canvas * 3 / 4 : canvas;
     return {(canvas - width) / 2, width};
 }
+static_assert(dq5_layout_rect(true).x16(16 * 16) == books::Layout::messageInset * 16);
+static_assert(dq5_layout_rect(true).x16(496 * 16) == (512 - books::Layout::messageInset) * 16);
 static_assert(dq5_layout_rect(true).x16(256 * 16) == 256 * 16);
 static_assert(dq5_layout_rect(true).x16(512 * 16) == 448 * 16);
 static_assert(dq5_layout_rect(false).x16(512 * 16) == 512 * 16);
@@ -72,8 +71,8 @@ static_assert(dq5_layout_rect(false).x16(512 * 16) == 512 * 16);
 // for message windows which use a separate nearly full-width clip.
 struct Dq5Placement {
     int shift = 0; // framebuffer pixels after the compatibility transform
-    int expand = 0;
     int vertical = 0;
+    constexpr bool unchanged() const { return shift == 0 && vertical == 0; }
 };
 
 // On a hit the game moves the message panel and just the injured
@@ -85,27 +84,24 @@ static constexpr bool battle_anchor(int pos, int rest) {
 
 static constexpr Dq5Placement dq5_placement(unsigned camera, int x, int y, int w, int h, bool contents) {
     const int bottom = y + h;
-    if (contents && x == 8 && w == 496 && bottom == 448) {
-        if (camera == unsigned(bianca::Scene::battle) && battle_anchor(y, 342))
-            return {0, 60};
-        if ((camera == unsigned(bianca::Scene::field) || camera == unsigned(bianca::Scene::world)) &&
-            y == 316)
-            return {0, 44};
-        return {};
-    }
+    // Fixed line breaks belong to the original frame. Only translate
+    // side panels, leaving centered text, borders and cursors together.
     if (contents) {
         y -= 6;
         h += 6;
     }
     if (camera == unsigned(bianca::Scene::battle)) {
-        if (w == 96 && h == 96 && y >= 262 && y <= 286) {
+        // A one-line effect tag sits flush on its party card. Match both
+        // passes by the card's top so the tag follows every selection lift.
+        const int cardY = h == 32 ? y + h : y;
+        if (w == 96 && (h == 96 || h == 32) && cardY >= 262 && cardY <= 286) {
             // The selection lift uses three stops. Scale the lift to fit
             // above the commands, never the hit offset relative to a stop.
-            const int stop = 264 + ((y - 264 + 5) / 10) * 10;
-            const int rest = battle_anchor(y, stop) ? stop : y;
+            const int stop = 264 + ((cardY - 264 + 5) / 10) * 10;
+            const int rest = battle_anchor(cardY, stop) ? stop : cardY;
             for (int slot = 0; slot < 4; ++slot)
                 if (battle_anchor(x, 40 + 112 * slot))
-                    return {-66 + 44 * slot, 0, 232 - (284 - rest) * 2 / 5 - rest};
+                    return {-66 + 44 * slot, 232 - (284 - rest) * 2 / 5 - rest};
         }
         // Closing windows briefly extend the clip to row 439. The actual
         // geometry keeps the same top and width through the last draw.
@@ -115,8 +111,6 @@ static constexpr Dq5Placement dq5_placement(unsigned camera, int x, int y, int w
             if (x == 360 && w == 144 && y == 333)
                 return {42};
         }
-        if (w == 432 && (h == 87 || bottom == 439) && battle_anchor(x, 40) && battle_anchor(y, 334))
-            return {0, 60};
         // Leave target labels and multi-column selection lists intact.
         return {};
     }
@@ -129,8 +123,6 @@ static constexpr Dq5Placement dq5_placement(unsigned camera, int x, int y, int w
     // The party summary grows to the left in steps of one character.
     if (x + w == 496 && y == 328 && h == 104 && w >= 96 && w <= 336 && (w - 96) % 80 == 0)
         return {48};
-    if (x == 16 && y == 308 && w == 480 && h == 124)
-        return {0, 44};
     // Spell/party list and its cost and choice panels. The middle list stays centered.
     if (x == 64 && y == 16 && w == 128 && h == 192)
         return {-60};
@@ -143,9 +135,9 @@ static_assert([] {
     constexpr unsigned battle = unsigned(bianca::Scene::battle);
     for (int delta : {-2, 0, 2}) {
         // Message glyphs slide inside a clip with fixed horizontal bounds.
-        if (dq5_placement(battle, 40 + delta, 334, 432, 87, false).expand != 60 ||
-            dq5_placement(battle, 40, 334 + delta, 432, 87, false).expand != 60 ||
-            dq5_placement(battle, 8, 342 + delta, 496, 106 - delta, true).expand != 60)
+        if (!dq5_placement(battle, 40 + delta, 334, 432, 87, false).unchanged() ||
+            !dq5_placement(battle, 40, 334 + delta, 432, 87, false).unchanged() ||
+            !dq5_placement(battle, 8, 342 + delta, 496, 106 - delta, true).unchanged())
             return false;
         for (int slot = 0; slot < 4; ++slot) {
             for (int inset : {0, 6}) {
@@ -153,6 +145,13 @@ static_assert([] {
                                                 96 - inset, inset != 0);
                 if (card.shift != -66 + slot * 44 || card.vertical != -52)
                     return false;
+                for (int stop : {264, 274, 284}) {
+                    const int left = 40 + slot * 112 + delta, top = stop + inset - delta;
+                    auto tag = dq5_placement(battle, left, top - 32, 96, 32 - inset, inset != 0);
+                    auto lifted = dq5_placement(battle, left, top, 96, 96 - inset, inset != 0);
+                    if (tag.shift != card.shift || tag.vertical != lifted.vertical)
+                        return false;
+                }
             }
         }
     }
@@ -162,21 +161,23 @@ static_assert([] {
             dq5_placement(battle, 360, 333, 144, bottom - 333, false).shift != 42)
             return false;
     }
-    return dq5_placement(battle, 40, 334, 432, 105, false).expand == 60 &&
+    return dq5_placement(battle, 40, 334, 432, 105, false).unchanged() &&
            dq5_placement(battle, 40, 264, 96, 96, false).vertical == -40 &&
            dq5_placement(battle, 40, 274, 96, 96, false).vertical == -46 &&
            dq5_placement(battle, 48, 284, 96, 96, false).shift == 0 &&
-           dq5_placement(battle, 40, 334, 432, 80, false).expand == 0;
+           dq5_placement(battle, 40, 334, 432, 80, false).unchanged();
 }());
 static_assert(dq5_placement(unsigned(bianca::Scene::battle), 40, 264, 96, 96, false).shift == -66);
 static_assert(dq5_placement(unsigned(bianca::Scene::battle), 376, 290, 96, 90, true).shift == 66);
 static_assert(dq5_placement(unsigned(bianca::Scene::field), 32, 22, 192, 76, true).shift == -60);
 static_assert(dq5_placement(unsigned(bianca::Scene::world), 160, 328, 336, 104, false).shift == 48);
-static_assert(dq5_placement(unsigned(bianca::Scene::field), 8, 316, 496, 132, true).expand == 44);
-static_assert(dq5_placement(unsigned(bianca::Scene::battle), 192, 64, 128, 32, false).shift == 0);
+static_assert(dq5_placement(unsigned(bianca::Scene::battle), 146, 64, 96, 32, false).unchanged());
 static_assert(dq5_placement(unsigned(bianca::Scene::field), 32, 16, 160, 82, false).shift == 0);
 static_assert([] {
     for (unsigned camera : {unsigned(bianca::Scene::field), unsigned(bianca::Scene::world)}) {
+        if (!dq5_placement(camera, 16, 308, 480, 124, false).unchanged() ||
+            !dq5_placement(camera, 8, 316, 496, 132, true).unchanged())
+            return false;
         for (int bottom : {98, 439, 214}) {
             for (int top : {16, 22}) {
                 if (dq5_placement(camera, 32, top, 192, bottom - top, top == 22).shift != -60 ||
@@ -208,8 +209,6 @@ static bool file_panel(const State &s) {
 // Use the fixed top edge and width for both the frame and the text pass.
 static constexpr Dq5Placement file_placement(int x, int y, int w, unsigned z) {
     const bool contents = z & 1;
-    if (contents && x == 8 && y == 316 && w == 496)
-        return {0, 44};
     if (contents)
         y -= 6;
     // Keep the opening commands at the same left anchor at every depth.
@@ -218,35 +217,35 @@ static constexpr Dq5Placement file_placement(int x, int y, int w, unsigned z) {
     // Sound goes opposite the commands. The volume and message speed
     // controls share a row below the name grid without moving the grid.
     if (x == 300 && y == 122 && w == 160)
-        return {63, 0, -106};
+        return {63, -106};
     if (x == 188 && y == 204 && w == 272)
-        return {-169, 0, 130};
+        return {-169, 130};
     if (x == 156 && y == 286 && w == 304)
-        return {67, 0, 48};
+        return {67, 48};
     // Center the confirmation between the commands and sound settings.
     if (x == 360 && y == 104 && w == 96)
-        return {-114, 0, -77};
+        return {-114, -77};
     // Move the edit field and the character grid as a pair below the action panel.
     if (x == 176 && y == 88 && (w == 160 || w == 176))
-        return {w == 160 ? 0 : -6, 0, 26};
+        return {w == 160 ? 0 : -6, 26};
     if (x == 32 && y == 128 && w == 432)
-        return {6, 0, 26};
+        return {6, 26};
     if (x == 256 && y == 16 && w == 128)
         return {120};
     if (x == 16 && y == 90 && w == 480)
-        return {0, 36, 14};
-    if (x == 16 && y == 308 && w == 480)
-        return {0, 44};
+        return {0, 14};
     return {};
 }
 
+static_assert(file_placement(16, 308, 480, 0xffffbc).unchanged());
+static_assert(file_placement(8, 316, 496, 0xffffbd).unchanged());
 static_assert(file_placement(32, 22, 224, 0xffffbd).shift == -48);
 static_assert(file_placement(32, 16, 224, 0xffffbc).vertical == 0);
 static_assert(file_placement(300, 128, 160, 0xffffbd).vertical == -106);
 static_assert(file_placement(188, 204, 272, 0xffffba).vertical + 204 ==
               file_placement(156, 292, 304, 0xffffbd).vertical + 286);
 static_assert(file_placement(32, 16, 224, 0xffffb8).shift == -48);
-static_assert(file_placement(16, 96, 480, 0xffffbd).expand == 36);
+static_assert(file_placement(16, 96, 480, 0xffffbd).vertical == 14);
 static_assert(file_placement(176, 88, 176, 0xffffbc).vertical ==
               file_placement(32, 134, 432, 0xffffbb).vertical);
 
@@ -299,38 +298,12 @@ static void dq5_layout_ui(State &ui, unsigned camera) {
                        : wide_ui.load(std::memory_order_relaxed)
                            ? dq5_placement(camera, x0, y0, x1 - x0, y1 - y0, contents)
                            : Dq5Placement{};
-    const int left = rect.x16(x0 * 16) / 16 + place.shift - place.expand;
-    const int right = (rect.x16(x1 * 16) - 1) / 16 + place.shift + place.expand;
-    // Expand the background and long edges only. Each corner keeps its size.
-    // Text moves as a block; the animated continuation arrow stays centered.
-    const bool arrow = contents && (ctx.tex0 & 0x3fff) == 0x3f38 && ui.queue[0].u == 48 * 16 + 8 &&
-                       ui.queue[0].v == 32 * 16 + 8;
-    const bool list = !camera && contents && y0 == 96 && place.expand;
-    const int first = int(ui.queue[0].x) - origin;
-    const int row = int(ui.queue[0].y) - int(ctx.xyoffset >> 32 & 65535);
-    auto &heading = journal_start[ctx.frame & 0x1ffu];
-    if (list && (ctx.tex0 & 0x3fff) == 0x3f6c && row < 120 * 16 && !heading)
-        heading = first;
-    const bool compact = heading >= 208 * 16;
-    const bool divider = list && int(ui.queue[1].x) - int(ui.queue[0].x) > 400 * 16;
+    const int left = rect.x16(x0 * 16) / 16 + place.shift;
+    const int right = (rect.x16(x1 * 16) - 1) / 16 + place.shift;
     for (int i = 0; i < 2; ++i) {
-        auto &x = ui.queue[i].x;
-        const int source = int(x) - origin;
-        int edge = contents ? (arrow ? 0 : -1) : (source < 256 * 16 ? -1 : 1);
-        if (list) {
-            // Stretch the horizontal separator only. The page heading stays
-            // centered and both ends of every glyph use the same anchor.
-            if (divider)
-                edge = i ? 1 : -1;
-            else if (row < 120 * 16)
-                edge = 0;
-            else if (first >= 384 * 16 && (!compact || first >= 476 * 16))
-                edge = 1;
-            else if (first >= (compact ? 70 : 150) * 16)
-                edge = 0;
-        }
-        ui.queue[i].y += place.vertical * 16;
-        x = origin + rect.x16(source) + (place.shift + edge * place.expand) * 16;
+        auto &v = ui.queue[i];
+        v.y += place.vertical * 16;
+        v.x = origin + rect.x16(int(v.x) - origin) + place.shift * 16;
     }
     ctx.scissor = (ctx.scissor & ~0x07ff07ff07ff07ffull) | unsigned(left) | (unsigned(right) << 16) |
                   (std::uint64_t(y0 + place.vertical) << 32) |
@@ -357,10 +330,8 @@ static void dq5_layout_ui(State &ui, unsigned camera) {
                             : 0u;
     auto &file = files[s.ctx[0].frame & 0x1ffu];
     if (prim == 6 && trace::g_path == 3 && !camera) {
-        const auto &c = s.ctx[0];
         if (z == 1 && !(attr & 0x10) && s.queue[1].x - s.queue[0].x == 512 * 16 &&
             s.queue[1].y - s.queue[0].y == 448 * 16) {
-            journal_start[c.frame & 0x1ffu] = 0;
             file = dq5_file_scene.load(std::memory_order_relaxed) && dq5_ui_wide() ? FilePage::cleared
                                                                                    : FilePage::none;
         } else if (file == FilePage::cleared) {

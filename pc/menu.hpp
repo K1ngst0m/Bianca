@@ -34,6 +34,9 @@ struct View {
 struct Layout {
     static constexpr int left = 32, top = 18, split = 184, end = 480;
     static constexpr int width = split - left - 5;
+    // The field message uses 480 units of the original 512-wide canvas.
+    static constexpr int messageWidth = 480 * 3 / 4;
+    static constexpr int messageInset = (512 - messageWidth) / 2;
     static constexpr int journalWidth = end - split;
     static constexpr int rowCenter(int row) { return top + 41 + 23 * row; }
     static constexpr int x16(int raw) { return split * 16 + (raw - 16 * 16) * journalWidth / 480; }

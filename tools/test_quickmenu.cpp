@@ -340,6 +340,9 @@ static void field_windows(int w, int h, bool wide, bool retro) {
     const int middle = w / 2;
     const int split = grid.x(books::Layout::split);
     const int hint = grid.y(355) + grid.step / 2;
+    const int edge = grid.messageLeft + grid.px(15);
+    assert(grid.messageLeft == grid.x(wide ? 76 : 32));
+    assert(grid.messageLeft + grid.messageWidth == grid.x(wide ? 436 : 480));
     for (auto panel : {journey::Panel::write, journey::Panel::read}) {
         b.panel = panel;
         b.count = panel == journey::Panel::write ? journey::manual : journey::slots;
@@ -349,28 +352,43 @@ static void field_windows(int w, int h, bool wide, bool retro) {
         assert(pixel(grid.left + grid.px(15), grid.top + grid.step / 2) == 0x80000000u);
         assert(pixel(grid.left + grid.px(15), b.top + grid.step * 2) == 0x80000000u);
         assert(pixel(split + grid.px(16), grid.top + grid.step) == 0x80000000u);
-        assert(pixel(grid.left + grid.px(15), hint) == 0x80000000u);
+        assert(pixel(edge, hint) == 0x80000000u);
+        if (wide)
+            assert(pixel(grid.left + grid.px(15), hint) == 0);
         assert(pixel((split + grid.x(books::Layout::end)) / 2, grid.top + grid.step * 3) == 0xff335577u);
         assert(pixel(middle, grid.y(325)) == 0);
     }
     b.panel = journey::Panel::history;
     b.count = 1;
-    b.log.push_back({{}, 512, 127, true, {{30, 320, 15, 20, 0}}});
+    b.log.push_back({{}, 512, 127, wide, {{wide ? 88.f : 30.f, 320, 15, 20, 0}}});
     journey::masks.resize(1);
+    const int pageY = grid.y(wide ? 370 : 210);
+    if (wide) {
+        auto glyphs = b.log.front();
+        // A scanline capture may have unrelated scenery on either side.
+        b.log.front() = {journey::Pixels(512, 0x112233), 512, 1, true};
+        b.draw(grid, out, 0);
+        assert(pixel(middle, pageY) == 0xff112233u);
+        assert(pixel(grid.x(72), pageY) == 0 && pixel(grid.x(440), pageY) == 0);
+        b.log.front() = glyphs;
+        journey::talking = true;
+        b.draw(grid, out, 0);
+        assert(pixel(middle, pageY) == 0xff000000u);
+        journey::talking = false;
+    }
     b.draw(grid, out, 0);
-    assert(pixel(middle, grid.y(210)) == 0x80000000u);
-    const int footer = grid.y(352) + grid.step / 2;
-    const int edge = grid.left + grid.px(15);
-    assert(pixel(edge, footer) == 0xf0000000u);
+    assert(pixel(middle, pageY) == 0x80000000u);
+    const int footer = grid.y(wide ? 249 : 352) + grid.step / 2;
+    assert(pixel(edge, footer) == (wide ? 0x80000000u : 0xf0000000u));
     auto footerInk = books::commands.window(out, true);
     footerInk.backing = 240;
     footerInk.letter(edge, footer, 255, 255, 1);
     assert(pixel(edge + 1, footer + 1) == 0xff000000u);
     b.draw(grid, out, 0, books::labels::loadReady);
-    assert(pixel(grid.left + grid.px(15), grid.y(366) + grid.step / 2) == 0x80000000u);
+    assert(pixel(edge, grid.y(366) + grid.step / 2) == 0x80000000u);
     auto ink = books::commands.window(out, true);
     const int y = grid.y(366) + grid.step / 2;
-    const int x = grid.left + grid.px(15);
+    const int x = edge;
     ink.letter(x, y, 255, 128, 2);
     assert(pixel(x, y) == 0xc0aaaaaau);
     ink.letter(x, y, 255, 255, 2);

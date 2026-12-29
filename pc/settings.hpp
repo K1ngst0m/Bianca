@@ -423,8 +423,8 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
             }
         }
     }
-    ink.frame(left, hintY, end - left, px(84), scale);
-    label(message, left + px(24), hintY + px(42), end - left - px(48), 255, 1, 33);
+    ink.frame(g.messageLeft, hintY, g.messageWidth, px(84), scale);
+    label(message, g.messageLeft + px(24), hintY + px(42), g.messageWidth - px(48), 255, 1, 33);
     if (sword.pitch)
         sword.paint(ink, font.cursor, v.ticks);
 }

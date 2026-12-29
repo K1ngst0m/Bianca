@@ -39,10 +39,12 @@ struct Grid {
     int w, h, canvas, tall;
     float scale;
     int cap, step, gap, left, top, width, pad, font;
+    int messageLeft, messageWidth;
+    bool wideLayout;
     int x(int pos) const { return (w - canvas) / 2 + (pos * canvas + 256) / 512; }
     int y(int pos) const { return (h - tall) / 2 + (pos * tall + 224) / 448; }
     int px(int n) const { return std::max(1, int(n * scale + .5f)); }
-    Grid(int w, int h, bool wide, bool retro) : w(w), h(h) {
+    Grid(int w, int h, bool wide, bool retro) : w(w), h(h), wideLayout(wide) {
         // Match the 222 active lines of the 240-line Retro viewport.
         int viewport = std::min(w, h * (wide ? 16 : 12) / 9);
         canvas = std::max(1, retro ? (viewport * 222 + 120) / 240 : viewport);
@@ -52,6 +54,9 @@ struct Grid {
         step = px(41);
         gap = 2 * cap + px(3);
         left = x(Layout::left);
+        // Keep one stable hint span across selection changes and translations.
+        messageLeft = wide ? x(Layout::messageInset) : left;
+        messageWidth = (wide ? x(512 - Layout::messageInset) : x(Layout::end)) - messageLeft;
         top = y(Layout::top) + cap;
         width = x(Layout::left + Layout::width) - left;
         pad = px(44);
@@ -589,9 +594,9 @@ struct Commands {
                     if (v.choice == i + 1)
                         ink.pointer(l + pad - px(6), cursor.move(2, cy, step, ticks), scale, true, ticks);
                 }
-                int box = hintEnd - left;
+                int box = grid.messageWidth;
                 int height = step * 2 + 2 * cap;
-                ink.frame(left, hintBottom - height, box, height, scale);
+                ink.frame(grid.messageLeft, hintBottom - height, box, height, scale);
                 auto help = [&](unsigned id, int row, int size, int tone) {
                     int font = std::max(1, std::min(px(size), int((box - px(48)) / measure(id))));
                     text(ink, id, (w - int(measure(id) * font)) / 2,
