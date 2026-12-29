@@ -1775,7 +1775,7 @@ index d3132f4..b284188 100644
          for (var i = 0; i < n.x; i = i + 1) {
              let offset = ((vec2<f32>(f32(i), f32(j)) + 0.5) / vec2<f32>(n) - 0.5) * footprint;
 diff --git a/runtime/src/gs/gpu/gpu.cpp b/runtime/src/gs/gpu/gpu.cpp
-index 432d5a2..cdaa997 100644
+index 432d5a2..e86df12 100644
 --- a/runtime/src/gs/gpu/gpu.cpp
 +++ b/runtime/src/gs/gpu/gpu.cpp
 @@ -1,9 +1,15 @@
@@ -2277,7 +2277,7 @@ index 432d5a2..cdaa997 100644
      flush_all();
      submit();
      wt::frame();
-@@ -6303,19 +6440,29 @@ void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out) {
+@@ -6303,19 +6441,29 @@ void trip_read(std::uint32_t slot, std::uint32_t bytes, std::uint8_t *out) {
      for (std::size_t w = 0; w < bytes / 4; ++w) std::memcpy(out + w * 4, &all[w * samples], 4);  // sample 0, as kResolve gives a download
  }
 
@@ -2313,7 +2313,7 @@ index 432d5a2..cdaa997 100644
      ++g_picture_epoch;
      if (stat::g_on) stat::state_loaded();
      if (hwcache::g_on) hwcache::state_loaded();
-@@ -6543,6 +6690,22 @@ bool attach_surface(const SurfaceTarget &target) {
+@@ -6543,6 +6691,22 @@ bool attach_surface(const SurfaceTarget &target) {
      rd.fragment = &fragment;
      g_blit = wgpuDeviceCreateRenderPipeline(g_device, &rd);
      wgpuShaderModuleRelease(module);
@@ -2336,7 +2336,7 @@ index 432d5a2..cdaa997 100644
      if (const std::string path = os::env("PS2_BLIT_CHECK"); !path.empty() && !g_blit_ref) {
          std::string ref_text;
          if (std::FILE *f = os::open(path.c_str(), "rb")) {
-@@ -6705,7 +6868,7 @@ void push_display(const DisplaySource &src, std::uint32_t scratch_at, std::uint3
+@@ -6705,7 +6869,7 @@ void push_display(const DisplaySource &src, std::uint32_t scratch_at, std::uint3
 
  std::uint32_t display_params(const DisplaySource &src, std::uint32_t scratch_at) {
      const DisplayOverlay &o = src.overlay;
@@ -2345,7 +2345,7 @@ index 432d5a2..cdaa997 100644
                          o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby, static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height});
  }
 
-@@ -6724,10 +6887,31 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6724,10 +6888,31 @@ void set_scale(std::uint32_t new_scale) {
          ps2::set_video_scale(g_scale);
          return;
      }
@@ -2380,7 +2380,7 @@ index 432d5a2..cdaa997 100644
      finish_tiles(false);
      drop_stream();
      // the depth round trip's copies stay: each knows its scale, so a read still gives the game its bytes and a put-back at the new scale is refused
-@@ -6741,10 +6925,8 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6741,10 +6926,8 @@ void set_scale(std::uint32_t new_scale) {
 
      if (g_vram) wgpuBufferRelease(g_vram);
      if (g_scratch) wgpuBufferRelease(g_scratch);
@@ -2392,7 +2392,7 @@ index 432d5a2..cdaa997 100644
 
      rebuild_group();
      if (g_blit_layout && g_blit_params) {
-@@ -6763,23 +6945,31 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6763,23 +6946,31 @@ void set_scale(std::uint32_t new_scale) {
          g_blit_group = wgpuDeviceCreateBindGroup(g_device, &bd);
      }
 
@@ -2429,7 +2429,7 @@ index 432d5a2..cdaa997 100644
      }
      std::fprintf(stderr, "[gpu] resolution scale switched to %ux\n", g_scale);
  }
-@@ -6787,6 +6977,11 @@ void set_scale(std::uint32_t new_scale) {
+@@ -6787,6 +6978,11 @@ void set_scale(std::uint32_t new_scale) {
  void apply_pending_scale() {
      const std::uint32_t wanted = std::clamp<std::uint32_t>(ps2::video_scale(), 1u, 4u);
      if (wanted == g_scale) return;
@@ -2441,7 +2441,7 @@ index 432d5a2..cdaa997 100644
      // the calling thread (the window's) waits for it either way; with while_busy it takes the window's messages meanwhile (system.hpp)
      if (g_options.while_busy) g_options.while_busy([wanted] { set_scale(wanted); });
      else set_scale(wanted);
-@@ -6817,7 +7012,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
+@@ -6817,7 +7013,7 @@ void picture_key(const DisplaySource &src, std::uint32_t (&key)[29]) {
      const DisplayOverlay &o = src.overlay;
      const std::uint32_t words[29] = {src.fbp, src.fbw, src.psm, src.dbx, src.dby, src.width, src.height, src.halved ? 1u : 0u, o.active ? 1u : 0u, o.fbp, o.fbw, o.psm, o.dbx, o.dby,
                                       static_cast<std::uint32_t>(o.x), static_cast<std::uint32_t>(o.y), o.width, o.height, g_surface_width, g_surface_height,
@@ -2450,7 +2450,7 @@ index 432d5a2..cdaa997 100644
      std::memcpy(key, words, sizeof words);
  }
 
-@@ -6833,7 +7028,13 @@ bool present(const DisplaySource &src) {
+@@ -6833,7 +7029,13 @@ bool present(const DisplaySource &src) {
      static const std::string skip_asked = os::env("PS2_PRESENT_SKIP");
      static const bool check_same = skip_asked == "check";  // PS2_PRESENT_SKIP=check: present every picture, but prove each "unchanged" call by reading the picture back
      static const bool skip_same = check_same || (skip_asked.empty() ? kSkipSamePictures : skip_asked != "0");
@@ -2465,7 +2465,7 @@ index 432d5a2..cdaa997 100644
          std::uint32_t key[29];
          picture_key(src, key);
          const std::uint64_t work = picture_work();
-@@ -6872,9 +7073,9 @@ bool present(const DisplaySource &src) {
+@@ -6872,9 +7074,9 @@ bool present(const DisplaySource &src) {
      const std::uint32_t param = display_params(src, current);
      push_display(src, current, param);
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -2477,7 +2477,7 @@ index 432d5a2..cdaa997 100644
      post::drain();  // the last picture is presented before this one's acquire
      std::memcpy(post::g_blit, blit, sizeof blit);  // written by the next submit (its job with the submit thread), before the frame's other writes
      post::g_blit_pending = true;
-@@ -6916,6 +7117,7 @@ bool present(const DisplaySource &src) {
+@@ -6916,6 +7118,7 @@ bool present(const DisplaySource &src) {
  #ifndef __EMSCRIPTEN__
          ps2::hitch::enter_present_stage("presenting the picture (wgpuSurfacePresent)");
          {
@@ -2485,7 +2485,7 @@ index 432d5a2..cdaa997 100644
              wt::Scope s(wt::kPresent);
              wgpuSurfacePresent(g_surface);
          }
-@@ -7064,6 +7266,16 @@ void set_overlay(const std::uint32_t *rgba, std::uint32_t width, std::uint32_t h
+@@ -7064,6 +7267,16 @@ void set_overlay(const std::uint32_t *rgba, std::uint32_t width, std::uint32_t h
      g_overlay.on = g_overlay.group != nullptr;
  }
 
@@ -2502,7 +2502,7 @@ index 432d5a2..cdaa997 100644
  bool present_again() {
      if (!g_surface) return false;
      post::drain();
-@@ -7072,9 +7284,9 @@ bool present_again() {
+@@ -7072,9 +7285,9 @@ bool present_again() {
      // the same picture as the last present (its fields are still in the scratch buffer: the game draws nothing while it waits), with the
      // window's size and the picture look of now
      const float sw = static_cast<float>(g_surface_width), sh = static_cast<float>(g_surface_height);
@@ -2514,7 +2514,7 @@ index 432d5a2..cdaa997 100644
      wgpuQueueWriteBuffer(g_queue, g_blit_params, 20, tail, sizeof tail);
      WGPUSurfaceTexture st = WGPU_SURFACE_TEXTURE_INIT;
      wgpuSurfaceGetCurrentTexture(g_surface, &st);
-@@ -7146,6 +7358,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
+@@ -7146,6 +7359,7 @@ bool display_async(const DisplaySource &src, std::vector<std::uint32_t> &rgba, s
              slot->buffer = make_buffer(bytes, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
          }
          flush_all();
@@ -2522,7 +2522,7 @@ index 432d5a2..cdaa997 100644
          const std::uint32_t param = display_params(src, 0);
          push_display(src, 0, param);
          submit();
-@@ -7176,6 +7389,7 @@ bool display(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::ui
+@@ -7176,6 +7390,7 @@ bool display(const DisplaySource &src, std::vector<std::uint32_t> &rgba, std::ui
      g_last_src = src;
      apply_pending_scale();
      flush_all();
@@ -3690,7 +3690,7 @@ index 1c0a74c..89e24b1 100644
  }
 
 diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
-index d6274f7..6ac3a83 100644
+index d6274f7..aa1029e 100644
 --- a/runtime/src/system.cpp
 +++ b/runtime/src/system.cpp
 @@ -1,11 +1,24 @@

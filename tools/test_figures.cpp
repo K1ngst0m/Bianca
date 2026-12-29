@@ -8,8 +8,9 @@ static void partyGrid(bool wide, bool shadow) {
     Ui ui;
     const float scale = wide ? .75f : 1.f;
     const float offset = shadow ? 1.5f : 0.f;
+    int cardTop = 290;
     auto draw = [&](int slot, unsigned code, float dx, int dy, bool expected) {
-        const int top = slot < 0 ? 238 : 334;
+        const int top = slot < 0 ? cardTop : 334;
         const int w = slot < 0 ? 96 : 336;
         const int h = slot < 0 ? 90 : 98;
         const float base = slot < 0 ? 0.f : 80.f * slot;
@@ -32,7 +33,7 @@ static void partyGrid(bool wide, bool shadow) {
     // Never reinterpret the already compact HP and MP in a patched edition.
     draw(0, 0x8250, 35, 24, false);
     for (unsigned i = 0; i < std::size(ui.stats); ++i) ui.stats[i] = {i + 1, 8.25f};
-    for (int slot = -1; slot < 4; ++slot) {
+    auto check = [&](int slot) {
         const int row = slot < 0 ? 21 : 24;
         const int pitch = slot < 0 ? 21 : 22;
         draw(slot, 0x8251, 35, 0, false);
@@ -44,7 +45,16 @@ static void partyGrid(bool wide, bool shadow) {
             assert(draw(slot, 0x824f, 34 + 16 * col, row + pitch, true) == center);
             if (col) assert(draw(slot, 0x8258, 35 + 16 * col, row + 2 * pitch, true) == center);
         }
+    };
+    // Battle content starts six units below the frame. Cover the native
+    // selection lift and both extremes of the hit shake, then the field strip.
+    for (int top : {270, 280, 290}) {
+        for (int shake : {-2, 0, 2}) {
+            cardTop = top + shake;
+            check(-1);
+        }
     }
+    for (int slot = 0; slot < 4; ++slot) check(slot);
 }
 
 static void englishDialogue(bool wide) {
