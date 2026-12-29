@@ -72,8 +72,7 @@ static_assert(dq5_layout_rect(false).x16(512 * 16) == 512 * 16);
 struct Dq5Placement {
     int shift = 0; // framebuffer pixels after the compatibility transform
     int vertical = 0;
-    int partySlot = -1;
-    constexpr bool unchanged() const { return shift == 0 && vertical == 0 && partySlot < 0; }
+    constexpr bool unchanged() const { return shift == 0 && vertical == 0; }
 };
 
 // On a hit the game moves the message panel and just the injured
@@ -92,6 +91,7 @@ static constexpr Dq5Placement dq5_placement(unsigned camera, int x, int y, int w
         h += 6;
     }
     if (camera == unsigned(bianca::Scene::battle)) {
+        // Keep the original 96-unit frames, 16-unit gaps and per-member colors.
         // A one-line effect tag sits flush on its party card. Match both
         // passes by the card's top so the tag follows every selection lift.
         const int cardY = h == 32 ? y + h : y;
@@ -102,7 +102,7 @@ static constexpr Dq5Placement dq5_placement(unsigned camera, int x, int y, int w
             const int rest = battle_anchor(cardY, stop) ? stop : cardY;
             for (int slot = 0; slot < 4; ++slot)
                 if (battle_anchor(x, 40 + 112 * slot))
-                    return {0, 232 - (284 - rest) * 2 / 5 - rest, slot};
+                    return {0, 232 - (284 - rest) * 2 / 5 - rest};
         }
         // Closing windows briefly extend the clip to row 439. The actual
         // geometry keeps the same top and width through the last draw.
@@ -144,13 +144,13 @@ static_assert([] {
             for (int inset : {0, 6}) {
                 const auto card = dq5_placement(battle, 40 + slot * 112 + delta, 284 + inset - delta, 96,
                                                 96 - inset, inset != 0);
-                if (card.partySlot != slot || card.vertical != -52)
+                if (card.shift != 0 || card.vertical != -52)
                     return false;
                 for (int stop : {264, 274, 284}) {
                     const int left = 40 + slot * 112 + delta, top = stop + inset - delta;
                     auto tag = dq5_placement(battle, left, top - 32, 96, 32 - inset, inset != 0);
                     auto lifted = dq5_placement(battle, left, top, 96, 96 - inset, inset != 0);
-                    if (tag.partySlot != slot || lifted.partySlot != slot || tag.vertical != lifted.vertical)
+                    if (tag.shift != card.shift || lifted.shift != card.shift || tag.vertical != lifted.vertical)
                         return false;
                 }
             }
@@ -168,8 +168,8 @@ static_assert([] {
            dq5_placement(battle, 48, 284, 96, 96, false).shift == 0 &&
            dq5_placement(battle, 40, 334, 432, 80, false).unchanged();
 }());
-static_assert(dq5_placement(unsigned(bianca::Scene::battle), 40, 264, 96, 96, false).partySlot == 0);
-static_assert(dq5_placement(unsigned(bianca::Scene::battle), 376, 290, 96, 90, true).partySlot == 3);
+static_assert(dq5_placement(unsigned(bianca::Scene::battle), 40, 264, 96, 96, false).shift == 0);
+static_assert(dq5_placement(unsigned(bianca::Scene::battle), 376, 290, 96, 90, true).shift == 0);
 static_assert(dq5_placement(unsigned(bianca::Scene::field), 32, 22, 192, 76, true).shift == -60);
 static_assert(dq5_placement(unsigned(bianca::Scene::world), 160, 328, 336, 104, false).shift == 48);
 static_assert(dq5_placement(unsigned(bianca::Scene::battle), 146, 64, 96, 32, false).unchanged());
@@ -288,7 +288,7 @@ static void journal_layout(State &ui) {
                   (std::uint64_t((py(bottom * 16) - 1) / 16) << 48);
 }
 
-static bool dq5_layout_ui(State &ui, unsigned camera) {
+static void dq5_layout_ui(State &ui, unsigned camera) {
     auto &ctx = ui.ctx[0];
     const auto rect = dq5_layout_rect(true);
     const int origin = int(ctx.xyoffset & 65535);
@@ -299,48 +299,16 @@ static bool dq5_layout_ui(State &ui, unsigned camera) {
                        : wide_ui.load(std::memory_order_relaxed)
                            ? dq5_placement(camera, x0, y0, x1 - x0, y1 - y0, contents)
                            : Dq5Placement{};
-    // Share the resting cards' top, bottom and fill. Keep the end caps
-    // around lone or moving cards. The original text clips never grow.
-    int lo = 0, hi = 0;
-    if (!contents && place.partySlot >= 0 && y1 - y0 == 96 && y0 == 284 &&
-        x0 == 40 + 112 * place.partySlot) {
-        const unsigned mask = books::restingCards.load(std::memory_order_relaxed);
-        const unsigned bit = 1u << place.partySlot;
-        if (mask & bit) {
-            const bool before = mask & (bit >> 1), after = mask & (bit << 1);
-            // The fill starts four source units inside the rim.
-            const bool fill = (ctx.tex0 & 0x3fff) == 0x3f48;
-            lo = before ? (fill ? 9 : 6) : 0;
-            hi = after ? (fill ? 9 : 6) : 0;
-            if (!fill && (before || after)) {
-                // Low-health ink belongs to the member, not the shared rim.
-                for (int i = 0; i < 2; ++i) {
-                    auto &v = ui.queue[i];
-                    v.r = v.g = v.b = std::max({v.r, v.g, v.b});
-                }
-                const int col = ui.queue[0].u / 256, row = ui.queue[0].v / 256;
-                if ((before && col == 0) || (after && col == 2)) {
-                    if (row == 1) return false;
-                    // Substitute a straight piece for each inner corner.
-                    ui.queue[0].u = 264;
-                    ui.queue[1].u = 504;
-                }
-            }
-        }
-    }
-    const int left = rect.x16(x0 * 16) / 16 + place.shift - lo;
-    const int right = (rect.x16(x1 * 16) - 1) / 16 + place.shift + hi;
+    const int left = rect.x16(x0 * 16) / 16 + place.shift;
+    const int right = (rect.x16(x1 * 16) - 1) / 16 + place.shift;
     for (int i = 0; i < 2; ++i) {
         auto &v = ui.queue[i];
         v.y += place.vertical * 16;
-        const int source = int(v.x) - origin;
-        const int edge = source < (x0 + 48) * 16 ? -lo : hi;
-        v.x = origin + rect.x16(source) + (place.shift + edge) * 16;
+        v.x = origin + rect.x16(int(v.x) - origin) + place.shift * 16;
     }
     ctx.scissor = (ctx.scissor & ~0x07ff07ff07ff07ffull) | unsigned(left) | (unsigned(right) << 16) |
                   (std::uint64_t(y0 + place.vertical) << 32) |
                   (std::uint64_t(std::min(y1 - 1 + place.vertical, camera ? 2047 : 447)) << 48);
-    return true;
 }
 
 [[gnu::always_inline]] static inline void draw_packet(State &s, unsigned prim, int needed) {
@@ -435,8 +403,8 @@ static bool dq5_layout_ui(State &ui, unsigned camera) {
                        : (file == FilePage::menu && dq5_file_scene.load(std::memory_order_relaxed))) &&
                dq5_window(s)) {
         State ui = s;
-        if (dq5_layout_ui(ui, camera))
-            paint(ui);
+        dq5_layout_ui(ui, camera);
+        paint(ui);
     } else {
         paint(s);
     }

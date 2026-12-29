@@ -1,37 +1,8 @@
 // Compile with -std=c++20 -I "$runtime/include" -I "$runtime/src/gs/gpu".
 // Exercise dialogue and the party HUD without a disc, card, window or graphics device.
 #include "../shaders/skin.hpp"
-#include "../engine/native.hpp"
 #include <cassert>
 using Ui = ps2::gs::gpu::skin::Ui;
-
-static void battleStrip() {
-    std::vector<unsigned char> bytes(0x830000);
-    bianca::detail::Game game{{bytes}};
-    auto half = [&](unsigned offset, unsigned value) {
-        bytes[offset] = value & 255;
-        bytes[offset + 1] = value >> 8;
-    };
-    constexpr unsigned first = 0x72e6b0, stride = 3 * 0xb44;
-    half(0x82d5f0, 0x7780);
-    half(0x82d5f2, 0x74);
-    assert(!game.restingCards());
-    for (unsigned i = 0; i < 4; ++i) {
-        const unsigned w = first + i * stride;
-        half(w + 0x862, 96);
-        half(w + 0x864, 96);
-        half(w + 0x86a, 1);
-        half(w + 0x86c, 40 + 112 * i);
-        half(w + 0x86e, 284);
-        assert(game.restingCards() == (2u << i) - 1);
-    }
-    half(first + 0x86e, 264);              // selected
-    half(first + stride + 0x86c, 154);     // hit
-    bytes[first + 3 * stride + 0x87f] = 1; // hidden
-    assert(game.restingCards() == 4);
-    half(0x82d5f0, 0);
-    assert(!game.restingCards());
-}
 
 static void partyGrid(bool wide, bool shadow) {
     Ui ui;
@@ -273,7 +244,6 @@ static void reveal() {
 }
 
 int main() {
-    battleStrip();
     coverage<56>();
     coverage<64>();
     coverage<128>();

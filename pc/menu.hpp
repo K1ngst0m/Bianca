@@ -43,7 +43,6 @@ struct Layout {
     static constexpr int y16(int raw, bool wide) { return wide ? raw : 56 * 16 + raw * 3 / 4; }
 };
 inline constexpr unsigned missingExpansion = 255;
-inline std::atomic<unsigned> restingCards{};
 inline std::atomic<std::uint64_t> display{};
 inline std::atomic<unsigned> request{}, pointer{};
 inline std::atomic<bool> restart{}, editing{}, hasSession{};
