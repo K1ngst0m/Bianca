@@ -181,9 +181,7 @@ struct Labels {
             auto cell=m.string(address,size,true);
             auto caption = menu(key);
             // The field command grid has only five full-width cells per column.
-            if (jp && key == 1010101) caption = "Cast";
-            if (jp && key == 1010102) caption = "Bag";
-            if (key == 1010104) caption = jp ? "Info" : "Stats";
+            if (key == 1010104) caption = "Stats";
             if (jp && key == 1010103) caption = "Look";
             if (jp && key == 1010105) caption = "Misc";
             // Two five-cell columns share a cursor gutter in combat.

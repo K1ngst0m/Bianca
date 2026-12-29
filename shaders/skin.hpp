@@ -127,6 +127,7 @@ struct Ui {
                   float &bottom) {
         const unsigned idx = (r[25] - firstMask) / 4096;
         const float width = end - x;
+        if (commandSize && idx < latin.size() && commandLabel(r, v, frame, clip, x, end, y, bottom, idx)) return;
         if (idx >= latin.size() || !latin[idx].step || bottom - y != 23.f ||
             (width != 15.75f && width != 21.0625f) || ((clip >> 32) & 2047) < 280 ||
             int((clip >> 16) & 2047) - int(clip & 2047) < 360)
@@ -161,6 +162,41 @@ struct Ui {
         y -= 2.f;
         bottom += 2.f;
         r[25] = letter.mask;
+    }
+
+    // Small command windows advance by a full Japanese cell even when
+    // the label is Latin. Keep the grid and cursor anchors, and measure
+    // each word in the same proportional face as the dialogue.
+    float commandSize = 0;
+    Row commandRows[2]{};
+    bool commandLabel(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip,
+                      float &x, float &end, float &y, float &bottom, unsigned idx) {
+        const float width = end - x;
+        if (bottom - y != 19.9375f || (width != 11.25f && width != 15.f)) return false;
+        const float scale = width / 15.f;
+        const int w = int(((clip >> 16 & 2047) + 1 - (clip & 2047)) / scale);
+        const int top = int(clip >> 32 & 2047);
+        if (!((w == 192 && top == 22) || (w == 208 && (top == 386 || top == 361)))) return false;
+        const auto &letter = latin[idx];
+        if (!letter.mask) return false;
+        const bool shadow = v.r == 40 && v.g == 40 && v.b == 40;
+        auto &prev = commandRows[shadow];
+        const float gap = (x - prev.x) / scale;
+        const bool continued = prev.frame == frame && prev.z == v.z && prev.clip == clip &&
+                               prev.y == y && gap > 0 && gap <= 21;
+        const float origin = (clip & 2047) + (shadow ? 1.125f : 0.f) * scale;
+        const float cell = w == 192 ? 80.f : 96.f;
+        const float anchor = (x - origin) / scale > cell ? cell + 32.f : 32.f;
+        const float start = continued ? prev.next : origin + anchor * scale;
+        const float advance = letter.advance * commandSize * scale;
+        prev = {frame, clip, v.z, x, y, start + advance};
+        const float size = 18.f * commandSize;
+        x = start + (advance - size * scale) * .5f;
+        end = x + size * scale;
+        y += (20.f - size) * .5f;
+        bottom = y + size + 1.f;
+        r[25] = letter.mask;
+        return true;
     }
 
     // The Arabic disc mixes two sets of digits with different bearings.
@@ -493,6 +529,9 @@ struct Ui {
         const bool es = lang == "es";
         const bool latinDisc = es || lang == "en";
         const bool translated = lang == "ja" && os::env("BIANCA_TRANSLATION") == "ds-en";
+        // Japanese command labels have five cells. The English disc
+        // uses up to seven. Other discs keep their own menu metrics.
+        commandSize = translated ? 1.125f : lang == "en" ? .96f : 0.f;
         if (!ar && !zh && lang != "ja" && !latinDisc) return false;
         std::ifstream disc(os::path(os::env("BIANCA_FONT_DISC")), std::ios::binary);
         const size_t bytes = ar ? 851872 : zh ? 714376 : (latinDisc ? 649216 : 647584);
@@ -642,7 +681,7 @@ struct Ui {
                 auto metric = lookup.find((((e.id >> 16) == 14 ? 16u : 12u) << 16) | code);
                 const bool letter = (code >= 0x8260 && code <= 0x8279) || (code >= 0x8281 && code <= 0x829a) ||
                                     (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z');
-                const bool use = tabular ? (letter || code == 0x8146) : g.group == 32;
+                const bool use = tabular ? (letter || code == 0x8146) : g.group == 32 || (commandSize && g.group == 48 && letter);
                 if (use && metric != lookup.end())
                     latin.push_back({metric->second.mask, step, metric->second.advance});
                 else if (translated && ((code >= 0x829f && code <= 0x82f1) ||
