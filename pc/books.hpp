@@ -481,6 +481,7 @@ struct Session {
 static Session session;
 void reset() {
     field::reset();
+    restingCards = 0;
     opening = false; // returning from a snapshot
     arrival = Arrival::idle;
     editing = false;
@@ -490,6 +491,7 @@ void reset() {
     request = 0;
 }
 void tick() {
+    restingCards.store(game_view().restingCards(), std::memory_order_relaxed);
     if (view().page == repair)
         return;
     auto f = frame_count();

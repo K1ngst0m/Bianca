@@ -199,6 +199,63 @@ struct Ui {
         return true;
     }
 
+    // The Japanese disc uses three full-width cells for HP and MP, even
+    // with translated labels. Other discs supply their own column metrics.
+    // Select the tabular face only in these rows, never in names or prose.
+    struct StatGlyph {
+        unsigned mask;
+        float width;
+    } stats[13]{};
+    static constexpr unsigned statCode(unsigned i) {
+        return i < 10 ? 0x824f + i : i == 10 ? 0x8267 : i == 11 ? 0x826c : 0x1004;
+    }
+    bool partyStat(uint32_t *r, const Vertex &v, uint64_t clip, unsigned code,
+                   float &x, float &end, float &y, float &bottom) const {
+        if (!stats[12].mask) return false;
+        const float w = end - x;
+        const float scale = (w == 11.25f || w == 11.4375f) ? .75f : 1.f;
+        if (scale == 1.f && w != 15.f && w != 15.3125f) return false;
+        const int width = int((((clip >> 16 & 2047) + 1) - (clip & 2047)) / scale);
+        const int top = (clip >> 32) & 2047;
+        const int height = int(clip >> 48 & 2047) + 1 - top;
+        const float shadow = v.r == 40 && v.g == 40 && v.b == 40 ? 1.5f : 0.f;
+        const float dy = y - top - shadow;
+        const bool card = width == 96 && height == 90 && top >= 228 && top <= 292 &&
+                          (dy == 21 || dy == 42 || dy == 63);
+        const bool strip = width >= 96 && width <= 336 && (width - 16) % 80 == 0 &&
+                           top == 334 && (dy == 24 || dy == 46 || dy == 68);
+        if (!card && !strip) return false;
+        const float left = float(clip & 2047) + shadow * scale;
+        const float dx = (x - left) / scale;
+        const float offset = strip ? int((dx - 8) / 80) * 80.f : 0.f;
+        const float local = dx - offset;
+        const bool level = dy == 63 || dy == 68;
+        unsigned id;
+        float center;
+        if (level && code == 0x8146) {
+            x = end;
+            return true;
+        }
+        if (code >= 0x824f && code <= 0x8258) {
+            id = code - 0x824f;
+            if (local < 30 || local > 72) return false;
+            const int column = int((local - 27) / 16);
+            center = 49.f + column * 10.f;
+        } else if (code == 0x8267 || code == 0x826c || (level && code == 0x1004)) {
+            id = code == 0x8267 ? 10 : code == 0x826c ? 11 : 12;
+            center = 25.f;
+        } else return false;
+        const auto glyph = stats[id];
+        if (!glyph.mask) return false;
+        const float size = glyph.width * 1.125f;
+        x = left + (offset + center - size * .5f) * scale;
+        end = x + size * scale;
+        y -= 1.25f;
+        bottom = y + 22.5f;
+        r[25] = glyph.mask;
+        return true;
+    }
+
     // The Arabic disc mixes two sets of digits with different bearings.
     // Use the same baseline for both sets, without reflowing Arabic runs.
     struct Figure {
@@ -500,8 +557,9 @@ struct Ui {
             end = x;
             return;
         }
-        const bool positioned = idx < figures.size() && idx < latin.size() &&
-                                compact(r, v, frame, clip, x, end, y, bottom, idx);
+        const bool positioned = (idx < codes.size() && partyStat(r, v, clip, codes[idx], x, end, y, bottom)) ||
+                                (idx < figures.size() && idx < latin.size() &&
+                                 compact(r, v, frame, clip, x, end, y, bottom, idx));
         if (!positioned && idx < arabicWidths.size() && arabicWidths[idx] > 0) {
             end = x + (end - x) * arabicWidths[idx];
             // The shared em includes space for hamza above and dots below.
@@ -715,6 +773,14 @@ struct Ui {
             mask = it->second;
             return true;
         };
+        if (lang == "ja") {
+            for (unsigned i = 0; i < std::size(stats); ++i) {
+                auto hit = lookup.find((9u << 16) | statCode(i));
+                if (hit == lookup.end()) break;
+                stats[i] = {hit->second.mask, hit->second.advance};
+                if (!resolve(stats[i].mask)) return false;
+            }
+        }
         for (auto &letter : latin)
             if (letter.advance && !resolve(letter.mask)) return false;
         for (auto &mask : kana) {

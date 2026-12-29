@@ -1,8 +1,80 @@
 // Compile with -std=c++20 -I "$runtime/include" -I "$runtime/src/gs/gpu".
-// Exercise English dialogue and the Arabic HUD grid without a disc, card, window or graphics device.
+// Exercise dialogue and the party HUD without a disc, card, window or graphics device.
 #include "../shaders/skin.hpp"
+#include "../engine/native.hpp"
 #include <cassert>
 using Ui = ps2::gs::gpu::skin::Ui;
+
+static void battleStrip() {
+    std::vector<unsigned char> bytes(0x830000);
+    bianca::detail::Game game{{bytes}};
+    auto half = [&](unsigned offset, unsigned value) {
+        bytes[offset] = value & 255;
+        bytes[offset + 1] = value >> 8;
+    };
+    constexpr unsigned first = 0x72e6b0, stride = 3 * 0xb44;
+    half(0x82d5f0, 0x7780);
+    half(0x82d5f2, 0x74);
+    assert(!game.restingCards());
+    for (unsigned i = 0; i < 4; ++i) {
+        const unsigned w = first + i * stride;
+        half(w + 0x862, 96);
+        half(w + 0x864, 96);
+        half(w + 0x86a, 1);
+        half(w + 0x86c, 40 + 112 * i);
+        half(w + 0x86e, 284);
+        assert(game.restingCards() == (2u << i) - 1);
+    }
+    half(first + 0x86e, 264);              // selected
+    half(first + stride + 0x86c, 154);     // hit
+    bytes[first + 3 * stride + 0x87f] = 1; // hidden
+    assert(game.restingCards() == 4);
+    half(0x82d5f0, 0);
+    assert(!game.restingCards());
+}
+
+static void partyGrid(bool wide, bool shadow) {
+    Ui ui;
+    const float scale = wide ? .75f : 1.f;
+    const float offset = shadow ? 1.5f : 0.f;
+    auto draw = [&](int slot, unsigned code, float dx, int dy, bool expected) {
+        const int top = slot < 0 ? 238 : 334;
+        const int w = slot < 0 ? 96 : 336;
+        const int h = slot < 0 ? 90 : 98;
+        const float base = slot < 0 ? 0.f : 80.f * slot;
+        const auto clip = 28 | uint64_t(27 + w * scale) << 16 | uint64_t(top) << 32 | uint64_t(top + h - 1) << 48;
+        float x = 28 + (base + dx + offset) * scale, y = float(top + dy) + offset;
+        float end = x + (code == 0x1004 ? (wide ? 11.4375f : 15.3125f) : 15 * scale);
+        float bottom = y + 19.9375f;
+        ps2::gs::Vertex v{};
+        v.r = v.g = v.b = shadow ? 40 : 128;
+        uint32_t record[28]{};
+        const bool ok = ui.partyStat(record, v, clip, code, x, end, y, bottom);
+        assert(ok == expected);
+        if (ok && code == 0x8146) assert(x == end);
+        else if (ok) {
+            assert(bottom - y == 22.5f && y + 1.25f == top + dy + offset);
+            assert(Ui::statCode(record[25] - 1) == code);
+        }
+        return ((x + end) * .5f - 28) / scale - offset - base;
+    };
+    // Never reinterpret the already compact HP and MP in a patched edition.
+    draw(0, 0x8250, 35, 24, false);
+    for (unsigned i = 0; i < std::size(ui.stats); ++i) ui.stats[i] = {i + 1, 8.25f};
+    for (int slot = -1; slot < 4; ++slot) {
+        const int row = slot < 0 ? 21 : 24;
+        const int pitch = slot < 0 ? 21 : 22;
+        draw(slot, 0x8251, 35, 0, false);
+        draw(slot, 0x8146, 37, row + 2 * pitch, true);
+        assert(draw(slot, 0x8267, 18, row, true) == draw(slot, 0x1004, 16, row + 2 * pitch, true));
+        for (int col = 0; col < 3; ++col) {
+            const float center = draw(slot, 0x8250, 35 + 16 * col, row, true);
+            assert(center == 49 + 10 * col);
+            assert(draw(slot, 0x824f, 34 + 16 * col, row + pitch, true) == center);
+            if (col) assert(draw(slot, 0x8258, 35 + 16 * col, row + 2 * pitch, true) == center);
+        }
+    }
+}
 
 static void englishDialogue(bool wide) {
     Ui ui;
@@ -173,6 +245,7 @@ static void reveal() {
 }
 
 int main() {
+    battleStrip();
     coverage<56>();
     coverage<64>();
     coverage<128>();
@@ -182,6 +255,7 @@ int main() {
     englishDialogue(true);
     for (bool wide : {false, true}) {
         for (bool shadow : {false, true}) {
+            partyGrid(wide, shadow);
             arabicMenus(wide, shadow);
             const float scale = wide ? .75f : 1.f;
             const float offset = shadow ? 1.5f : 0.f;

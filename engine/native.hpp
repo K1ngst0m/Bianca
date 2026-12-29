@@ -24,6 +24,21 @@ struct Game {
         }
     }
 
+    // The first window in each three-window battle group is a status
+    // panel. Only join neighbors at rest. The other windows belong to
+    // effects and commands, even when they have the same width.
+    unsigned restingCards() const {
+        if (scene() != Scene::battle) return 0;
+        unsigned mask = 0;
+        for (unsigned i = 0; i < 4; ++i) {
+            const unsigned w = 0x72e6b0 + i * 3 * 0xb44;
+            if (m.half(w + 0x86a) && !m.bytes[w + 0x87f] && m.half(w + 0x862) == 96 &&
+                m.half(w + 0x864) == 96 && m.half(w + 0x86c) == 40 + 112 * i && m.half(w + 0x86e) == 284)
+                mask |= 1u << i;
+        }
+        return mask;
+    }
+
     struct Reveal {
         unsigned state, length;
         float pen;
