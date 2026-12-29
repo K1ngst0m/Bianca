@@ -836,13 +836,28 @@ static void localTranslation() {
     auto bank = bytes+0x7633c0;
     std::memset(bank,'a',18);
     std::memcpy(bank+20,"a\0b",3);
+    auto subjects = bytes + 0x6dba08;
+    std::memset(subjects, 'a', 14);
+    std::memcpy(subjects + 16, "%s123456", 8);
+    std::memcpy(subjects + 32, "%s12", 4);
+    std::memcpy(subjects + 40, "%s12345678901234", 16);
+    auto original = std::vector<unsigned char>(subjects, subjects + 64);
     edits.update(bytes,true,[](unsigned) { return std::string{}; }, {}, {}, {},
                  [](unsigned) { return std::string("ok"); });
+    assert(!std::memcmp(subjects, "The enemy are", 14));
+    assert(!std::memcmp(subjects + 32, "%s is", 6));
+    assert(!std::memcmp(subjects + 40, "%s defeated", 11));
     assert(!std::memcmp(bank,"Ok",2));
     assert(std::all_of(bank+2,bank+20,[](auto c) { return c == 0; }));
     assert(!std::memcmp(bank+20,"a\0b",3));
     edits.restore(bytes);
     assert(std::all_of(bank,bank+18,[](auto c) { return c == 'a'; }));
+    assert(std::equal(original.begin(), original.end(), subjects));
+    subjects[32] = 'x';
+    edits.update(bytes,true,[](unsigned) { return std::string{}; }, {}, {}, {},
+                 [](unsigned) { return std::string{}; });
+    assert(subjects[0] == 'a' && subjects[16 + 2] == '1' && subjects[40 + 2] == '1');
+    edits.restore(bytes);
     Library lib;
     Glyph g{};
     g.code = 0x00e9;

@@ -173,6 +173,20 @@ struct Labels {
         }
         // Preserve the type and count of the native numeric substitutions.
         if (jp) {
+            // The victory announcement is assembled outside the battle
+            // table. Keep the three subjects and their shared suffix in
+            // sync. Only the native formatter supplies the monster name.
+            auto subject = [&](unsigned start, unsigned size, unsigned length) {
+                auto value = m.string(start,size,true);
+                return value.size() == length && value.starts_with("%s");
+            };
+            if (m.string(0x6dba08,16,true).size() == 14 && subject(0x6dba18,16,8) &&
+                subject(0x6dba28,8,4) && subject(0x6dba30,24,16)) {
+                put(0x6dba08,16,"The enemy are",false);
+                put(0x6dba18,16,"%s and co. are",false);
+                put(0x6dba28,8,"%s is",false);
+                put(0x6dba30,24,"%s defeated.",true);
+            }
             put(0x6dbb18,24,"Each member earns",true);
             put(0x6dbb30,32,"%d XP!",false);
             put(0x6dbb50,32,"Found %d gold!",false);
