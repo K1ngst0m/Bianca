@@ -754,7 +754,106 @@ static void ballroom() {
     assert(!unknown.fit && actor(17143) == bride && actor(29125) == hero);
 }
 
+static void localTranslation() {
+    using namespace companions::story;
+    constexpr Range ranges[]{
+#include "../pc/story_ranges.inc"
+    };
+    unsigned next = 0;
+    for (auto r : ranges) {
+        assert(r.first >= next && r.count && r.target);
+        next = r.first + r.count;
+        assert(target(r.first) == r.target && target(next-1) == r.target + r.count-1);
+    }
+    assert(!target(0) && !target(next));
+    Words words;
+    words.table[1] = "unchanged";
+    std::istringstream truncated("B5WORDS1");
+    assert(!words.read(truncated) && words.table.at(1) == "unchanged");
+    auto render = [](std::string body, std::string_view native = "", unsigned id = 0) {
+        return Words::format("@a@b"+body+"@c0@", native, true, 2, false, id);
+    };
+    assert(render("A, B.") == "A\x81\x41 B\x81\x44");
+    assert(render("%a001230") == "@\x8d\xc8@");
+    assert(render("%a001260").empty());
+    assert(render("%H0860%Xone%Ymany%Z") == "many");
+    assert(render("%O0960%Xone%Ytwo%Z") == "two");
+    assert(render("%H0860%Xbroken").empty());
+    assert(render("A", "@SE1@").empty() && render("A@W2@").empty());
+    assert(render("%a040100", "@W2@", 1000050) == "@W2@");
+    assert(render("%a040100", "@W1@", 1000050).empty());
+    assert(render("%a040100", "@W2@", 1).empty());
+    assert(render("%a000180 / %a020100", "@W3@ @W2@", 1000051) == "@W3@ / @W2@");
+    assert(render("ok", "\x81\x40").size() == 2);
+    assert(render(std::string(1000, 'q')).empty());
+
+    // A translation can only replace a normal message. Keep the native
+    // directory intact and refuse to overwrite unrelated memory.
+    std::vector<unsigned char> ram(0x2000000);
+    auto *bytes = ram.data();
+    constexpr unsigned row = 0x500000, text = row + 32;
+    unsigned directory[] = {5,1,text};
+    std::memcpy(bytes+row,directory,sizeof directory);
+    std::memcpy(bytes+text,"test",5);
+    auto sample = [&](std::string result) {
+        return bianca::detail::translation::message(bytes,row,
+            [&](unsigned id, std::string_view original, unsigned, bool) {
+                assert(id == 5 && original == "test");
+                return result;
+            });
+    };
+    assert(sample("") == row && sample(std::string(901,'!')) == row);
+    constexpr unsigned slot = 0x80000 + 5*1024;
+    bytes[slot+100] = 1;
+    assert(sample("new") == row);
+    bytes[slot+100] = 0;
+    assert(sample("new") == slot+16);
+    assert(!std::memcmp(bytes+slot+32,"new",4) && !std::memcmp(bytes+row,directory,sizeof directory));
+    assert(!std::memcmp(bytes+text,"test",5));
+    bianca::detail::translation::Labels edits;
+    edits.changes = {{text,"old","test"},{text+8,"lost","test"}};
+    edits.restore(bytes);
+    assert(!std::memcmp(bytes+text,"old",3) && !bytes[text+8] && edits.changes.empty());
+    unsigned limit = 0;
+    for (auto rule : combat) {
+        assert(rule.index >= limit && rule.index < 511);
+        assert(rule.slot <= 5 && rule.other <= 5);
+        limit = rule.index + 1;
+    }
+    assert(action({0,0,10,1}, "@a@b%0%a020010 runs!@c0@") == "@W1@ runs!");
+    assert(action({0,0,10,1}, "@a@b%a020020@c0@").empty());
+    assert(action({0,0,10,1}, "@a@b@W1@@c0@").empty());
+    auto put = [&](unsigned at, unsigned value) { std::memcpy(bytes+at,&value,4); };
+    put(0x7047b4,0x7493c0);
+    put(0x7493c0,0x41525043);
+    put(0x7047c4,0x74e1b0);
+    put(0x7047d0,0x7526c0);
+    put(0x7526c0,0x52504d49);
+    put(0x7047d8,0x75c960);
+    put(0x7047d4,0x7526e0);
+    put(0x762fc0,20u<<16);
+    put(0x762fc4,40);
+    auto bank = bytes+0x7633c0;
+    std::memset(bank,'a',18);
+    std::memcpy(bank+20,"a\0b",3);
+    edits.update(bytes,true,[](unsigned) { return std::string{}; }, {}, {}, {},
+                 [](unsigned) { return std::string("ok"); });
+    assert(!std::memcmp(bank,"Ok",2));
+    assert(std::all_of(bank+2,bank+20,[](auto c) { return c == 0; }));
+    assert(!std::memcmp(bank+20,"a\0b",3));
+    edits.restore(bytes);
+    assert(std::all_of(bank,bank+18,[](auto c) { return c == 'a'; }));
+    Library lib;
+    Glyph g{};
+    g.code = 0x00e9;
+    g.sjis = '?';
+    assert(lib.spanishCell(g) == '?');
+    lib.spanish = true;
+    assert(lib.spanishCell(g) == '$');
+}
+
 int main() {
+    localTranslation();
     ballroom();
     reactionKeys();
     storyChoice();

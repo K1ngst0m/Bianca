@@ -8,7 +8,7 @@ A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.
 
 For RecompLauncher, import the extracted folder under Bring Your Games. Select
-the Japanese, Chinese, Arabic or English v1.2 DQ disc and choose Set Up, then Play.
+the Japanese, Chinese, Arabic, Spanish v1.0.2 or English v1.2 DQ disc and choose Set Up, then Play.
 Use Game Settings for HD, Retro, widescreen, CRT filters and mods. Setup works
 offline. No extra compiler, WSL, account or BIOS is needed.
 
@@ -20,7 +20,12 @@ adventure. Earlier visits and special chests may be missing.
 Optional DS content
 Open dq5.exe and choose both games, or drop your DS file on dq5.exe later.
 Use your own US or Japanese .nds or a .7z containing one game. The US version
-includes English and Japanese. The Japanese version includes Japanese.
+includes English, Spanish and Japanese. The Japanese version includes Japanese.
+Spanish PS2 players can use the US game for Spanish Party Chat and extra scenes.
+For translated dialogue and names on Japanese or English PS2 discs, import a US
+game, then pick Translation > DS English in RecompLauncher or launch with
+--translation ds-en. Some menus, branches and unmatched messages keep disc text.
+Omit the option to return to disc text. Your card stays with the PS2 disc.
 In RecompLauncher, open Game Settings, select your PS2 disc and click Next.
 Choose your DS copy under Add-ons. To preload the art for offline setup,
 run this command from the player folder first
@@ -51,7 +56,7 @@ Add each language once with Game Settings > Change > Set Up or repeat
 Standalone commands
   .\dq5.exe --list-languages
   .\dq5.exe --language en
-Choose ja (Japanese), zh (Chinese), en (English) or ar (Arabic). Use F1 > Language,
+Choose ja (Japanese), zh (Chinese), en (English), ar (Arabic) or es (Spanish). Use F1 > Language,
 Left/Right and Enter to remember the next language or Esc to cancel.
 Save normally before you quit. Restart to switch. Each uses a separate card.
 For an uninstalled language, confirm in F1 and open dq5.exe again to pick a disc.
@@ -61,8 +66,8 @@ Experimental card copy, only into a language with no card or backups yet
 Confirm the name warning first. Without a desktop dialog, add --accept-name-loss.
 Quit and back up both profiles first. This copies the entire card once. It never
 syncs progress or snapshots. Save to a new slot. Names may be unreadable or
-truncated. Use --kana with English and Japanese installed to fill missing kana
-in English. Turn off mods first. Allow room for one extra ISO.
+truncated. Use --kana with Japanese installed to fill missing kana
+in English or Spanish. Turn off mods first. Allow room for one extra ISO.
 
 Open F1 > Boosts, then use Left or Right. EXP and Gold apply to battle
 rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
@@ -167,7 +172,7 @@ Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
 Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
 placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
 Open Mods Folder on the game page, put exact-size replacements at their original
-paths under ja/DATA, zh/DATA, en/DATA or ar/DATA. Enable local replacements. Use --mods
+paths under ja/DATA, zh/DATA, en/DATA, ar/DATA or es/DATA. Enable local replacements. Use --mods
 for that directory or --mod DIR for a different parent of DATA/. Mod sets use
 separate cards. Use the same mod options for card operations. Switch mods off or
 omit the flag to recover the original game and card. The original ISO is never

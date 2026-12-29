@@ -6,7 +6,7 @@
 
 Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
-Use the original Japanese disc or a supported English v1.2 DQ, Chinese or Arabic translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
+Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic or [Spanish v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
 ## Download the player
 
@@ -38,7 +38,16 @@ While exploring, press **G** or choose **Settings → Quick saves → Journey lo
 
 ## Optional DS content
 
-You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. The US game supplies English and Japanese, the Japanese game supplies Japanese. Bianca uses Japanese with the Japanese PS2 edition and English elsewhere when available. You only need one PS2 disc.
+You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. One PS2 disc is enough. Apply the Spanish patch to the original Japanese PS2 image before setup.
+
+| Your PS2 disc | Japanese DS game | US DS game |
+| --- | --- | --- |
+| Japanese | Japanese | Japanese or DS English |
+| English v1.2 DQ | Japanese additions | English additions or DS English |
+| Spanish v1.0.2 | Japanese additions | Spanish additions |
+| Chinese or Arabic | Japanese additions | English additions |
+
+With no cartridge, the disc translation works on its own. The US cartridge lacks one Spanish reply, which uses English. Local text packs can translate the additions for Chinese and Arabic.
 
 Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
 
@@ -53,6 +62,17 @@ Choose **New adventure → Classic** for the original story or **Remaster** for 
 Both games stay on your device. The first import downloads two small, verified model files from [Bianca-Assets](https://github.com/K1ngst0m/Bianca-Assets/tree/122ff6f9517a05d748b8435eb4e322fa28bd7cae). For offline setup, extract [this art archive](https://github.com/K1ngst0m/Bianca-Assets/archive/122ff6f9517a05d748b8435eb4e322fa28bd7cae.zip) and point `--art` at its root. For offline art in RecompLauncher, run `./dq5 --data="recompdata" --offline --art="Bianca-Assets"` from the extracted player folder before Set Up. Use `dq5.exe` on Windows. No Python is needed.
 
 **Keep your saves.** Back up the data folder before an upgrade. If the expansion is missing or damaged, reimport the DS game into the same data folder. Existing expanded logs stay protected. Classic logs remain playable. Translation authors can add [Chinese or Arabic companion text](docs/companion-text.md).
+
+### DS English
+
+Import your US cartridge once with this build, then choose **Translation → DS English** in RecompLauncher or launch with one of these commands. On Windows use `dq5.exe`.
+
+```sh
+./dq5 --language ja --translation ds-en
+./dq5 --language en --translation ds-en
+```
+
+The option reads matched story dialogue, names, items, spells and menu labels from your local DS data. It works with Classic and Remaster. Some system messages, PS2-specific scenes, unverified branches and labels that do not fit keep the disc text. On a Japanese disc you will still see Japanese in those cases. Existing names and saves stay with the selected PS2 disc. Choose **Disc text** or omit the flag to return to its translation.
 
 ## Play through RecompLauncher
 
@@ -86,7 +106,7 @@ Keep the same data folder when upgrading. Quit, back it up and run `./dq5 --prep
 ./dq5 --language en
 ```
 
-- Use `ja` for Japanese, `zh` for Chinese or `en` for English. New builds also accept `ar` for Arabic. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
+- Use `ja` for Japanese, `zh` for Chinese, `en` for English, `ar` for Arabic or `es` for Spanish. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
 - In **F1 → Language**, use Left or Right, then Enter to choose the next launch. Esc cancels before confirmation. Save at a church and quit normally. Your running session stays open until you quit. On Windows, confirming a missing language prompts for its disc next time you double-click `dq5.exe`.
 - In RecompLauncher, choose **Language → Last used (F1)** or pin a language in Game Settings. A pinned language takes precedence over F1.
 
@@ -101,7 +121,7 @@ Every language has its own card, mods and quick saves. Always keep a backup. To 
 
 Import is experimental. Confirm the warning about missing characters before copying. For unattended imports only, add `--accept-name-loss`. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Keep snapshots with the disc and profile that made them.
 
-Optional **Japanese names in English** (`--kana`) uses your installed Japanese disc to fill missing kana in the English font. It keeps the English card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
+Optional **Japanese names in English or Spanish** (`--kana`) uses your installed Japanese disc to fill missing kana in the selected font. It keeps the selected card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
 
 ### Local language packs
 

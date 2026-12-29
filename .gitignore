@@ -41,3 +41,6 @@ __pycache__/
 *.bmodel.sha256
 *.glb
 *.7z
+
+*.bwords
+*.bwords.sha256

@@ -27,7 +27,7 @@ class Window : public Input {
             st8(a, 0);
             return;
         }
-        static const bool english = os::env("DQ5_LANGUAGE") == "en";
+        static const bool english = (os::env("DQ5_LANGUAGE") == "en" || os::env("DQ5_LANGUAGE") == "es");
         for (unsigned char c : text)
             st8(a++, english && c == ' ' ? 0xaf : c);
         st8(a, 0);

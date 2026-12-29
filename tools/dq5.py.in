@@ -259,7 +259,7 @@ def main():
     aspect = p.add_mutually_exclusive_group()
     aspect.add_argument("--compat", action="store_true", help="start in original 4:3")
     aspect.add_argument("--experimental-wide", "--wide", action="store_true",
-                   help="widen verified cameras (field, overworld and battle in ja, zh, en and ar)")
+                   help="widen verified cameras (field, overworld and battle in ja, zh, en, ar and es)")
     p.add_argument("--fullscreen", action="store_true")
     filters = p.add_mutually_exclusive_group()
     filters.add_argument("--crt", action="store_true", help="enable CRT-Hyllian or the custom template")
@@ -432,6 +432,10 @@ def main():
         # A private save profile still uses the installed cartridge and rigs.
         env["BIANCA_LOG_DISC"] = str(disc)
         env["BIANCA_COMPANIONS"] = str(WORK / "companions")
+        if env.get("BIANCA_TRANSLATION") == "ds-en":
+            if lang not in ("ja", "en") or not (WORK / "companions/en.bwords").is_file():
+                p.error("DS English requires a Japanese or English disc and a US cartridge import")
+            env["BIANCA_DS"] = str(WORK / "companions/en.bchat")
         env["BIANCA_COMPANION_FONT"] = str(WORK / "hd-ui/companions.bft")
         env["BIANCA_COMPANION_TEXT"] = str(WORK / "languages")
         env["DQ5_LANGUAGE"] = lang

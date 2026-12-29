@@ -69,7 +69,7 @@ const Edition &identify(const string &hash) {
     for (const auto &ed : editions)
         if (hash == ed.hash)
             return ed;
-    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch, English v1.2 DQ or Arabic patch.");
+    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch, English v1.2 DQ, Arabic patch or Spanish v1.0.2.");
 }
 
 #ifndef _WIN32
@@ -233,7 +233,7 @@ int main(int argc, char **argv) try {
             listLanguages = true;
         else if (arg == "--language" || arg.starts_with("--language=")) {
             if (!language.empty() || (arg == "--language" && i + 1 == argc))
-                throw runtime_error("Specify --language ja, zh, en or ar once.");
+                throw runtime_error("Specify --language ja, zh, en, ar or es once.");
             language = arg == "--language" ? string(argv[++i]) : arg.substr(11);
             if (!packId(language)) byLanguage(language);
         } else if (arg == "--prepare")
@@ -248,14 +248,14 @@ int main(int argc, char **argv) try {
             data = fromText(argv[++i]);
         else if (arg == "--help") {
             cout << "dq5 --list-languages [--data=DIR]\n"
-                    "dq5 --language ja|zh|en|ar|x-ID [--kana] (remember language for next launch)\n"
+                    "dq5 --language ja|zh|en|ar|es|x-ID [--kana] (remember language for next launch)\n"
                     "dq5 [--language ID] --export-progress NEW_DIR | --import-progress DIR\n"
                     "dq5 --language TARGET --import-card-from SOURCE [--accept-name-loss] (empty target only)\n"
                     "dq5 --prepare [--game=DISC] [--ds=FILE] [--data=DIR] (omit DISC to reuse your copy)\n"
                     "dq5 --import-ds [FILE.nds|FILE.7z] [--art=DIR] [--offline] [--data=DIR]\n"
                     "dq5 --art=DIR [--data=DIR] (install verified local companion art)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
-                    "[--font-style hd|ds] [--fps 60|30] [--fullscreen] [--r3-speed]\n"
+                    "[--translation original|ds-en] [--font-style hd|ds] [--fps 60|30] [--fullscreen] [--r3-speed]\n"
                  << "    [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
@@ -527,9 +527,9 @@ int main(int argc, char **argv) try {
         save = save / "packs" / language;
         profile = profile / "packs" / language;
     }
-    if (kana && ed.lang == "en") {
+    if (kana && (ed.lang == "en" || ed.lang == "es")) {
         if (!mod.empty()) throw runtime_error("Turn off Mods and language packs or disable --kana.");
-        withKana(disc, library);
+        withKana(disc, library, ed);
         profile /= "kana";
     }
     if (!mod.empty()) {
@@ -577,7 +577,7 @@ int main(int argc, char **argv) try {
             throw runtime_error("Finished the interrupted transfer. No further import was performed.");
         if (!transfer.empty()) {
             auto records = snapshots::open(data, ed.lang, profile, library.build);
-            moving.expansion = !extras::Install(game, cache, root).select(ed.lang == "ja").empty();
+            moving.expansion = !extras::Install(game, cache, root).select(ed.lang).empty();
             if (exporting) moving.pack(transfer, records);
             else moving.unpack(transfer, records);
             return 0;
@@ -590,7 +590,7 @@ int main(int argc, char **argv) try {
         if (journey::occupied(source / ".incoming-progress"))
             throw runtime_error("Finish the source profile transfer before copying its card.");
         if (fs::exists(source / "expanded-logs") && !fs::is_empty(source / "expanded-logs") &&
-            extras::Install(game, cache, root).select(ed.lang == "ja").empty())
+            extras::Install(game, cache, root).select(ed.lang).empty())
             throw runtime_error("Install DS content before copying this card.");
         const string warning = "Copy all adventure logs from " + importFrom + " to " + language +
             "? Names may have missing characters or be cut short. Location names may be unreadable. "
@@ -704,7 +704,15 @@ int main(int argc, char **argv) try {
     put("DQ5_LANGUAGE", language);
     put("DQ5_LANGUAGES", menu);
     put("DQ5_LANGUAGE_FILE", library.choice());
-    const auto script = extras::Install(game, cache, root).select(ed.lang == "ja");
+    const bool dsEnglish = session.get("--translation").value == "ds-en";
+    auto companions = extras::Install(game, cache, root);
+    if (dsEnglish && ed.lang != "ja" && ed.lang != "en")
+        throw runtime_error("DS English requires the Japanese or English PS2 edition.");
+    if (dsEnglish && !companions.hasEnglish())
+        throw runtime_error("Import your US DS game again to enable DS English.");
+    const auto script = companions.select(dsEnglish ? "en" : ed.lang);
+    if (dsEnglish && script.empty())
+        throw runtime_error("Repair DS content before selecting DS English.");
     deskMenu.list(canMods,session.model,initialModel.empty(),resource,!script.empty());
     if(result.empty()) unsetenv("BIANCA_RESULT");
     else put("BIANCA_RESULT",result);

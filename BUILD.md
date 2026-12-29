@@ -49,7 +49,7 @@ Use [the player guide](PLAY.md#optional-ds-content) for the portable builds. In 
 ./dq5
 ```
 
-Use `--art=DIR --offline` with a [local art checkout](PLAY.md#optional-ds-content) to avoid an art download. Add either version once. The Japanese cartridge supplies Japanese and the US cartridge supplies English and Japanese. All four PS2 editions use the same built-in response map. A Japanese PS2 disc is only required to play the Japanese PS2 edition. [Chinese and Arabic text packs](docs/companion-text.md) can override individual pages.
+Use `--art=DIR --offline` with a [local art checkout](PLAY.md#optional-ds-content) to avoid an art download. Add either version once. The Japanese cartridge supplies Japanese and the US cartridge supplies English, Spanish and Japanese. Use `./dq5 --translation ds-en` with a Japanese or English PS2 disc to try [DS English](PLAY.md#ds-english). All five PS2 editions use the same built-in response map. A Japanese PS2 disc is only required to play the Japanese PS2 edition. [Chinese and Arabic text packs](docs/companion-text.md) can override individual pages.
 
 Choose **New adventure** to pick a story for that log. **Classic** keeps the PS2 story. **Remaster** adds Party Chat and extra scenes from the DS edition. Both keep the PC display and gameplay options. You can cancel before naming the hero. Once saved, the choice stays with that adventure, including copies.
 

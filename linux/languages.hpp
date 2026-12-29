@@ -4,7 +4,7 @@
 const Edition &byLanguage(const string &id) {
     for (const auto &ed : editions)
         if (id == ed.lang) return ed;
-    throw runtime_error("Unknown language. Choose ja, zh, en or ar.");
+    throw runtime_error("Unknown language. Choose ja, zh, en, ar or es.");
 }
 
 void noLink(const Path &p) {
@@ -161,8 +161,8 @@ map<string, const Edition *> discoverPacks(const Path &folder) {
 }
 
 #include "kana.hpp"
-void withKana(Path &disc, const Library &library) {
-    const auto &ja = byLanguage("ja"), &en = byLanguage("en");
+void withKana(Path &disc, const Library &library, const Edition &en) {
+    const auto &ja = byLanguage("ja");
     if (!library.ready(ja)) throw runtime_error("Install Japanese first or turn off --kana.");
     const auto japanese = library.slot(ja) / "disc.iso";
     if (hashFile(japanese) != ja.hash || hashFile(disc) != en.hash)

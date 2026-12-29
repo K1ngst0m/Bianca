@@ -99,11 +99,11 @@ inline void textOverlays(const string &language, const Path &iso, const Path &di
 }
 
 inline void bindGame(const Path &gen, const Path &rewardsHeader, const string &disc, const string &elf) {
-    bool known = false;
-#define EDITION(lang, title, digest, program, sector, size) known |= disc == digest && elf == program;
+    string language;
+#define EDITION(lang, title, digest, program, sector, size) if (disc == digest && elf == program) language = lang;
 #include "editions.inc"
 #undef EDITION
-    if (!known)
+    if (language.empty())
         throw runtime_error("Invalid disc and boot program pair");
     // Reject mixed or previously bound input before editing any units.
     vector<pair<Path, string>> pending;
@@ -140,6 +140,12 @@ inline void bindGame(const Path &gen, const Path &rewardsHeader, const string &d
         }
         stage(path, declaration + "\n" + text);
     };
+    // Return a transient row to the native message interpreter. Do not
+    // rewrite the original directory or change any command destinations.
+    if (language == "ja" || language == "en")
+        bindUnit("unit_006B.cpp", "extern \"C\" unsigned dq5_words(unsigned char *, unsigned);",
+             {{"L_0062E2EC:", R"(L_0062E2EC:
+    if (c.r[2].d[0]) set32(c.r[16], dq5_words(PS2_RAM, c.r[16].w[0]));)"}});
     bindUnit("unit_0041.cpp", "extern \"C\" bool dq5_resident(unsigned char *, unsigned *);",
              {{"L_00586760:", R"(L_00586760:
     {

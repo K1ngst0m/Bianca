@@ -184,7 +184,7 @@ def cell(label, code, lang, group):
     else:
         weight = "Medium" if lang == "en" and group == 32 else "Regular"
         family = "NotoSansCJK"
-        if label.isascii():
+        if label.isascii() or (lang == "en" and label in SPANISH.values()):
             family = "NotoSansMono" if lang == "en" and group == 48 else "NotoSans"
         ink = Image.new("L", (800, 540))
         ImageDraw.Draw(ink).text(
@@ -242,19 +242,33 @@ COMMANDS = (
 )
 
 
+# The Spanish patch reassigns 16 single-byte cells in both text tables.
+SPANISH = dict(zip([*range(0xb1, 0xbf), 0xc0, 0xc1],
+                    "\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc\u00bf\u00a1"
+                    "\u00c1\u00c9\u00cd\u00d3\u00da\u00d1\u00dc", strict=True))
+SPANISH_COMMANDS = (
+    "Continuar aventura", "Elegir partida", "Nueva aventura", "Gestionar partidas",
+    "Ajustes", "Salir del juego", "Cargando...", "Guardando...", "Borrar una aventura",
+    "No hay espacio", "Error de copia. No se ha borrado nada.", "Nombre del h\u00e9roe",
+    "Elige d\u00f3nde guardar", "Leyendo partidas...", "No hay partidas", "Error de lectura",
+    "Borrando...", "Partida guardada", "Partida borrada", "Continuar la partida ", "0123456789",
+    "\u00bfQu\u00e9 aventura quieres continuar?", "\u00bfQu\u00e9 partida quieres borrar?",
+)
+
+
 def menu_labels():
-    for texts, label in zip(COMMANDS, arabic.COMMANDS, strict=True):
-        yield (*texts, label)
+    for texts, label, es in zip(COMMANDS, arabic.COMMANDS, SPANISH_COMMANDS, strict=True):
+        yield (*texts, label, es)
     alphabet = "".join(map(chr, range(32, 127)))
-    yield (alphabet,) * 4
+    yield (alphabet,) * 5
     path = Path(__file__).resolve().parents[1] / "pc/words.hpp"
     for line in path.read_text(encoding="ascii").splitlines():
         if line.startswith("BIANCA_LABEL("):
             row = json.loads("[" + line.split(",", 1)[1][:-1] + "]")
-            if len(row) != 3 or not all(0 < len(s) < 128 for s in row):
+            if len(row) != 4 or not all(0 < len(s) < 128 for s in row):
                 raise ValueError(line)
             key = line.split("(", 1)[1].split(",", 1)[0]
-            yield (*row, arabic.SETTINGS[key])
+            yield (*row[:3], arabic.SETTINGS[key], row[3])
 
 
 def button_masks():
@@ -309,43 +323,48 @@ def english_dialogue():
     # with the pen centred on its advance, not its ink bounding box.
     font = face("NotoSans", "Medium")
     side = round(font.size * 1.125)
-    for code, text in characters("en"):
-        char = glyph("en", code, text, 32)
-        if len(char) != 1 or not (char.isascii() or char in "\u2018\u2019\u201c\u201d\u2026") or not char.strip():
+    for code, text in [*characters("en"), *((0x10000 + k, v) for k, v in SPANISH.items())]:
+        char = text if code > 65535 else glyph("en", code, text, 32)
+        if len(char) != 1 or not (code > 65535 or char.isascii() or char in "\u2018\u2019\u201c\u201d\u2026") or not char.strip():
             continue
         mask = Image.new("L", (side, side))
         ImageDraw.Draw(mask).text(
             (side / 2, side / 2 + font.size * 0.28), char, font=font, anchor="ms", fill=255
         )
         advance = font.getlength(char) * 16 / font.size
-        yield (12 << 16) | code, mask.resize((128, 128), Image.Resampling.LANCZOS), advance
+        yield ((16 if code > 65535 else 12) << 16) | (code & 65535), mask.resize((128, 128), Image.Resampling.LANCZOS), advance
 
 
 def command_glyphs():
     yield from english_dialogue()
+    for code, char in SPANISH.items():
+        for style, group in ((14, 32), (15, 48)):
+            ink = menu_cell(char, True) if group == 48 else cell(char, code, "en", group)
+            yield (style << 16) | code, ink, 15.25
     yield from button_masks()
     labels = list(menu_labels())
     yield from arabic.command_masks(texts[3] for texts in labels)
     yield from arabic.game_masks()
     yield from arabic.numeric_masks()
-    for language in range(3):
-        font = (face("NotoSans", "Medium"), rounded, face("NotoSansCJK", "Regular"))[language]
+    for language in (0, 1, 2, 4):
+        latin = language in (0, 4)
+        font = face("NotoSans", "Medium") if latin else rounded if language == 1 else face("NotoSansCJK", "Regular")
         height = int(font.size * 1.12)
-        middle = font.getbbox("H" if language == 0 else chr(0x56FD))
+        middle = font.getbbox("H" if latin else chr(0x56FD))
         y = (height - middle[1] - middle[3]) // 2
         for row, texts in enumerate(labels):
             for i, char in enumerate(texts[language]):
                 ink = Image.new("L", (height, height))
                 ImageDraw.Draw(ink).text((0, y), char, font=font, fill=255)
                 advance = font.getlength(char)
-                if language == 0 and row != len(COMMANDS) and char.isalpha():
+                if latin and row != len(COMMANDS) and char.isalpha():
                     # Static labels can use pair kerning. Keep the dynamic
                     # alphabet and numeric columns independently indexable.
                     following = texts[language][i+1:i+2]
                     if following.isalpha():
                         advance = font.getlength(char + following) - font.getlength(following)
                 advance = min(18, max(2, 16 * advance / height))
-                key = ((4 + language) << 16) | (128 * row + i)
+                key = ((13 if language == 4 else 4 + language) << 16) | (128 * row + i)
                 mask = ink.resize((128, 128), Image.Resampling.LANCZOS)
                 yield key, mask, advance
                 if language == 0 and texts[3].isascii():

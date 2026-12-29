@@ -8,6 +8,7 @@
 #include "../engine/travel_reader.hpp"
 #include "bride.hpp"
 #include "family_text.hpp"
+#include "story_labels.hpp"
 #include "../engine/bride_adapter.hpp"
 #include "../engine/household.hpp"
 
@@ -449,7 +450,7 @@ struct Director {
         }
         accept(chosen);
         if (v.scene == Scene::battle) {
-            bride.battle(lib, memory, FamilyText{lib, s.language() == "en"});
+            bride.battle(lib, memory, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
             return;
         }
         if (v.scene != Scene::field && v.scene != Scene::world)
@@ -481,7 +482,7 @@ struct Director {
         if (inHall || area == "saout") {
             if (inHall && story.test(Milestone::suitorMeeting) == false &&
                 story.test(Milestone::adulthood) == true)
-                bianca::detail::FamilyEvents::invitation(memory, FamilyText{lib, s.language() == "en"});
+                bianca::detail::FamilyEvents::invitation(memory, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
             Field hall;
             bool eligible = !inHall ? story.test(Milestone::secondGeneration) == false
                                     : story.test(Milestone::spouseChosen) == false && s.field(stamp, hall) &&
@@ -489,10 +490,10 @@ struct Director {
             bianca::detail::GuestEvents::stage(
                 memory, !inHall, eligible,
                 [&](bool boat) {
-                    auto lines = sceneText(lib, boat, s.language() == "en");
+                    auto lines = sceneText(lib, boat, (s.language() == "en" || s.language() == "es"));
                     if (!boat && lib.pages.contains(11496) && lib.pages.contains(11497) &&
                         lib.pages.contains(11498)) {
-                        FamilyText text{lib, s.language() == "en"};
+                        FamilyText text{lib, (s.language() == "en" || s.language() == "es")};
                         for (unsigned id : {11496u, 11497u, 11498u})
                             lines.emplace(id, text(id));
                     }
@@ -502,7 +503,7 @@ struct Director {
         }
         if (area == "mhm1f2" && !bride.chosen(memory))
             bianca::detail::Household::visit(memory, story, v.party, v.owner == Owner::movement, guestColors,
-                                             FamilyText{lib, s.language() == "en"});
+                                             FamilyText{lib, (s.language() == "en" || s.language() == "es")});
         if (v.scene == Scene::field && !bride.chosen(memory) && lib.pages.contains(9873)) {
             const bool family = story.test(Milestone::floraRoute) == true;
             const bool finale = family && story.test(Milestone::endingJourney) == true;
@@ -510,9 +511,9 @@ struct Director {
                 (neighbors && (area == "cdf4"    ? family
                                : area == "mimf1" ? finale
                                                  : story.test(Milestone::spouseChosen) == false)))
-                detail::Household::news(memory, area, FamilyText{lib, s.language() == "en"});
+                detail::Household::news(memory, area, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
         }
-        bride.update(lib, s, story, memory, familyColors, FamilyText{lib, s.language() == "en"});
+        bride.update(lib, s, story, memory, familyColors, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
         if ((!ask && !pick) || v.owner != Owner::movement || ready)
             return;
         Field field;
@@ -533,6 +534,7 @@ struct Director {
 };
 inline Director director;
 inline bool active(uint8_t *ram) {
+    story::labels.update(ram);
     // Replays without the PC title menu opt in by supplying the library.
     // Retain existing families from before the log carried a mode.
     using detail::Adventure;

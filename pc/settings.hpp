@@ -121,6 +121,8 @@ Label value(C cmd, const Values &v) {
             return L::en;
         if (v.language == "Chinese")
             return L::cn;
+        if (v.language == "Spanish")
+            return L::es;
         if (v.language == "Arabic")
             return L::ar;
         return v.language;

@@ -38,13 +38,26 @@ class LineReader {
     bool directory(Line &line, unsigned base, Source source) const {
         if (base < 0x480000 && !(source == Source::scenario && SceneBank::installed(m, base)))
             return false;
-        if (base > end - 16 || cursor < base || m.word(base) != 0x4144534d ||
+        if (base > end - 16 || m.word(base) != 0x4144534d ||
             m.word(base + 4) != 0x10000 || m.word(base + 12) != base + 16)
             return false;
         const auto count = m.word(base + 8);
         if (!count || count > 16384 || count > (end - base - 16) / 12)
             return false;
         auto address = [base](unsigned i) { return base + 16 + i * 12; };
+        // A local translation only changes the text buffer. Keep the native
+        // directory and page key for party reactions and dialogue history.
+        if (cursor >= 0x80000 && cursor < 0xa0000) {
+            unsigned at = cursor & ~1023u;
+            unsigned row = m.word(at+8), length = m.word(at+12);
+            if (m.word(at) != 0x31545854 || row < address(0) || row >= address(count) ||
+                (row-address(0))%12 || m.word(row) != m.word(at+16) ||
+                m.word(row+8) != m.word(at+4) || m.word(at+24) != at+32 ||
+                m.word(row+4) != m.word(at+20) || length > 990)
+                return false;
+            return page(line, at+32, at+34+length, {source, m.word(row)}, m.bytes[row+4]);
+        }
+        if (cursor < base) return false;
         unsigned start = 0, limit = end, p = 0;
         for (unsigned i = 0; i < count; ++i) {
             const auto row = address(i), at = m.word(row + 8);
@@ -284,7 +297,7 @@ class LineReader {
             return false;
         out.stamp = v.stamp;
         if (out.key.source == Source::scenario || out.key.source == Source::system)
-            speaker(out, lang, v.map);
+            speaker(out, cursor >= 0x80000 && cursor < 0xa0000 ? "en" : lang, v.map);
         // Before the childhood introduction the script deliberately omits
         // the name. Preserve that omission in the label and rendered text.
         if (v.map == "ma1f1" && out.anonymous && out.key.source == Source::scenario && out.key.page == 0 &&

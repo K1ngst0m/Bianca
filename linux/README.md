@@ -52,6 +52,7 @@ The manifest lists measured file sizes and CRC32 values for the client's disc pi
 | Japanese | ISO | 2549121024 | f86ffca5 |
 | English v1.2 DQ | ISO | 2654199808 | d36dcc95 |
 | Arabic patch | ISO | 3931742208 | d1962d29 |
+| Spanish v1.0.2 | ISO | 2654175232 | 563d7a24 |
 | Chinese patch | ISO | 2558394368 | 78f86839 |
 | Chinese patch | CHD | 1216148756 | 7267dbea |
 

@@ -59,7 +59,7 @@ struct Option {
     }
     void set(std::string next) {
         if (supplied && (std::string_view(flag) == "--fps" || std::string_view(flag) == "--ui-layout" ||
-                         std::string_view(flag) == "--font-style"))
+                         std::string_view(flag) == "--translation" || std::string_view(flag) == "--font-style"))
             throw std::invalid_argument(std::string("Specify only once: ") + flag);
         if (std::string_view(flag) == "--crt-preset")
             for (char &c : next)

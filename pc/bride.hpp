@@ -110,6 +110,14 @@ std::map<unsigned, std::string> sceneText(const Library &lib, bool boat, bool en
                 return;
             }
             unsigned code = g.sjis;
+            if (lib.spanish) {
+                code = lib.spanishCell(g);
+                if (code && code < 128 && code != g.sjis) {
+                    line += char(code);
+                    ++col;
+                    return;
+                }
+            }
             if (code == 32 && lib.japanese)
                 code = 0x8140;
             if (code < 32 || code == '@' || code == '[' || code == ']' ||
@@ -121,7 +129,7 @@ std::map<unsigned, std::string> sceneText(const Library &lib, bool boat, bool en
             ++col;
         };
         // Match the names in the adjacent PS2 lines on the English disc.
-        bool localNames = englishDisc && !lib.japanese;
+        bool localNames = englishDisc && !lib.japanese && !lib.spanish && !lib.official;
         if (anonymous)
             line += "\x81\x96";
         else if (localNames && father)

@@ -824,7 +824,7 @@ struct Report {
     unsigned targets{}, pages{}, unboundReactions{};
     void audit(const Program &p, const Query &q, local::Block data, string_view language) {
         std::set<unsigned> ids;
-        local::messages(data, language == "en", [&](unsigned id, unsigned, string_view) {
+        local::messages(data, (language == "en" || language == "es"), [&](unsigned id, unsigned, string_view) {
             ++pages;
             ids.insert(id);
         });
@@ -1107,7 +1107,7 @@ int credits(Disc &disc, const Query &q, string_view language) {
         if (extent.size > 32 * 1024 * 1024)
             throw runtime_error("Oversized scene archive");
         auto data = bianca::local::inflate(disc.load(extent));
-        bianca::local::messages(data, language == "en", [&](unsigned id, unsigned page, string_view text) {
+        bianca::local::messages(data, (language == "en" || language == "es"), [&](unsigned id, unsigned page, string_view text) {
             if (page == 0)
                 lexicon.learn(map, id, text);
             if (!q.map.empty() && map != q.map)

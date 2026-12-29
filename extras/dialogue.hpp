@@ -68,7 +68,7 @@ inline std::u32string clean(std::string str) {
     return out;
 }
 
-inline void fieldText(std::string &source, bool japanese) {
+inline void fieldText(std::string &source, bool japanese, bool spanish = false) {
     fork(source, "%O0960%X", "%Y", false);
     for (auto code : {"%3", "%4", "\u3222"})
         replace(source, code);
@@ -81,7 +81,7 @@ inline void fieldText(std::string &source, bool japanese) {
         replace(source, "\u5c3d", "\u3064");
         replace(source, "\u72ed", "\u305b\u307e");
         replace(source, "\u72d9", "\u306d\u3089");
-    } else {
+    } else if (!spanish) {
         replace(source, "\u00e0", "a");
         replace(source, "\u00e1", "a");
         replace(source, "\u00e9", "e");
@@ -108,7 +108,7 @@ struct Page {
 };
 
 using Script = std::map<uint32_t, Page>;
-inline Script script(const Blocks &messages, const Rules &rules, bool japanese) {
+inline Script script(const Blocks &messages, const Rules &rules, bool japanese, bool spanish = false) {
     std::set<uint32_t> keys{
         184, 187, 261, 264, 11426, 11428, 11429, 11430, 11432, 11434, 11435,
         11436, 11438, 11439, 11442, 11443, 11444, 11446, 11447, 11449,
@@ -139,8 +139,18 @@ inline Script script(const Blocks &messages, const Rules &rules, bool japanese) 
     Script pages;
     for (auto id : keys) {
         std::string s(text(messages.at(id)));
+        if (spanish) {
+            // One participant per conversation. Resolve plural alternatives
+            // before converting the remaining named-actor placeholders.
+            fork(s, "%H0860%X", "%Y", false);
+            fork(s, "%R0000%X", "%Y", true);
+            replace(s, "%1");
+            replace(s, "\u24d3", ";");
+            replace(s, "\u24d5", "\u201c");
+            replace(s, "\u24d6", "\u201d");
+        }
         if (field.contains(id))
-            fieldText(s, japanese);
+            fieldText(s, japanese, spanish);
         pages.emplace(id, Page::parse(std::move(s)));
     }
     return pages;

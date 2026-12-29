@@ -47,7 +47,7 @@ struct FamilyText {
                     result += lib.japanese ? "\x83\x66\x83\x7b\x83\x89" : "Debora";
                 else {
                     auto &g = lib.glyphs[c];
-                    unsigned code = g.sjis;
+                    unsigned code = lib.spanishCell(g);
                     if (g.code == 0x2026 && !lib.japanese) {
                         result += "...";
                         continue;
@@ -78,7 +78,7 @@ struct FamilyText {
                    tag == "\x83\x8b\x83\x68\x83\x7d\x83\x93" || tag == "\x83\x77\x83\x93\x83\x8a\x81\x5b" ||
                    tag == "\x83\x49\x83\x57\x83\x8d\x83\x93" || tag == "\x83\x41\x83\x93\x83\x66\x83\x42" ||
                    tag == "\x83\x57\x83\x83\x83\x7e" || tag == "\x83\x5f\x83\x93\x83\x4a\x83\x93";
-        if (!lib.japanese && english) {
+        if (!lib.japanese && !lib.spanish && !lib.official && english) {
             auto local = [](std::string &s) {
                 for (auto [from, to] :
                      {std::pair<std::string_view, std::string_view>{"Rodrigo Briscoletti", "Ludman"},

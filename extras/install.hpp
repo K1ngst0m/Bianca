@@ -108,12 +108,16 @@ public:
     // The player never goes online during play. If a cached mesh was lost,
     // rebuild it from the two verified local source files. A damaged script
     // needs the player's cartridge, and must never be treated as Classic.
-    File select(bool japanese) {
+    bool hasEnglish() const { return verified(dest / "en.bwords") && verified(dest / "en.bchat"); }
+    File select(std::string_view language) {
+        bool japanese = language == "ja";
         try {
             local(dest);
             if (!fs::exists(dest))
                 return {};
             auto script = dest / (japanese ? "ja.bchat" : "en.bchat");
+            if (language == "es" && (fs::exists(dest / "es.bchat") || fs::exists(dest / "es.bchat.sha256")))
+                script = dest / "es.bchat";
             auto receipt = script;
             receipt += ".sha256";
             // A missing preferred script is expected on a single-language
@@ -136,7 +140,7 @@ public:
         }
     }
     void run(const File &source, const File &art, bool offline) {
-        Bytes en, ja;
+        Bytes en, ja, es, words;
         if (!source.empty()) {
             std::cout << "Checking DS image" << std::endl;
             std::unique_ptr<Cartridge> cartridge;
@@ -148,7 +152,9 @@ public:
             Files files(*cartridge);
             Font font(bank);
             if (cartridge->us) {
+                words = englishStory(files);
                 en = library(files, font, false);
+                es = library(files, font, false, true);
                 // The US cartridge also includes a Japanese script. Keep the
                 // Japanese edition's own icons if that edition was imported first.
                 if (!verified(dest / "ja.bchat"))
@@ -172,14 +178,18 @@ public:
         }
         for (size_t i = 0; i < meshes.size(); ++i)
             publish(dest / models[i].output, meshes[i]);
+        if (!words.empty())
+            publish(dest / "en.bwords", words);
         if (!ja.empty())
             publish(dest / "ja.bchat", ja);
         if (!en.empty())
             publish(dest / "en.bchat", en);
+        if (!es.empty())
+            publish(dest / "es.bchat", es);
         flush();
         std::cout << "Verified companion art";
         if (!ja.empty()) std::cout << ", Japanese";
-        if (!en.empty()) std::cout << ", English";
+        if (!en.empty()) std::cout << ", English, Spanish";
         std::cout << std::endl;
     }
 };

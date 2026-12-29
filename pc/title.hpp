@@ -109,9 +109,9 @@ struct Commands {
         std::vector<Entry> rows(header[2]);
         if (!f.seekg(12 + 16384ull * header[1]).read((char *)rows.data(), rows.size() * 16))
             return;
-        auto l = ps2::os::env("DQ5_LANGUAGE");
+        auto l = ps2::os::env("BIANCA_TRANSLATION") == "ds-en" ? "en" : ps2::os::env("DQ5_LANGUAGE");
         rtl = l == "ar";
-        unsigned group = rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
+        unsigned group = l == "es" ? 13 : rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
         for (auto r : rows) {
             unsigned i = (r.id & 65535) / 128, pos = r.id & 127;
             if ((r.id >> 16) == 10) {

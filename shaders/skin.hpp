@@ -127,7 +127,7 @@ struct Ui {
                   float &bottom) {
         const unsigned idx = (r[25] - firstMask) / 4096;
         const float width = end - x;
-        if (idx >= latin.size() || !latin[idx].mask || bottom - y != 23.f ||
+        if (idx >= latin.size() || !latin[idx].step || bottom - y != 23.f ||
             (width != 15.75f && width != 21.0625f) || ((clip >> 32) & 2047) < 280 ||
             int((clip >> 16) & 2047) - int(clip & 2047) < 360)
             return;
@@ -137,9 +137,20 @@ struct Ui {
         auto &prev = pen.row;
         const float gap = (x - prev.x) / scale - pen.step;
         float start = x;
-        if (prev.frame == frame && prev.clip == clip && prev.z == v.z && prev.y == y && x > prev.x &&
-            gap >= -2 && gap <= 23)
-            start = prev.next + (gap >= 8 ? 6.f * scale : 0.f);
+        const bool continues = prev.frame == frame && prev.clip == clip && prev.z == v.z &&
+                               prev.y == y && x > prev.x && gap >= -2 && gap <= 23;
+        if (continues) start = prev.next + (gap >= 8 ? 6.f * scale : 0.f);
+        // A name from the save can be in kana even in an English sentence.
+        // Keep its own glyph and bearing, but continue the proportional pen.
+        if (!letter.mask) {
+            if (!continues) return;
+            start = std::min(start, x);
+            prev = {frame, clip, v.z, x, y, start + letter.step * scale};
+            pen.step = letter.step;
+            x = start;
+            end = start + width;
+            return;
+        }
         const float advance = letter.advance * (4.f / 3.f) * scale;
         // Preserve the original line budget on exceptionally wide runs.
         start = std::min(start, x + 2 * scale);
@@ -479,9 +490,12 @@ struct Ui {
         const auto lang = os::env("BIANCA_FONT_LANGUAGE");
         const bool zh = lang == "zh";
         const bool ar = lang == "ar";
-        if (!ar && !zh && lang != "ja" && lang != "en") return false;
+        const bool es = lang == "es";
+        const bool latinDisc = es || lang == "en";
+        const bool translated = lang == "ja" && os::env("BIANCA_TRANSLATION") == "ds-en";
+        if (!ar && !zh && lang != "ja" && !latinDisc) return false;
         std::ifstream disc(os::path(os::env("BIANCA_FONT_DISC")), std::ios::binary);
-        const size_t bytes = ar ? 851872 : zh ? 714376 : (lang == "en" ? 649216 : 647584);
+        const size_t bytes = ar ? 851872 : zh ? 714376 : (latinDisc ? 649216 : 647584);
         std::string msf(bytes, 0);
         if (!disc.seekg(ar ? 3594756096LL : zh ? 512720896 : 1291960320).read(msf.data(), bytes)) return false;
         auto word = [&](size_t i) {
@@ -528,7 +542,15 @@ struct Ui {
                 // active replacement. Reuse unchanged Japanese cells only.
                 const unsigned style = ar ? (code >= 0xe400 ? (joined ? 11 : 8) : 0)
                                           : zh ? 3 : lang == "ja" ? 0 : group == 48 ? 2 : 1;
-                auto it = lookup.find((style << 16) | code);
+                // Spanish uses spare kana slots for accented letters and inverted marks.
+                // The compact Japanese font has a closing double quote
+                // but no apostrophe. Local English labels use that slot.
+                const bool apostrophe = translated && code == 0x8168;
+                auto it = lookup.find((style << 16) | (apostrophe ? 0x8166 : code));
+                if (es && group != 16) {
+                    auto accent = lookup.find(((group == 48 ? 15u : 14u) << 16) | code);
+                    if (accent != lookup.end()) it = accent;
+                }
                 if (tabular && (group == 48 || code == 0x1004)) {
                     auto number = lookup.find((9u << 16) | code);
                     if (number != lookup.end()) it = number;
@@ -551,6 +573,11 @@ struct Ui {
                     if (previous != glyph.end() && (previous->second.entry.id & 65535) >= 0xe400)
                         continue;
                 }
+                // Some unused kanji on the Spanish disc alias the same bitmap.
+                if (es && code >= 256) {
+                    auto previous = glyph.find(raw);
+                    if (previous != glyph.end() && (previous->second.entry.id >> 16) >= 14) continue;
+                }
                 glyph[raw] = {it->second, group, (word(cursor) >> 16) & 255};
             }
         }
@@ -563,7 +590,7 @@ struct Ui {
             unsigned char src[16384];
             if (!in.seekg(12 + 16384ULL * e.mask).read(reinterpret_cast<char *>(src), sizeof(src))) return false;
             auto *dst = reinterpret_cast<unsigned char *>(masks.data() + 4096 * keys.size());
-            if ((e.flags & 2) || (e.id >> 16) == 9 || (e.id >> 16) == 11)
+            if ((e.flags & 2) || (e.id >> 16) == 9 || (e.id >> 16) == 11 || (e.id >> 16) == 15)
                 std::memcpy(dst, src, sizeof(src));
             else {
                 // Retain side bearings, alignment and baseline of the local cell.
@@ -607,21 +634,24 @@ struct Ui {
                 const unsigned code = e.id & 65535;
                 figures.push_back({(e.id >> 16) == 9 || code == 0x1008 ? code : 0u, e.advance});
             }
-            if (lang == "en" || tabular) {
+            if (latinDisc || tabular || translated) {
                 // The patch uses a full-size alias for the apostrophe,
                 // but advances it like narrow punctuation.
                 const unsigned code = e.id & 65535;
                 const float step = code == 0x8392 ? 8.f : float(g.advance + 1);
-                auto metric = lookup.find((12u << 16) | code);
+                auto metric = lookup.find((((e.id >> 16) == 14 ? 16u : 12u) << 16) | code);
                 const bool letter = (code >= 0x8260 && code <= 0x8279) || (code >= 0x8281 && code <= 0x829a) ||
                                     (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z');
                 const bool use = tabular ? (letter || code == 0x8146) : g.group == 32;
                 if (use && metric != lookup.end())
                     latin.push_back({metric->second.mask, step, metric->second.advance});
+                else if (translated && ((code >= 0x829f && code <= 0x82f1) ||
+                                      (code >= 0x8340 && code <= 0x8396)))
+                    latin.push_back({0, step, 0});
                 else
                     latin.push_back({});
             }
-            if (lang == "en") {
+            if (latinDisc) {
                 const unsigned code = e.id & 65535;
                 const auto jp = lookup.find(code);
                 const bool alias = g.group == 48 && code >= 0x8340 && code <= 0x8396 &&

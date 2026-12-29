@@ -45,7 +45,20 @@ struct Glyph {
 };
 static_assert(sizeof(Glyph) == 3144);
 struct Library {
-    bool japanese{};
+    bool japanese{}, spanish{}, official{};
+    unsigned spanishCell(const Glyph &g) const {
+        unsigned code = g.sjis;
+        if (spanish) {
+            constexpr std::u32string_view letters = U"\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc\u00bf\u00a1\u00c1\u00c9\u00cd\u00da";
+            constexpr std::string_view cells = "<$#`}{]>=_*';";
+            auto at = letters.find(g.code);
+            if (at != letters.npos) {
+                return cells[at];
+            }
+            if (g.code == 0x201c || g.code == 0x201d) code = '"';
+        }
+        return code;
+    }
     std::vector<uint8_t> faces;
     std::vector<Glyph> glyphs;
     std::vector<Rule> rules;
@@ -91,10 +104,11 @@ struct Library {
             return false;
         const std::string_view version(h.magic, 8);
         wardrobe = version == "B5TALK02";
-        if ((!wardrobe && version != "B5TALK01") || h.jp > 1 || h.count != 14444 || h.pages > 16000 ||
+        if ((!wardrobe && version != "B5TALK01") || h.jp > 2 || h.count != 14444 || h.pages > 16000 ||
             h.links > 50000 || h.letters > 9000 || h.width != 48)
             return false;
-        japanese = h.jp;
+        japanese = h.jp == 1;
+        spanish = h.jp == 2;
         glyphs.resize(h.letters + 16);
         faces.resize(96 * 48 * 48 * 4);
         rules.resize(h.count);
@@ -222,6 +236,8 @@ inline const Library *library() {
             bool ja = ps2::os::env("DQ5_LANGUAGE") == "ja";
             path = folder / (ja ? "ja.bchat" : "en.bchat");
             std::error_code ec;
+            if (ps2::os::env("DQ5_LANGUAGE") == "es" && std::filesystem::is_regular_file(folder / "es.bchat", ec))
+                path = folder / "es.bchat";
             if (!std::filesystem::is_regular_file(path, ec))
                 path = folder / (ja ? "en.bchat" : "ja.bchat");
             if (!std::filesystem::is_regular_file(path, ec))
@@ -233,6 +249,7 @@ inline const Library *library() {
             std::fprintf(stderr, "[party] Invalid companion library, keeping original game\n");
             return {};
         }
+        lib->official = ps2::os::env("BIANCA_TRANSLATION") == "ds-en";
         const auto lang = ps2::os::env("DQ5_LANGUAGE");
         if (lang == "zh" || lang == "ar") {
             Translation<Library> text{*lib, lang == "zh" ? 1u : 2u};
@@ -240,7 +257,7 @@ inline const Library *library() {
                       ps2::os::path(ps2::os::env("BIANCA_COMPANION_TEXT")));
         }
         std::fprintf(stderr, "[party] %s, %zu rules, built-in responses, %zu custom links\n",
-                     lib->japanese ? "Japanese" : "English", lib->rules.size(), lib->links.size());
+                     lib->japanese ? "Japanese" : lib->spanish ? "Spanish" : "English", lib->rules.size(), lib->links.size());
         return lib;
     }();
     return data.get();

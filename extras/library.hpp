@@ -87,10 +87,23 @@ inline void wardrobe(Output &out, const Files &files, const Font &font, const st
         auto pos = label.find(locale == "JA" ? "@1" : "@4");
         require(pos != std::string::npos, "Missing equipment label.");
         label.remove_prefix(pos + 2);
-        auto name = font.label(label.substr(0, label.find('@')));
+        auto visible = label.substr(0, label.find('@'));
+        std::string name;
+        if (locale == "ES") {
+            // These labels are consumed by the patch's original bytecode.
+            for (auto c : decode(visible)) {
+                if (c == ';') continue;
+                if (c == 0xf1) name += '{';
+                else if (c == 0xed) name += '#';
+                else {
+                    require(c >= 32 && c < 127, "Unsupported equipment letter.");
+                    name += char(c);
+                }
+            }
+        } else name = font.label(visible);
         auto item = row(i);
         require(!name.empty() && name.size() < 24 && (item[36] & 16), "Invalid equipment label.");
-        if (locale == "EN") {
+        if (locale != "JA") {
             for (auto &c : name)
                 if (c >= 'A' && c <= 'Z')
                     c += 'a' - 'A';
@@ -103,14 +116,39 @@ inline void wardrobe(Output &out, const Files &files, const Font &font, const st
     }
 }
 
-inline Bytes library(const Files &files, const Font &font, bool japanese) {
-    std::string locale = japanese ? "JA" : "EN";
+// Preserve cartridge IDs and encoded text, never executable data. The
+// presentation layer resolves its own verified disc-to-cartridge addresses.
+inline Bytes englishStory(const Files &files) {
+    Blocks rows = files.messages("EN");
+    for (auto &[path, bytes] : files.index)
+        if (path.starts_with("data/MENULIST/EN/"))
+            readTable(rows, bytes);
+    Output out;
+    out.fixed("B5WORDS1", 8);
+    out.u32(uint32_t(rows.size()));
+    for (auto [key, bytes] : rows) {
+        auto s = text(bytes);
+        require(s.size() <= 4096, "Unexpected English string length.");
+        out.u32(key);
+        out.u16(uint32_t(s.size()));
+        out.fixed(s, s.size());
+    }
+    return std::move(out.bytes);
+}
+
+inline Bytes library(const Files &files, const Font &font, bool japanese, bool spanish = false) {
+    std::string locale = japanese ? "JA" : spanish ? "ES" : "EN";
     Rules rules(files);
-    auto pages = script(files.messages(locale), rules, japanese);
+    auto messages = files.messages(locale);
+    // The US cartridge lacks one Spanish conversation. Keep the same
+    // speaker and topic from its English table rather than shifting IDs.
+    if (spanish && !messages.contains(578106))
+        messages.emplace(578106, files.messages("EN").at(578106));
+    auto pages = script(messages, rules, japanese, spanish);
     Alphabet alphabet(pages);
     Output out;
     out.fixed("B5TALK02", 8);
-    out.u32(japanese);
+    out.u32(spanish ? 2 : japanese);
     out.u32(uint32_t(rules.heads.size()));
     out.u32(uint32_t(pages.size()));
     out.u32(0); // Context links are part of the player and are shared by all editions.

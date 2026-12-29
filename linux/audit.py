@@ -97,11 +97,11 @@ def verify_upgrade(previous, base, tree, stamp):
     if any(p != ready and p.name[6:].isdigit() for p in game.glob("ready-*")):
         raise ValueError("previous build still advertises readiness")
     primary = (game/"primary").read_text().strip()
-    if primary not in ("ja", "zh", "en", "ar") or library.read_text().strip() != primary:
+    if primary not in ("ja", "zh", "en", "ar", "es") or library.read_text().strip() != primary:
         raise ValueError("inconsistent language library")
     listing = subprocess.check_output([tree/"AppRun", "--list-languages"], env=env, text=True)
     slots = {primary: game}
-    for code in ("ja", "zh", "en", "ar"):
+    for code in ("ja", "zh", "en", "ar", "es"):
         if code != primary and (game/code/"disc.iso").is_file():
             slots[code] = game / code
         row, = [line for line in listing.splitlines() if line.startswith(code + " ")]
@@ -138,15 +138,15 @@ def verify_launcher(manifest):
             or ".chd" not in game["label"].lower()
             or not any({"iso", "chd"} <= set(f.get("extensions", [])) for f in game["formats"])):
         raise ValueError("The required game picker must accept ISO and CHD")
-    if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 5:
-        raise ValueError("Expected four ISO fingerprints and the verified CHD")
+    if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 6:
+        raise ValueError("Expected five ISO fingerprints and the verified CHD")
     prepare = manifest["prepare"]
     if (not prepare["keeps_copy"] or prepare["args"] != ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"]
             or manifest["start"]["args"] != ["--data={data}"]):
         raise ValueError("Setup and Play must share one portable profile")
     # RecompLauncher skips child directories named 'mods' during backup.
     # Keep the existing first slot and name each mod-card root separately.
-    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en", "ar")]
+    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en", "ar", "es")]
     if manifest["saves"] != roots:
         raise ValueError("Backup must cover regular and mod cards in stable order")
     for folder in ("saves", "mods"):
@@ -165,7 +165,9 @@ def verify_launcher(manifest):
         args = [[], *([flag, v] for v in ("0", "0.25", "0.5", "2", "4", "8", "16", "max"))]
         if [item["args"] for item in settings.get(key, {}).get("choices", [])] != args:
             raise ValueError("Unexpected rate setting: " + key)
-    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"], ["--language", "ar"]]
+    if [c["args"] for c in settings.get("translation", {}).get("choices", [])] != [[], ["--translation", "ds-en"]]:
+        raise ValueError("Unexpected translation options")
+    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"], ["--language", "ar"], ["--language", "es"]]
     if ([c["args"] for c in settings["language"]["choices"]] != languages or
             [c["args"] for c in settings["kana"]["choices"]] != [[], ["--kana"]]):
         raise ValueError("Unexpected language settings")
@@ -232,7 +234,7 @@ def verify(folder, previous=None):
         subprocess.run([image, "--appimage-extract"], cwd=base, check=True, stdout=subprocess.DEVNULL)
         unpacked = base / "squashfs-root"
         subprocess.run(["diff", "-qr", tree, unpacked], check=True)
-        prohibited = {".nds", ".7z", ".bchat", ".btext", ".glb", ".bhd", ".credits", ".msf", ".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
+        prohibited = {".nds", ".7z", ".bchat", ".bwords", ".btext", ".glb", ".bhd", ".credits", ".msf", ".bmodel", ".ps2", ".chd", ".iso", ".elf", ".state", ".inputs", ".cpp", ".sh",
                       ".py", ".jpg", ".bmp", ".ppm", ".png", ".sav", ".log"}
         files = 0
         for f in tree.rglob("*"):

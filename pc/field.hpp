@@ -8,14 +8,14 @@ using namespace ps2;
 using std::string;
 
 struct Word {
-    const char *en, *zh, *ja, *ar;
+    const char *en, *zh, *ja, *es, *ar;
     const char *text() const {
-        static const auto lang = os::env("DQ5_LANGUAGE");
-        return lang == "ar" ? ar : lang == "en" ? en : lang == "zh" ? zh : ja;
+        static const auto lang = os::env("BIANCA_TRANSLATION") == "ds-en" ? "en" : os::env("DQ5_LANGUAGE");
+        return lang == "es" ? es : lang == "ar" ? ar : lang == "en" ? en : lang == "zh" ? zh : ja;
     }
 };
 namespace label {
-#define FIELD_WORD(id, e, z, j, a) constexpr Word id{e, z, j, a};
+#define FIELD_WORD(id, e, z, j, s, a) constexpr Word id{e, z, j, s, a};
 #include "field_words.hpp"
 #undef FIELD_WORD
 } // namespace label
@@ -182,7 +182,7 @@ struct Session {
         const auto &v = values;
         int rows = 0;
         const Word *heading = &settings;
-        static const bool english = os::env("DQ5_LANGUAGE") == "en";
+        static const bool english = os::env("BIANCA_TRANSLATION") == "ds-en" || os::env("DQ5_LANGUAGE") == "en" || os::env("DQ5_LANGUAGE") == "es";
         static const bool arabic = os::env("DQ5_LANGUAGE") == "ar";
         auto line = [&](string name, string value = {}) {
             string text = english || arabic ? "  " : "\x81\x40";
@@ -207,7 +207,7 @@ struct Session {
             rows = 3; // The first three strings have just been drawn by the disc.
             line(picture.text());
             line(boosts.text());
-            string name = (v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
+            string name = (v.language == 4 ? es : v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
             if (v.status == Values::unavailable || v.status == Values::failed)
                 name = missing.text();
             if (v.status == Values::fixed)
