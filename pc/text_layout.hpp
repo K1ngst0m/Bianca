@@ -23,6 +23,18 @@ struct LatinBitmap {
     }
 };
 
+// Party Chat measures its body in a 1280-wide canvas. Latin dialogue
+// masks on the GS use a taller em. Match their visible ink at every size.
+struct BodySize {
+    static constexpr int chat = 31;
+    static constexpr float latinScale = chat / 37.5f;
+    // The host canvas follows viewport width. The GS uses 444 lines
+    // for both layouts and compresses the wide panel to 3/4 width.
+    static float scale(Script script, float requested, float sx) {
+        return script == Script::latin ? requested * latinScale * (.75f / sx) : requested;
+    }
+};
+
 struct FontMetrics {
     float hd{}, bitmap{};
     // Visible horizontal bounds in layout units for HD and bitmap ink.
@@ -260,6 +272,10 @@ struct DialoguePage {
     LayoutResult layout(Style font, bool named = true, float requested = FontSize::factor()) const {
         const auto &run = named ? body : inlineText;
         if (run.empty() || script == Script::arabic || (!named && requested == 1.f)) return {};
+        // While the window scrolls, the top rows can still belong to the
+        // previous page. Shrinking inline Latin needs no reflow. Scale the
+        // native pen instead of indexing those rows into the next sentence.
+        if (!named && script == Script::latin && requested < 1.f) return {};
         TextRun joined;
         auto compose = [&](float size) {
             auto result = ParagraphLayout::compose(joined.empty() ? run : joined,

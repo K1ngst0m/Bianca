@@ -75,8 +75,9 @@ struct Ui : GameFont {
         if (cache.size != size || cache.style != font) {
             cache.size = size;
             cache.style = font;
-            cache.result = cache.page->layout(font, true, size);
-            cache.inlineResult = cache.page->layout(font, false, size);
+            const float body = BodySize::scale(script, size, tab.sx);
+            cache.result = cache.page->layout(font, true, body);
+            cache.inlineResult = cache.page->layout(font, false, body);
         }
         journey::paragraph = cache.page;
     }
@@ -273,7 +274,10 @@ struct Ui : GameFont {
             letter.w = letter.tabW;
             letter.h = letter.tabH;
         }
-        const float size = typography::FontSize::factor();
+        const float requested = typography::FontSize::factor();
+        const float size = onPage && !(attached && letter.name)
+                               ? typography::BodySize::scale(cache.page->script, requested, tab.sx)
+                               : requested;
         if (size != 1.f && (onPage || letter.extent))
             letter.resize(onPage ? cache.page.get() : nullptr, attached ? cache.result : cache.inlineResult,
                           attached, size, shadow ? 2.f : 0.f);

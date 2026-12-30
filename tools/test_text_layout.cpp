@@ -80,6 +80,12 @@ static void sizes() {
     for (int i = 0; i < FontSize::count; ++i) {
         FontSize::index = i;
         assert(FontSize::pixels(100, 110) == std::min(FontSize::percent[i], 110));
+        const float latin = BodySize::scale(Script::latin, FontSize::factor(), .75f);
+        assert(std::abs(latin * 37.5f - BodySize::chat * FontSize::factor()) < .001f);
+        assert(BodySize::scale(Script::japanese, FontSize::factor(), .75f) == FontSize::factor());
+        assert(BodySize::scale(Script::latin, FontSize::factor(), 1.f) == latin * .75f);
+        assert(page.layout(ds, true, latin).fits());
+        assert(page.layout(ds, false, latin).glyphs.empty());
         auto line = page.layout(ds);
         assert(line.fits() && line.scale == FontSize::factor());
     }

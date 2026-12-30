@@ -240,8 +240,11 @@ struct Browser {
                     } else
                         ink.frame(x, top - g.cap, end - x, bottom - top + 2 * g.cap, g.scale, false, tab, rise,
                                   span < 0);
-                    const auto layout = p.paragraph ? p.paragraph->layout(font, span != 0, requested)
-                                                            : typography::LayoutResult{};
+                    const float body = p.paragraph
+                        ? typography::BodySize::scale(p.paragraph->script, requested, p.paragraph->sx)
+                        : requested;
+                    const auto layout = p.paragraph ? p.paragraph->layout(font, span != 0, body)
+                                                    : typography::LayoutResult{};
                     for (auto c : p.text) {
                         c.replay(font);
                         // Subtracting two fractional sprite positions can put
@@ -261,7 +264,7 @@ struct Browser {
                                 c.y = pos.y;
                             }
                         }
-                        c.resize(p.paragraph.get(), layout, span && c.tabSpan, requested);
+                        c.resize(p.paragraph.get(), layout, span && c.tabSpan, span && c.name ? requested : body);
                         const auto &mask = letterMask(c.mask);
                         if (&mask != &masks[c.mask])
                             typography::LatinBitmap::scale(c.bitmapScale, c.x, c.y, c.w, c.h);

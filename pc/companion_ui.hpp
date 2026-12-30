@@ -125,8 +125,14 @@ struct Panel {
             }
             return;
         }
-        const int height = px(178), w = px(944), x = (g.w - w) / 2, y = g.y(423) - height;
         const bool named = journey::speakerBox && !speech.page.name.empty();
+        const int base = px(typography::BodySize::chat);
+        const bool latin = !lib.japanese && !speech.page.rtl;
+        const int font = typography::FontSize::pixels(base, px(named || latin ? 38 : 34));
+        // At 120% the inline credit needs more room above the three body
+        // rows. Grow upwards so the last row still clears the page arrow.
+        const int room = named ? 0 : 3 * std::max(0, font - px(34));
+        const int height = px(178) + room, w = px(944), x = (g.w - w) / 2, y = g.y(423) - height;
         const typography::WindowLayout window{float(w), float(height)};
         const int rise = named ? int(window.rise() + .5f) : 0;
         float nameLength = 0;
@@ -174,7 +180,6 @@ struct Panel {
         else
             text(speech.page.name, left, y + px(11),
                  typography::WindowLayout::fit(nameLength, x + w - left - px(36), nameSize));
-        const int font = typography::FontSize::pixels(px(31), px(named ? 38 : 34));
         const int width = x + w - left - px(36);
         std::vector<Text> lines;
         auto &t = speech.page.line;
@@ -185,9 +190,9 @@ struct Panel {
         total = unsigned(lines.size() + 2) / 3;
         if (total && page >= total)
             page = total - 1;
-        const int extra = font - px(31);
+        const int extra = font - base;
         for (int i = 0; i < 3 && page * 3 + i < lines.size(); ++i) {
-            const int row = px((named ? 24 : 48) + 37 * i) + (i - 1) * extra / 2 - extra / 2;
+            const int row = px((named ? 24 : 48) + 37 * i) + (i - 1) * extra / 2 - extra / 2 + room * (i + 1) / 3;
             text(lines[page * 3 + i], left, y + row, font);
         }
         if (page + 1 < total || speech.more()) {
