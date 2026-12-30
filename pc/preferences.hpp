@@ -22,10 +22,12 @@ enum Key {
     fps,
     portraits,
     fontStyle,
+    speakerBox,
+    fontSize,
     count
 };
 constexpr int maximum[count] = {5, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
-                                8, 1, 2, 1, 1, 1};
+                                8, 1, 2, 1, 1, typography::count - 1, 1, typography::FontSize::count - 1};
 inline std::array<int, count> initial, current;
 static std::string path() {
     return ps2::os::utf8(ps2::os::path(g_keys_path).parent_path() / "preferences.ini");
@@ -33,7 +35,7 @@ static std::string path() {
 constexpr const char *keys[count] = {"filter", "scale",    "text",     "crop",     "fullscreen", "crt",
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
                                      "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
-                                     "portraits", "font-style"};
+                                     "portraits", "font-style", "speaker-box", "font-size"};
 // One writer owns preferences.ini.tmp. Only whole snapshots cross the
 // thread boundary, so consecutive edits can share one durable write.
 struct Writer {
@@ -127,7 +129,9 @@ static void load(bool &fullscreen) {
                g_retro ? (ps2::os::env("DQ5_FIELDS") == "1" ? 2 : 1) : 0,
                ps2::os::env("DQ5_FPS") != "30",
                0,
-               0};
+               0,
+               0,
+               typography::FontSize::normal};
     for (int i = 0; i < 6; i++)
         initial[exp + i] = int(dq5_boost(i, 0));
     current = initial;
@@ -162,8 +166,12 @@ static void load(bool &fullscreen) {
     // Explicit launch choices only override this session. Keep the profile
     // intact until the player changes Font Style in Picture settings.
     const auto style = ps2::os::env("DQ5_FONT_STYLE");
-    typography::pixel = style.empty() ? current[fontStyle] != 0 : style == "ds";
-    std::fprintf(stderr, "[preferences] font-style %s\n", typography::pixel ? "ds" : "hd");
+    typography::style = typography::selected(style, current[fontStyle]);
+    std::fprintf(stderr, "[preferences] font-style %s\n", typography::options[typography::style]);
+    using Size = typography::FontSize;
+    Size::index = Size::selected(ps2::os::env("DQ5_FONT_SIZE"), current[fontSize]);
+    std::fprintf(stderr, "[preferences] font-size %d\n", Size::percent[Size::index]);
+    journey::speakerBox = current[speakerBox] != 0;
     journey::portraits = current[portraits] != 0;
     g_retro = current[mode] != 0;
     g_look = current[look];

@@ -10,6 +10,8 @@ import unicodedata
 from PIL import Image, ImageDraw, ImageFont
 from han_codec import HAN
 import arabic
+import bitmap_bank as dots
+import companion_fonts
 
 
 def symbol(code):
@@ -332,7 +334,8 @@ def english_dialogue():
             (side / 2, side / 2 + font.size * 0.28), char, font=font, anchor="ms", fill=255
         )
         advance = font.getlength(char) * 16 / font.size
-        yield ((16 if code > 65535 else 12) << 16) | (code & 65535), mask.resize((128, 128), Image.Resampling.LANCZOS), advance
+        key = ((16 if code > 65535 else 12) << 16) | (code & 65535)
+        yield key, mask.resize((128, 128), Image.Resampling.LANCZOS), advance, char
 
 
 def command_glyphs():
@@ -340,12 +343,15 @@ def command_glyphs():
     for code, char in SPANISH.items():
         for style, group in ((14, 32), (15, 48)):
             ink = menu_cell(char, True) if group == 48 else cell(char, code, "en", group)
-            yield (style << 16) | code, ink, 15.25
-    yield from button_masks()
+            yield (style << 16) | code, ink, 15.25, char
     labels = list(menu_labels())
-    yield from arabic.command_masks(texts[3] for texts in labels)
-    yield from arabic.game_masks()
-    yield from arabic.numeric_masks()
+    for source in (button_masks(), arabic.command_masks(texts[3] for texts in labels), arabic.game_masks()):
+        for key, ink, advance in source:
+            yield key, ink, advance, ""
+    for key, ink, advance in arabic.numeric_masks():
+        code = key & 65535
+        char = "Lv" if code == 0x1004 else code.to_bytes(2, "big").decode("cp932")
+        yield key, ink, advance, unicodedata.normalize("NFKC", char)
     for language in (0, 1, 2, 4):
         latin = language in (0, 4)
         font = face("NotoSans", "Medium") if latin else rounded if language == 1 else face("NotoSansCJK", "Regular")
@@ -366,11 +372,11 @@ def command_glyphs():
                 advance = min(18, max(2, 16 * advance / height))
                 key = ((13 if language == 4 else 4 + language) << 16) | (128 * row + i)
                 mask = ink.resize((128, 128), Image.Resampling.LANCZOS)
-                yield key, mask, advance
+                yield key, mask, advance, char
                 if language == 0 and texts[3].isascii():
                     if texts[3] != texts[0]:
                         raise ValueError("Shared ASCII labels must match English")
-                    yield key + (3 << 16), mask, advance
+                    yield key + (3 << 16), mask, advance, char
 
 
 def build(output, font):
@@ -388,11 +394,52 @@ def build(output, font):
     base = (cap[1] + cap[3]) / 2
     samples = [box(chr(c)) for c in (0x56FD, 0x9053, 0x5192, 0x8BF7, 0x64CD, 0x8BB0)]
     cen = (min(b[1] for b in samples) + max(b[3] for b in samples)) / 2
-    # Three styles, plus the smaller English menus. Share identical masks.
-    ids = {}
-    rows = []
+    # HD masks are shared by content. A bitmap is addressed independently
+    # by the original mapping ID, including aliases with identical HD ink.
+    ids, rows, bank = {}, [], dots.Bank()
+    forms = dict(arabic.forms())
+    labels = list(menu_labels())
+    chunks = {}
+    for key, _, _ in arabic.command_masks(t[3] for t in labels):
+        row = (key & 65535) // 128
+        chunks[row] = chunks.get(row, 0) + 1
+    arabic_tiles = {row: list(dots.command_tiles(labels[row][3], n)) for row, n in chunks.items()}
     with output.open("wb") as f:
-        f.write(b"BFT1" + bytes(8))
+        f.write(b"BFT2" + bytes(8))
+
+        def add(key, ink, step, flag, label):
+            raw = ink.tobytes()
+            digest = hashlib.sha256(raw).digest()
+            if digest not in ids:
+                ids[digest] = len(ids)
+                f.write(raw)
+            rows.append(struct.pack("<IIfI", key, ids[digest], step, flag))
+            group, code = key >> 16, key & 65535
+            # Pictograms and button frames have no text alternative.
+            if group == 10 or (group <= 3 and 0x1005 <= code <= 0x100c):
+                return
+            if group == 7 and code // 128 in arabic_tiles:
+                grid, advance = arabic_tiles[code // 128][code % 128]
+            else:
+                if group == 11:
+                    label, role = forms[code], "arabic"
+                elif group == 9:
+                    role = "number"
+                elif group in (12, 16):
+                    role = "dialogue"
+                elif group in (4, 5, 6, 7, 13):
+                    role = "command"
+                elif (group == 2 and flag & 2) or group == 15:
+                    role = "narrow"
+                elif not flag & 2 and group != 9:
+                    role = "crop"
+                else:
+                    role = "cell"
+                grid, advance = dots.bitmap(label, role, group in (0, 1, 2, 6))
+                if not grid.getbbox() and label.strip():
+                    raise ValueError(f"Empty bitmap for {key:x} {label!r}")
+            bank.put(key, grid, advance)
+
         for style, (lang, group) in enumerate(
             [("ja", 32), ("en", 32), ("en", 48), ("zh", 48)]
         ):
@@ -415,22 +462,22 @@ def build(output, font):
                     ink = cell(k, code, lang, group)
                     if ink is None:
                         continue
-                raw = ink.tobytes()
-                key = hashlib.sha256(raw).digest()
-                if key not in ids:
-                    ids[key] = len(ids)
-                    f.write(raw)
-                rows.append(
-                    struct.pack("<IIfI", code + (style << 16), ids[key], step, flag)
-                )
-        for key, ink, advance in command_glyphs():
-            raw = ink.tobytes()
-            digest = hashlib.sha256(raw).digest()
-            if digest not in ids:
-                ids[digest] = len(ids)
-                f.write(raw)
-            rows.append(struct.pack("<IIfI", key, ids[digest], advance, 0))
+                add(code + (style << 16), ink, step, flag, k)
+        for key, ink, advance, label in command_glyphs():
+            add(key, ink, advance, 0, label)
+        chars, _, clusters = companion_fonts.repertoire()
+        for code in sorted(chars):
+            ch = clusters.get(code, chr(code))
+            grid, advance = dots.bitmap(ch, "chat")
+            if not ch.isspace() and not grid.getbbox():
+                raise ValueError(f"Empty companion glyph {code:x}")
+            bank.put(dots.CHAT | code, grid, advance)
+            if 0x3000 <= code <= 0x9fff or 0xf900 <= code <= 0xfaff:
+                bank.put(dots.JAPANESE | code, *dots.bitmap(ch, "chat", True))
+        if len(ids) > 32768 or len(rows) > 65536:
+            raise ValueError("Font bank exceeds the player limits")
         f.write(b"".join(rows))
+        bank.write(f)
         f.seek(4)
         f.write(struct.pack("<II", len(ids), len(rows)))
     print("Open font masks:", len(ids), "mappings:", len(rows))

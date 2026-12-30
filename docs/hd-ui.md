@@ -4,13 +4,38 @@ The prebuilt players include the interface. Set **Aspect** and **UI layout** ind
 
 ## Font Style
 
-Build 51 includes **F1 → Picture → Font Style** at the title screen and in the field. Left or Right changes the lettering immediately. Choose Back or press Cancel to return in the field. Older profiles start in HD. A launcher choice or `--font-style hd` or `--font-style ds` takes precedence for that run. RecompLauncher’s **Last used** leaves the saved preference in effect.
+Open **F1 → Picture → Font Style** at the title screen or in the field. Press Left or Right to preview and save your choice. Choose Back or press Cancel to return in the field. RecompLauncher’s **Last used** follows your profile. A specific launcher choice or command-line option overrides it for one run.
 
-HD and DS Style use the same advances, baselines, line breaks and reveal timing. The renderer selects coverage after positioning each glyph. DS Style samples each open-font mask on a 16 by 16 grid with two intermediate ink levels for fine strokes and dots. The original game selects which text to draw and when. Changing fonts requires no DS import, new game, disc conversion or recompilation.
+| Font Style | Command line | Appearance |
+| --- | --- | --- |
+| HD (default) | `--font-style hd` | Smooth open-font outlines |
+| DS Font | `--font-style ds` | Native bitmap grids with separate small and dialogue Latin letters |
+
+**Font Size** is saved independently of Font Style. Left and Right in Picture settings cycle through 85%, 100%, 110% and 120%. The title menu previews the size in the hint at the bottom. The field menu shows multipliers because the original font lacks a printable percent sign. RecompLauncher defaults to **Last used**. A command such as `./dq5 --language en --font-style ds --font-size 110` overrides both for one launch.
+
+The 100% setting preserves the tuned size of each face. The layout engine measures the requested size before drawing the first character. It wraps at word or CJK boundaries and can reduce the scale of an entire page to fit the three dialogue rows. The original message cursor, reveal order and save data are unchanged. Party Chat uses the available width beside the portrait and can add pages. F10 lays out recorded glyphs again at the current size. Fixed menu columns, battle messages and joined Arabic rows use their native positions with limited enlargement. Captured images and lettering painted into textures retain their original size.
+
+| Language | HD | DS Font |
+| --- | --- | --- |
+| English and Spanish | Proportional Latin outlines | [Hand-drawn cells](../tools/ds_font.py) with accents, inverted marks and tabular numerals |
+| Japanese | Japanese CJK outlines | Unifont-JP kana and kanji |
+| Simplified Chinese | Resource Han Rounded | Unifont Han characters |
+| Arabic | Noto Sans Arabic | Unifont positional forms and joined clusters |
+
+These are open-font and original designs inspired by DS typography. They require no DS import. A missing alternate keeps the HD mask. Graphic symbols, pre-rendered tiles and painted text can keep their original artwork. Rebuild the font bank and prepare the player when upgrading a source checkout. Existing Party Chat scripts work without reimporting.
+
+**Speaker name box** in Picture settings is independent of Font Style and Party Chat portraits. By default names appear inline. Turn it on for an attached name box when the dialogue identifies a speaker. The name appears on the right for Arabic. The attached box adds space above the body text. In Japanese and Chinese, the renderer removes the original two-space continuation indent and can join a short opening phrase with the next line. Dialogue history follows the same layout.
+
+The game shader and PC panels share the [window profile](../pc/window_profile.hpp). Dimensions use original window units. The shader build substitutes the profile constants into the window fragment.
 
 ## Source builds
 
-On the build machine, install 7-Zip (the `7z` command), Python 3.11 or newer with a FreeType and libraqm enabled build of Pillow, Noto Sans Arabic Medium, Noto Sans Regular and Medium, Noto Sans Mono Regular and Noto Sans CJK Regular. Use the official Pillow wheel in a virtual environment if your system build lacks libraqm. Check with `python3 -c "from PIL import features; assert features.check('raqm')"`. Pillow must find `NotoSansArabic-Medium.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`, `NotoSansMono-Regular.ttf` and `NotoSansCJK-Regular.ttc`. The tested versions are 2.015, 2.014 for Mono and 2.001 for CJK.
+Install curl, 7-Zip (the `7z` command) and Python 3.11 or newer. The font build requires FreeType and libraqm in Pillow. In an activated virtual environment, the tested packages are installed with
+
+```sh
+python3 -m pip install Pillow==13.0.0 arabic-reshaper==3.1.0 python-bidi==0.6.12
+python3 -c "from PIL import features; assert features.check('raqm')"
+```
 
 Run this once from the repository root after preparing the game. The Linux and Windows packaging scripts already run this step.
 
@@ -19,9 +44,16 @@ bash tools/ui-fonts.sh .local/run/hd-ui
 ./dq5 --mode hd --wide
 ```
 
-The script downloads [Resource Han Rounded CN Medium v0.990](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) and checks the extracted file against its SHA-256 digest. For an offline build set `BIANCA_ROUNDED_FACE` to the path of `ResourceHanRoundedCN-Medium.ttf` before running it. See [font credits and licenses](../tools/ui-fonts.txt).
+The script downloads [Resource Han Rounded CN Medium v0.990](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) and checks the extracted file against its SHA-256 digest. Noto and Unifont inputs are pinned in [ui-fonts.lock](../tools/ui-fonts.lock). For an offline build set `BIANCA_ROUNDED_FACE` to the path of `ResourceHanRoundedCN-Medium.ttf` and `BIANCA_FONT_DIR` to a directory containing the other files under the names in that manifest. See [font credits and licenses](../tools/ui-fonts.txt).
 
-## How it works
+## Layout and rendering
+
+* [FontCatalog](../pc/font_catalog.hpp) validates the BFT1/BFT2 header and HD directory. BFT2 adds a directory of mapping IDs, offsets, advances, widths and heights, followed by row-aligned 1-bit grids. HD aliases can have independent bitmap designs. The host caches masks for menu lines and decodes Party Chat cells on demand. The GPU uploads only variants needed by the active edition.
+* [TextDecoder and ParagraphLayout](../pc/text_layout.hpp) preserve source offsets, explicit breaks, word boundaries and continuation indents. Both advances and visible ink bounds enter the layout. A single Japanese word space targets half a cell after side bearings. A named CJK page can reclaim a short opening line when the next phrase fits. Word and punctuation boundaries constrain wrapping. Unsupported or oversized pages retain the native placement. Pagination and reveal timing stay with the game.
+* [The dialogue adapter](../shaders/skin.hpp) matches the visible credit to a scenario page and caches its layout. The history viewer reuses the page and both pens to redraw letters after a style switch. Party Chat wraps Unicode independently of the portrait area. F1, save panels and history share the host glyph painter and frame profile.
+* [The native adapter](../shaders/native_text.hpp) retains the game’s fixed menu and combat anchors, shake offsets, cursor columns and edition-specific spacing. [GameFont](../shaders/game_font.hpp) resolves the active disc’s aliases separately from paragraph layout.
+
+
 
 The build generates a table of glyph masks from open fonts without reading a disc. The player matches the selected edition's font uploads in memory at startup. The WebGPU renderer uses these matches to draw text, borders, cursors and beveled page arrows at render resolution. English dialogue uses the font's letter widths and a shared baseline while keeping the original line breaks. Rebuild the font bank and runtime together to update older English installations. Chinese messages use proportional spacing for Latin letters and numbers. Fixed columns keep party stats and save times aligned.
 
@@ -31,15 +63,79 @@ Unrecognized glyphs use the original drawing. Rare characters and names imported
 
 ## Regression checks
 
-After staging the runtime, run these from the repository root. Set `native` to the staged tree. Run the menu test again with `BIANCA_COMMAND_FONT` set to a generated `fonts.bft` and `DQ5_LANGUAGE` set to each of `ja`, `zh`, `en` and `ar`.
+After staging the runtime, run these from the repository root. Set `native` to the staged tree. Run the menu test again with `BIANCA_COMMAND_FONT` set to a generated `fonts.bft` and `DQ5_LANGUAGE` set to each of `ja`, `zh`, `en`, `es` and `ar`.
 
 ```sh
 python3 -B -m unittest discover -s tools
+python3 -B qa/typography.py .local/run/hd-ui/fonts.bft
+c++ -std=c++20 -O2 tools/test_text_layout.cpp -o "$native/layout" && "$native/layout"
 c++ -std=c++20 -O2 -I"$native/runtime/include" -I"$native/runtime/src/gs/gpu" tools/test_figures.cpp -o "$native/figures"
 c++ -std=c++20 -O2 -I"$native/host" -I"$native/runtime/include" tools/test_quickmenu.cpp "$native/host/quickmenu.cpp" -o "$native/menu"
 c++ -std=c++20 -O2 tools/test_journal.cpp -o "$native/journal"
 "$native/figures" && "$native/menu" && "$native/journal"
 ```
+
+### Local visual regression
+
+Keep captures, private saves and discs outside the source kit. Start from a separate staged runtime with the normal player patches applied. Apply [the frame hold](../qa/typography-hold.patch) only to that disposable tree, then rebuild its player. For example, from the checkout root run `git apply --directory=.local/qa-native qa/typography-hold.patch` for a tree under `.local/qa-native`. Never ship the frame hold.
+
+Use a local JSON record for each scene. It needs `id`, `lang`, an absolute `seed` path, an absolute target `frame` after the seed, and optionally a `card` path and a `keys` array of frame/button/duration strings accepted by `--press`. Use a matching player and disc for each edition. Keep input paths outside `/tmp` and `/run`. With bubblewrap, Sway, Xwayland, grim and a Vulkan driver installed, run
+
+```sh
+bash qa/typography-screen.sh .local/run/hd-ui/fonts.bft --cases "$case" \
+  --player "$player" --disc "$iso" --styles raw hd ds --named
+```
+
+Pass `--font-size 85`, `--font-size 100`, `--font-size 110` or `--font-size 120` and use a separate output directory per size. The capture report checks that each pair used the same size.
+
+The wrapper runs an isolated 1920 × 1080 display with dummy audio. Set `SIZE=1280x800` to change resolution. Omit `--named` for inline credits. The command records PNGs, logs, player and input hashes, frame numbers and dimensions in `.local/review/typography/runs`. A byte-identical pair calls for inspection. A map without any glyphs can legitimately stay unchanged. A difference alone cannot establish that text fits. Inspect long pages, small punctuation, word spacing, the lower margin and the name transition. Exercise F1, F10 and Party Chat interactively as well. Raw framebuffer dumps can bypass the host preferences.
+
+For a full batch, run `python3 -B qa/typography_report.py "$out" --expected 280` on a directory of 70 HD/DS pairs per edition for Japanese, Chinese, English and Arabic. It verifies matched input, frame and player metadata, activation logs and image hashes, then reports the changed pixel count and bounds. Spanish uses its own replay routes and can be reported separately with the appropriate pair count.
+
+The local 1080p baseline uses save panel 01-01 and night dialogue 02-02. Run `python3 -B qa/typography_metrics.py "$named" --inline "$inline"` with the two capture directories. It measures the Japanese word space and the name-to-body gap using visible ink. It samples the silver edge on the **inline** English window since the name tab covers the bright reference strip. The black reference has peak 169 and a half-height width of 11 pixels. The light and dark scene references are 187.5 and 178.1 on a 0–255 scale.
+
+For an interactive history check, record the English 02-02 page, advance once, open F10 and save the display as `en-log-dson.png` with DS and the name box active. Repeat for `hdon` and `ds` (inline). Then capture the same page after changing styles in F1 before opening F10. Save these as `en-log-switched-hdon.png`, `en-log-switched-hd.png` and `en-log-switched-dson.png`, using the initial style in the filename. Pass `--history "$folder"` to the metrics script to check that the final visible letter pixels agree in both directions.
+
+### Checking translation separately
+
+Font Style and DS English are independent. A snapshot with text already on screen retains the old dialogue. Start before the first interaction. The local ship replay uses a Japanese frame 8960 seed from the opening route and a US cartridge import. It checks the drawer message, both item prompts and the captain in order for both font styles. A missing lookup, disc fallback or different decision between styles fails the check.
+
+```sh
+bash qa/typography-screen.sh .local/run/hd-ui/fonts.bft --cases qa/ship-english.json \
+  --ds-english .local/run/companions --seed "$ship_seed" --named \
+  --out "$out" --player "$player" --disc "$iso"
+python3 -B qa/typography_report.py "$out" --expected 1
+```
+
+The disc audit uses the live message formatter and return buffer on every field and system record. It checks all eight party contexts, including the additional pages in a single response. Empty slots and two character inventories contain no dialogue. Exclude these from the page count. A single untranslated record or a page count or size mismatch fails the check. The output only contains ordinal numbers, message IDs, DS keys and coverage masks.
+
+After preparing the players and importing the US cartridge, run the following from the checkout.
+
+```sh
+cmake --build .local/run/build --target translation-check
+for lang in ja en; do
+  .local/run/build/translation-check "$lang" .local/run/companions/en.bwords \
+    --disc "$(cat ".local/run/$lang.path")" > ".local/run/$lang.coverage" || exit 1
+done
+```
+
+The cartridge is tried first for single pages and opening lines. Supplemental English is bound to a specific message ID and source fingerprint. The formatter copies validated substitutions and presentation cues from the local disc. When a page cannot be bound, the game retains the original block to keep the page cursor valid. Check menus, battle records and names in saved games separately.
+
+For battle text, use a local v12 Japanese snapshot with the battle tables loaded. This checks the 357 populated records, item and skill labels, active monster names and supplemental display cells. It also checks that restoring the original labels leaves memory byte-identical. The tool reads the snapshot without writing to it.
+
+```sh
+BIANCA_TRANSLATION=ds-en DQ5_LANGUAGE=ja BIANCA_COMPANIONS="$PWD/.local/run/companions" \
+  .local/run/build/translation-check --battle "$battle_snapshot"
+```
+
+For a local formatter audit, use matching private message exports for the reference and current versions. Each input row has a decimal message ID and the hex-encoded disc source bytes separated by whitespace. Compare the same export in the same order. The output records the row, message ID, DS key and an eight-bit mask for the four party sizes with and without the hero in front. A lost branch or changed mapped key on a previously supported row fails the comparison. Run once without the last argument to create the reference while building against the earlier checkout.
+
+```sh
+c++ -std=c++20 -O2 -I. -I"$native/runtime/include" qa/translation_coverage.cpp -o "$native/coverage"
+"$native/coverage" ja .local/run/companions/en.bwords "$baseline" < "$rows" > "$current"
+```
+
+Run this separately for Japanese and English field and system text. Formatter coverage does not measure on-screen visibility, retained save names, menu widths or translation quality. Keep the local text exports and screenshots out of source control.
 
 ## Button hints
 

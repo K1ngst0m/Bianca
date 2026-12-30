@@ -25,7 +25,12 @@ class Boundaries(unittest.TestCase):
     def test_shader_bindings(self):
         markers = [f"// bianca:{name}\n" for name in FRAGMENTS]
         src = "".join(markers)
-        self.assertEqual(assemble(src), "".join((ROOT / f"shaders/{k}.wgsl").read_text() for k in FRAGMENTS))
+        expected = "".join((ROOT / f"shaders/{k}.wgsl").read_text() for k in FRAGMENTS)
+        profile = (ROOT / "pc/window_profile.hpp").read_text()
+        def constant(match):
+            name = match[1].lower()
+            return re.search(rf"constexpr float {name} = ([0-9.]+)f;", profile)[1]
+        self.assertEqual(assemble(src), re.sub(r"RIM_(\w+)_VALUE", constant, expected))
         for marker in markers:
             with self.assertRaises(ValueError):
                 assemble(src + marker)

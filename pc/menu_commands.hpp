@@ -53,9 +53,21 @@ static bool player_action(quickmenu::Command c, int step) {
         std::fprintf(stderr, "[menu] live display %d scale %d\n", journey::mode.load(), g_scale_now);
         break;
     case Command::font_style:
-        typography::pixel = !typography::pixel;
-        preferences::save(preferences::fontStyle, typography::pixel);
-        std::fprintf(stderr, "[menu] font-style %s\n", typography::pixel ? "ds" : "hd");
+        typography::style = typography::cycle(typography::style, step);
+        preferences::save(preferences::fontStyle, typography::style);
+        std::fprintf(stderr, "[menu] font-style %s\n", typography::options[typography::style]);
+        break;
+    case Command::font_size: {
+        using Size = typography::FontSize;
+        Size::index = Size::next(Size::index, step);
+        preferences::save(preferences::fontSize, Size::index);
+        std::fprintf(stderr, "[menu] font-size %d\n", Size::percent[Size::index]);
+        break;
+    }
+    case Command::speaker_box:
+        journey::speakerBox = !journey::speakerBox;
+        preferences::save(preferences::speakerBox, journey::speakerBox);
+        std::fprintf(stderr, "[menu] speaker-box %d\n", int(journey::speakerBox));
         break;
     case Command::portraits:
         journey::portraits = !journey::portraits;

@@ -223,6 +223,15 @@ class SessionPlanTests(unittest.TestCase):
         for args in [("--font-style",), ("--font-style=pixel",), ("--font-style=DS",)]:
             self.plan(*args, valid=False)
 
+    def test_font_size(self):
+        for style in ("ds", "hd"):
+            for value in ("85", "100", "110", "120"):
+                env, _, _ = self.plan("--font-size", value, "--font-style", style)
+                self.assertEqual((env["DQ5_FONT_SIZE"], env["DQ5_FONT_STYLE"]), (value, style))
+        for args in [("--font-size",), ("--font-size=0",), ("--font-size=120%",),
+                     ("--font-size", "85", "--font-size=100")]:
+            self.plan(*args, valid=False)
+
     def test_launch_policy(self):
         values, on, off = self.plan("--mode=240i", "--compat", "--crt-preset", "ZFAST-CRT",
                                     "--game-speed", "4", "--models", "--r3-speed")
@@ -301,7 +310,7 @@ class SessionPlanTests(unittest.TestCase):
                           experimental_wide=False, r3_speed=False)
             for flags, changes in [
                 ([], {}),
-                (["--font-style=ds"], dict(font_style="ds")),
+                (["--font-style=ds", "--font-size=110"], dict(font_style="ds", font_size="110")),
                 (["--mode=hd", "--crt", "--wide"], dict(mode="hd", crt=True, experimental_wide=True)),
                 (["--mode=240i", "--scan=0.5", "--mask=0", "--r3-speed", "--compat",
                   "--crt-preset=crt-beans-rgb", "--game-speed=4", "--exp=8", "--gold=6"],

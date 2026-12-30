@@ -27,13 +27,13 @@
   }],
   "prepare": {
     "label": "Verify the disc and prepare Bianca",
-    "program": ["DQ5-v0.4.1-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.4.2-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"],
-    "done": ["{data}/game/ready-57", "{data}/game/library-57", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-59", "{data}/game/library-59", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["DQ5-v0.4.1-Linux-x64.AppImage", "dq5", "dq5.exe"],
+    "program": ["DQ5-v0.4.2-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--data={data}"]
   },
   "settings": [
@@ -66,7 +66,18 @@
       "choices": [
         {"label": "Last used (default HD)", "args": []},
         {"label": "HD", "args": ["--font-style", "hd"]},
-        {"label": "DS Style", "args": ["--font-style", "ds"]}
+        {"label": "DS Font", "args": ["--font-style", "ds"]}
+      ]
+    },
+    {
+      "id": "font_size", "label": "Font Size", "in": "args",
+      "help": "Adjust text relative to the selected font. Last used follows Picture settings.",
+      "choices": [
+        {"label": "Last used (default 100%)", "args": []},
+        {"label": "85%", "args": ["--font-size", "85"]},
+        {"label": "100%", "args": ["--font-size", "100"]},
+        {"label": "110%", "args": ["--font-size", "110"]},
+        {"label": "120%", "args": ["--font-size", "120"]}
       ]
     },
     {

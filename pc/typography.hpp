@@ -3,62 +3,62 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <string_view>
 
-// Layout always uses the same fractional advances. Change only the coverage
-// selected at draw time, including for dialogue recorded before a switch.
+// Bitmap records are optional. Missing glyphs keep their HD mask and metrics.
 namespace typography {
-inline std::atomic<bool> pixel{false};
-constexpr int grid = 16;
-using Tile = std::array<unsigned char, grid * grid>;
+// Values 0 and 1 are persisted in existing profiles.
+enum Style { hd, ds, count };
+inline std::atomic<Style> style{hd};
 
-// Rasterize the open outlines on a fixed grid before display scaling. Keep
-// two intermediate ink levels for thin strokes, dots and joined terminals.
-// The input can also be a 56px companion or 64px history glyph.
-template<int Side>
-inline Tile raster(const unsigned char *src) {
-    static_assert(Side >= grid);
-    Tile tile;
-    int strongest = 0;
-    unsigned peak = 0;
-    for (int j = 0; j < grid; ++j) {
-        int y0 = (j * Side + grid / 2) / grid, y1 = ((j + 1) * Side + grid / 2) / grid;
-        for (int i = 0; i < grid; ++i) {
-            int x0 = (i * Side + grid / 2) / grid, x1 = ((i + 1) * Side + grid / 2) / grid;
-            unsigned sum = 0;
-            for (int y = y0; y < y1; ++y)
-                for (int x = x0; x < x1; ++x)
-                    sum += src[y * Side + x];
-            unsigned area = (x1 - x0) * (y1 - y0);
-            unsigned ink = (sum + area / 2) / area;
-            const int pos = j * grid + i;
-            tile[pos] = ink < 38 ? 0 : ink < 84 ? 96 : ink < 139 ? 184 : 255;
-            if (ink > peak) {
-                peak = ink;
-                strongest = pos;
-            }
-        }
+// The percentage is relative to each face's tuned size. Persist the index
+// independently of the letter style, screen mode and name-box preference.
+struct FontSize {
+    static constexpr int normal = 1;
+    static constexpr int percent[]{85, 100, 110, 120};
+    static constexpr const char *options[]{"85", "100", "110", "120"};
+    static constexpr const char *multipliers[]{"0.85x", "1x", "1.1x", "1.2x"};
+    static constexpr int count = std::size(percent);
+    static inline std::atomic<int> index{normal};
+    static constexpr int selected(std::string_view value, int saved) {
+        for (int i = 0; i < count; ++i)
+            if (value == options[i]) return i;
+        return saved >= 0 && saved < count ? saved : normal;
     }
-    if (peak && peak < 84) tile[strongest] = 184;
-    return tile;
+    static constexpr int next(int from, int step) {
+        return (from + (step < 0 ? count - 1 : 1)) % count;
+    }
+    static float factor() { return percent[index] / 100.f; }
+    static int pixels(int base, int limit) {
+        return std::max(1, std::min(limit, (base * percent[index] + 50) / 100));
+    }
+};
+constexpr const char *labels[] = {"HD", "DS Font"};
+constexpr const char *options[] = {"hd", "ds"};
+constexpr Style selected(std::string_view option, int saved) {
+    if (option.empty() && saved >= 0 && saved < count) return Style(saved);
+    for (int i = 0; i < count; ++i)
+        if (option == options[i]) return Style(i);
+    return hd;
 }
-
+constexpr Style cycle(Style from, int step) {
+    return Style((from + (step < 0 ? count - 1 : 1)) % count);
+}
+// Optional BFT1 rows are indexed by base mask or by Party Chat code point.
+constexpr uint32_t alternate = 0x80000000u, companion = 0x40000000u;
+using Mask = std::array<unsigned char, 128 * 128>;
 // A common sampler for host labels, names, history and companion dialogue.
 // Round the pen only at the point of painting. A joined tile can be narrower
 // than its em without changing the baseline or the shadow offset.
-template<int Side, class Ink>
-void paint(Ink &ink, const unsigned char *src, int left, int top, int w, int h, int tone, const Tile *cached = nullptr) {
-    const bool ds = pixel.load(std::memory_order_relaxed);
-    Tile local;
-    if (ds && !cached) {
-        local = raster<Side>(src);
-        cached = &local;
-    }
+template <int Side, class Ink>
+void paint(Ink &ink, const unsigned char *src, int left, int top, int w, int h, int tone, bool bitmap = false) {
+    if (w <= 0 || h <= 0) return;
     const int shadow = std::max(1, h / 15);
     for (int j = 0; j < h; ++j)
         for (int i = 0; i < w; ++i) {
             int alpha;
-            if (ds) {
-                alpha = (*cached)[((2 * j + 1) * grid / (2 * h)) * grid + (2 * i + 1) * grid / (2 * w)];
+            if (bitmap) {
+                alpha = src[((2 * j + 1) * Side / (2 * h)) * Side + (2 * i + 1) * Side / (2 * w)];
             } else {
                 constexpr int samples = Side == 128 ? 4 : 2;
                 int sum = 0;

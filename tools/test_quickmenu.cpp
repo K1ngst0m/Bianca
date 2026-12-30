@@ -80,7 +80,7 @@ static void panel_bounds(int w, int h) {
     }
     assert(menu.choose() == C::none);
     for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen,
-                  C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style}) {
+                  C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style, C::font_size, C::speaker_box}) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);
         if (cmd == C::scale) {
@@ -106,13 +106,30 @@ static void panel_bounds(int w, int h) {
             journey::portraits = false;
             assert(bounds() == expected && off == picture.rgba);
         }
+        if (cmd == C::speaker_box) {
+            assert(!journey::speakerBox);
+            auto off = picture.rgba;
+            journey::speakerBox = true;
+            assert(bounds() == expected && off != picture.rgba);
+            assert(!journey::portraits && typography::style == typography::hd);
+            journey::speakerBox = false;
+            assert(bounds() == expected && off == picture.rgba);
+        }
+        if (cmd == C::font_size) {
+            using Size = typography::FontSize;
+            auto saved = picture.rgba;
+            for (int i : {0, 2, 3, Size::normal}) {
+                Size::index = i;
+                assert(bounds() == expected && (saved == picture.rgba) == (i == Size::normal));
+                assert(typography::style == typography::hd && !journey::speakerBox);
+            }
+        }
         if (cmd == C::font_style) {
             auto hd = picture.rgba;
-            const auto width = font.measure(books::labels::ascii, "99999999 MP");
-            typography::pixel = true;
+            typography::style = typography::ds;
             assert(bounds() == expected && hd != picture.rgba);
-            assert(font.measure(books::labels::ascii, "99999999 MP") == width);
-            typography::pixel = false;
+            assert(font.measure(books::labels::ascii, "99999999 MP") > 0);
+            typography::style = typography::hd;
             assert(bounds() == expected && hd == picture.rgba);
         }
         menu.move(1);
@@ -376,7 +393,8 @@ static void field_windows(int w, int h, bool wide, bool retro) {
         const int previous = grid.y(215);
         assert(pixel(middle, previous) == 0x80000000u);
         assert(pixel(middle, pageY) == 0x80000000u); // dim the live text only
-        assert(pixel(grid.x(460), grid.top + grid.step / 2) == 0x80000000u);
+        // Sample the upper padding. Long translated hints cross the middle of this window.
+        assert(pixel(grid.x(460), grid.top) == 0x80000000u);
         journey::livePage = b.log.front().pageId = 7;
         b.draw(grid, out, 0);
         assert(!pixel(middle, previous) && !pixel(middle, pageY));
@@ -427,7 +445,37 @@ static void management_catalog() {
     unsetenv("BIANCA_DESK");
 }
 
+static void name_contour() {
+    quickmenu::Picture out{};
+    out.width = 900;
+    out.height = 300;
+    for (bool rtl : {false, true}) {
+        out.rgba.assign(out.width * out.height, 0);
+        auto ink = books::commands.window(out, true);
+        ink.frame(0, 66, out.width, out.height - 66, 1.5f, false, 190, 66, rtl);
+        auto at = [&](int x, int y) { return out.rgba[y * out.width + (rtl ? out.width - 1 - x : x)]; };
+        assert(!at(450, 32) && !at(0, 0) && !at(0, 66));
+        auto over = [&](int j, int background) {
+            const auto pixel = at(130, j);
+            const int alpha = pixel >> 24;
+            return (int(pixel & 255) * alpha + background * (255 - alpha) + 127) / 255;
+        };
+        int peak = 0, bright = 0, half = 0;
+        for (int j = 0; j < 24; ++j) {
+            assert(at(450, 66 + j) == at(130, j));
+            peak = std::max(peak, over(j, 0));
+            bright = std::max(bright, over(j, 180));
+            assert(at(130, 66 + j) == at(450, 130)); // No seam through the tab.
+        }
+        assert(bright >= 184 && bright <= 193);
+        for (int j = 0; j < 24; ++j)
+            half += over(j, 0) * 2 >= peak;
+        assert(peak >= 165 && peak <= 174 && half >= 10 && half <= 12);
+    }
+}
+
 int main() {
+    name_contour();
     management_catalog();
     books::Cursor cursor;
     assert(cursor.move(0, 100, 40, 0) == 100);

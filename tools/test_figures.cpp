@@ -57,6 +57,78 @@ static void partyGrid(bool wide, bool shadow) {
     for (int slot = 0; slot < 4; ++slot) check(slot);
 }
 
+static void translatedChoices(bool wide) {
+    Ui ui;
+    ui.commandSize = 1.125f;
+    ui.translatedMenus = true;
+    ui.latin = {{4096,13,8},{8192,11,6}};
+    const float scale = wide ? .75f : 1.f;
+    for (int w : {96,160}) {
+        const int top = w == 96 ? 110 : 54;
+        const uint64_t clip = (uint64_t(top) << 32) | (uint64_t(w * scale - 1) << 16);
+        auto draw = [&](int col, int row, bool shadow, bool expected) {
+            ps2::gs::Vertex v{};
+            v.r = v.g = v.b = shadow ? 40 : 128;
+            const float shift = shadow ? 1.5f : 0;
+            float x = (34 + 17 * col + shift) * scale, end = x + 15 * scale;
+            float y = top + row + shift, bottom = y + 19.9375f;
+            uint32_t rec[28]{};
+            bool changed = ui.commandLabel(rec,v,1,clip,x,end,y,bottom,col);
+            assert(changed == expected);
+            return (x + end) * .5f / scale - shift;
+        };
+        for (bool shadow : {false,true}) {
+            const float first = draw(0,2,shadow,true);
+            const float second = draw(1,2,shadow,true);
+            assert(first == 36.5f && second - first == 7.875f);
+            assert(draw(0,24,shadow,true) == first);
+            draw(0,21,shadow,false);
+        }
+        ui.translatedMenus = false;
+        draw(0,2,false,false);
+        ui.translatedMenus = true;
+    }
+}
+
+static void bitmapSize(bool wide) {
+    using namespace typography;
+    Ui ui;
+    ui.firstMask = 4096;
+    ui.latin = {{8192, 13, 9}};
+    ui.dsSteps = {0, 9};
+    ui.dsOffsets = {0, 16384};
+    ui.dialogueCells['A'] = {0,13};
+    const float sx = wide ? .75f : 1.f;
+    auto draw = [&](bool battle, Style face, int col) {
+        style = face;
+        const int span = battle ? 496 : 490;
+        const int top = battle ? 342 : 316;
+        const auto clip = (uint64_t(top) << 32) | (uint64_t(span * sx - 1) << 16);
+        const float width = battle ? 15 * sx : wide ? 15.75f : 21.0625f;
+        float x = (32 + 13 * col) * sx, y = top + 5;
+        float end = x + width, bottom = y + (battle ? 19 : 23);
+        ps2::gs::Vertex v{};
+        v.r = v.g = v.b = 128;
+        uint32_t r[28]{};
+        r[25] = ui.firstMask;
+        ui.typeset(r,v,1,clip,x,end,y,bottom);
+        assert(r[25] == (face == ds ? alternate | 16384u : 8192u));
+        const float size = (battle ? 20.25f : 27.f) * (face == hd ? 1 : battle ? 1.25f : 1.2f);
+        assert(std::abs(bottom - y - size) < .001f);
+        assert(std::abs((bottom + y) * .5f - (top + 5 + (battle ? 9.5f : 11.5f))) < .001f);
+        return (x + end) * .5f / sx;
+    };
+    for (Style face : {hd,ds}) {
+        const float first = draw(false,face,0);
+        const float step = draw(false,face,1) - first;
+        assert(std::abs(step - ui.dimensions('A').at(face)) < .001f);
+        const float start = draw(true,face,0);
+        const float pitch = draw(true,face,1) - start;
+        assert(std::abs(pitch - 10.125f * Ui::battleAspect * (face == ds ? 1.25f : 1.f)) < .001f);
+    }
+    style = hd;
+}
+
 static void englishDialogue(bool wide) {
     Ui ui;
     ui.firstMask = 4096;
@@ -178,26 +250,9 @@ static void arabicMenus(bool wide, bool shadow) {
     assert(draw(176, 230, 200, 92, 5) > units + 8);
 }
 
-template<int Side> static void coverage() {
-    std::array<unsigned char, Side * Side> src{};
-    auto blank = typography::raster<Side>(src.data());
-    assert(blank == typography::Tile{});
-    src.back() = 255;
-    auto fine = typography::raster<Side>(src.data());
-    assert(fine.back() > 0 && fine.front() == 0);
-    src.fill(255);
-    auto full = typography::raster<Side>(src.data());
-    assert(std::all_of(full.begin(), full.end(), [](unsigned char c) { return c == 255; }));
-}
-
 static void fontSwitch() {
     Ui ui;
     ui.firstMask = 1024;
-    std::vector<uint32_t> words(ui.firstMask + 3 * 4096);
-    std::fill(words.end() - 4096, words.end(), 0xffffffffu);
-    ui.pixelBank(words);
-    assert(ui.pixelCount == 3 && words.size() % 1024 == 0);
-    assert(words[ui.firstPixel] == 0 && words[ui.firstPixel + 2 * 64] == 0xffffffffu);
     ui.codes = {0x8372, 0x8341};
     ui.kana = {0, ui.firstMask + 8192};
     ps2::gs::Vertex v{};
@@ -221,14 +276,17 @@ static void fontSwitch() {
         assert(y == 80 && end - x == 11.25f);
         return r[25];
     };
-    for (bool ds : {false, true, false}) {
-        typography::pixel = ds;
-        unsigned base = ds ? 0x80000000u | ui.firstPixel : ui.firstMask;
-        unsigned stride = ds ? 64 : 4096;
-        assert(draw(0, 168, 1) == base);
-        assert(draw(1, 180, 1) == base + 2 * stride); // name
-        assert(draw(1, 180, 2) == base + stride);     // punctuation
-    }
+    using namespace typography;
+    static_assert(selected("", 1) == ds && selected("", 2) == hd);
+    static_assert(selected("hd", 1) == hd && selected("ds", 0) == ds);
+    static_assert(cycle(hd, -1) == ds && cycle(ds, 1) == hd);
+    style = ds;
+    assert(draw(0, 168, 3) == ui.firstMask); // Older banks fall back to HD.
+    ui.dsOffsets = {16384, 20480};
+    assert(draw(0, 168, 4) == (alternate | 16384));
+    assert(draw(1, 180, 4) == ui.firstMask + 8192); // A kana alias keeps the resolved outline.
+    assert(draw(1, 180, 5) == (alternate | 20480));
+    style = hd;
 }
 
 static void japaneseMessage(bool wide, bool shadow) {
@@ -269,7 +327,7 @@ static void reveal() {
     v.r = 128;
     std::array<float, 34> positions{};
     for (unsigned n = 1; n <= positions.size(); ++n) {
-        typography::pixel = n % 2;
+        typography::style = typography::Style(n % typography::count);
         for (unsigned i = 0; i < n; ++i) {
             float x = 16 + 12 * i + 12 * (i / 7), end = x + 21.0625f, y = 321, bottom = y + 23;
             uint32_t r[28]{};
@@ -280,17 +338,158 @@ static void reveal() {
             assert(x >= 0 && end <= 512 && y == 319 && bottom == 346);
         }
     }
-    typography::pixel = false;
+    typography::style = typography::hd;
+}
+
+static void nameBox() {
+    using namespace bianca;
+    Line line{};
+    line.key.source = Source::scenario;
+    line.speaker = {Attribution::label, "Bianca", {}, {}};
+    const std::string_view visible = "[Bianca: Hello";
+    assert(speaker::identify(line, visible, false).count == 6);
+    assert(speaker::identify(line, "\x83\x72\x81\x75", false).count == 1);
+    assert(speaker::identify(line, "\xe4\x51\x81\x46", true).rtl);
+    assert(!speaker::identify(line, "No label", false));
+    assert(!speaker::identify(line, "\x81\x96\x81\x75", false));
+    assert(!speaker::identify(line, "Name\nOther: Hello", false));
+    line.anonymous = true;
+    assert(!speaker::identify(line, visible, false));
+    line.anonymous = false;
+    for (auto source : {Source::battle, Source::system, Source::generated, Source::unknown}) {
+        line.key.source = source;
+        assert(!speaker::identify(line, visible, false));
+    }
+    line.key.source = Source::scenario;
+    Ui ui;
+    ui.dialogueCells['W'] = {0, 21.f};
+    constexpr uint64_t clip = (uint64_t(308) << 32) | (uint64_t(431) << 48);
+    uint32_t rec[28]{};
+    float y = 308;
+    speaker::publish(speaker::identify(line, std::string(40, 'W') + ": Hello", false));
+    assert(!ui.windowTop(rec, clip, 88, 424, y, 324));
+    assert(y == 308);
+    journey::speakerBox = true;
+    assert(!ui.windowTop(rec, clip, 88, 424, y, 322)); // opening animation
+    assert(ui.windowTop(rec, clip, 88, 424, y, 324));
+    assert(y == 308 - rim::name_rise && ui.tab.width == 424 && ui.tab.fit < .5f);
+    ps2::gs::Vertex v{};
+    v.r = 128;
+    for (int i = 0; i < 40; ++i) {
+        journey::Letter letter{90 + i * 15.75f, 318, 15.75f, 23, 0};
+        assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, 'W', letter));
+        assert(letter.tabX + letter.tabW < 88 + .75f * ui.tab.width && letter.tabY < 308);
+    }
+    journey::Letter colon{400, 318, 10, 23, 0}, first{410, 318, 10, 23, 0};
+    assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, ':', colon) && !colon.tabW);
+    first.otherDx = -42;
+    assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, 'H', first));
+    auto second = first;
+    second.x += 12;
+    second.otherDx -= 4;
+    assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, 'e', second));
+    assert(second.tabX - first.tabX == 12);
+    second.replay(typography::ds);
+    assert(second.tabX - first.tabX == 8);
+    assert(first.tabX == 90 && first.tabY == 318 + rim::body_drop);
+    assert(!ui.credit(v, ui.drawSerial + 1, uint64_t(316) << 32, 'H', first));
+    // A short name retains the body size and moves down inside the rounded cap.
+    speaker::publish(speaker::identify(line, "WWW: Hello", false));
+    y = 308;
+    assert(ui.windowTop(rec, clip, 88, 424, y, 324));
+    assert(ui.tab.fit == 1 && ui.tab.padding >= rim::name_margin);
+    journey::Letter name{88, 318, 15.75f, 23, 0};
+    assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, 'W', name));
+    assert(name.tabH == name.h && name.tabW == name.w && name.tabY > y + rim::depth);
+    assert(name.tabX > 88 + 12 * ui.tab.sx);
+    speaker::publish({});
+    journey::speakerBox = false;
+}
+
+static void namedRows() {
+    bianca::Line line{};
+    line.key.source = bianca::Source::scenario;
+    line.speaker = {bianca::Attribution::label, "A", {}, {}};
+    const std::string glyph = "\x82\xa0", wrap = "\n\x81\x40\x81\x40";
+    auto identify = [&](const std::string &body) {
+        return speaker::identify(line, "A\x81\x75" + body, false);
+    };
+    const auto shortLine = identify(glyph + wrap + glyph + wrap + glyph);
+    using namespace typography;
+    const TextStyle style{Script::japanese, hd, 448, 30};
+    auto layout = [&](const speaker::Header &header, float advance = 21) {
+        auto run = TextDecoder::page(header.body, style.script, [&](auto) { return FontMetrics{advance}; });
+        return ParagraphLayout::compose(run, style, true);
+    };
+    assert(layout(shortLine).lines == 2);
+    assert(layout(identify(glyph + wrap + glyph)).lines == 2);
+    assert(layout(identify(glyph + "\n" + glyph + wrap + glyph)).lines == 3);
+    assert(layout(identify(glyph + wrap + "\x81\x40" + glyph + wrap + glyph)).lines == 3);
+    auto full = identify(glyph + "\x81\x42" + wrap + glyph + wrap + glyph);
+    assert(layout(full).lines == 3);
+    std::string longLine;
+    for (int i = 0; i < 18; ++i) longLine += glyph;
+    auto wideLine = identify(glyph + wrap + longLine + wrap + glyph);
+    assert(layout(wideLine, 24).lines == 3 && layout(wideLine, 18).lines == 2);
+
+    journey::speakerBox = true;
+    for (bool wide : {false, true}) {
+        const float sx = wide ? .75f : 1.f;
+        for (auto header : {shortLine, full}) {
+            speaker::publish(header);
+            Ui ui;
+            ui.japanese = true;
+            ui.dialogueCells['A'] = {0, 21.f};
+            ui.dialogueCells[0x82a0] = {0, 21.f};
+            ui.dialogueCells[0x8142] = {0, 21.f};
+            float top = 308;
+            uint32_t rec[28]{};
+            assert(ui.windowTop(rec, uint64_t(308) << 32 | uint64_t(431) << 48, 0, 448 * sx, top, 324));
+            for (bool shadow : {false, true}) {
+                ps2::gs::Vertex v{};
+                v.r = v.g = v.b = shadow ? 32 : 128;
+                const float start = 256 - (shadow ? 222 : 224) * sx;
+                auto draw = [&](unsigned code, float dx, int row) {
+                    journey::Letter c{start + dx * sx, 318.f + 30 * row + (shadow ? 2 : 0), 19 * sx, 23, 0};
+                    assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, code, c));
+                    return c;
+                };
+                auto name = draw('A', 0, 0);
+                assert(!draw(0x8175, 21, 0).tabW);
+                auto first = draw(0x82a0, 32, 0);
+                if (header.body == full.body) draw(0x8142, 52, 0);
+                auto second = draw(0x82a0, 28, 1);
+                auto third = draw(0x82a0, 28, 2);
+                assert(first.tabY - (name.tabY + name.tabH) >= 12);
+                assert(first.tabX == start && third.tabX == start);
+                assert(third.tabY + third.tabH < 432 - rim::depth);
+                if (header.body == shortLine.body) {
+                    assert(second.tabX > first.tabX && second.tabY == first.tabY);
+                    assert(third.tabY == first.tabY + 30);
+                } else {
+                    assert(second.tabX == start && second.tabY == first.tabY + 30);
+                    assert(third.tabY == first.tabY + 60);
+                }
+                // The original inline positions remain available to the history viewer.
+                assert(second.x == start + 28 * sx && third.y == first.y + 60);
+            }
+        }
+    }
+    speaker::publish({});
+    journey::speakerBox = false;
 }
 
 int main() {
-    coverage<56>();
-    coverage<64>();
-    coverage<128>();
+    nameBox();
+    namedRows();
     fontSwitch();
     reveal();
     englishDialogue(false);
     englishDialogue(true);
+    bitmapSize(false);
+    bitmapSize(true);
+    translatedChoices(false);
+    translatedChoices(true);
     for (bool wide : {false, true}) {
         for (bool shadow : {false, true}) {
             japaneseMessage(wide, shadow);

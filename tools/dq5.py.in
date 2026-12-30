@@ -242,7 +242,7 @@ def main():
     source.add_argument("--language", choices=DIGESTS)
     for flag, (_, default, choices) in OPTIONS.items():
         p.add_argument("--" + flag, choices=choices, default=default,
-                       action=Once if flag in ("fps", "ui-layout", "font-style") else "store",
+                       action=Once if flag in ("fps", "ui-layout", "font-style", "font-size") else "store",
                        type=str.lower if flag == "crt-preset" else str,
                        help=flag.replace("-", " ") + (f" (default {default})" if default else ""))
     p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
@@ -294,7 +294,7 @@ def main():
     if a.model is not None and not re.fullmatch("[a-z0-9-]{1,32}", a.model):
         p.error("model names must use 1-32 lowercase letters, digits or hyphens")
     if (a.probe or manage) and (a.model or a.keys or a.r3_speed or a.crt_template or a.shader or a.crt
-                                or a.experimental_wide or a.compat or a.font_style or a.ui_layout or a.mode != "native" or a.trace):
+                                or a.experimental_wide or a.compat or a.font_style or a.font_size or a.ui_layout or a.mode != "native" or a.trace):
         p.error("gameplay options cannot be used for probing or card management")
     if a.probe and (a.headless or a.mod or a.profile or a.resume or a.fullscreen or a.frames
                     or a.offset or a.capture or a.replay):

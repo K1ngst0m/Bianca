@@ -47,7 +47,9 @@ enum class Command {
     key_defaults, // keys page: put back the default keys (asked once, like Quit)
     portraits,
     font_style,
-    travel_log
+    travel_log,
+    speaker_box,
+    font_size
 };
 
 }

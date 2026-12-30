@@ -1,7 +1,8 @@
 #pragma once
 #include "menu.hpp"
 #include "journal.hpp"
-#include "typography.hpp"
+#include "font_catalog.hpp"
+#include "window_profile.hpp"
 #include "confirm.hpp"
 #include "ps2/os.hpp"
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <fstream>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace books {
@@ -60,7 +62,7 @@ struct Grid {
         top = y(Layout::top) + cap;
         width = x(Layout::left + Layout::width) - left;
         pad = px(44);
-        font = px(desk::option(0) ? 38 : 34);
+        font = typography::FontSize::pixels(px(desk::option(0) ? 38 : 34), step);
     }
 };
 // Only animate a single step in the same list. Input, hit testing and the
@@ -91,10 +93,32 @@ struct Commands {
     Cursor cursor;
     struct Glyph {
         float advance;
-        std::array<unsigned char, 16384> mask;
-        typography::Tile pixel;
+        typography::Mask mask;
+        unsigned index;
+        float bitmapStep = 0;
+        float step() const { return typography::FontMetrics{advance, bitmapStep}.at(typography::style); }
     };
     std::vector<Glyph> line[labels::count];
+    std::unordered_map<unsigned, typography::Mask> alternates;
+    std::unordered_map<unsigned, float> chatAdvances;
+    typography::FontCatalog catalog;
+    bool japanese = false;
+    const typography::FontCatalog::Grid *chatGrid(unsigned code) const {
+        if (japanese)
+            if (auto g = catalog.grid(0x50000000u | code)) return g;
+        return catalog.grid(typography::companion | code);
+    }
+    const typography::Mask *chatMask(unsigned code) {
+        const unsigned key = typography::companion | code;
+        auto it = alternates.find(key);
+        if (it != alternates.end()) return &it->second;
+        if (auto grid = chatGrid(code)) {
+            auto &result = alternates[key];
+            catalog.unpack(*grid, result.data());
+            return &result;
+        }
+        return nullptr;
+    }
     int left = 0, top = 0, width = 0, step = 0, gap = 0;
     bool loaded = false, rtl = false;
     void read() {
@@ -103,20 +127,23 @@ struct Commands {
         if (path.empty())
             path = ps2::os::env("BIANCA_HD_UI");
         std::ifstream f(ps2::os::path(path), std::ios::binary);
-        struct Entry {
-            unsigned id, offset;
-            float advance;
-            unsigned flags;
-        };
-        unsigned header[3];
-        if (!f.read((char *)header, 12) || header[0] != 0x31544642 || header[1] > 32768 || header[2] > 65536)
-            return;
-        std::vector<Entry> rows(header[2]);
-        if (!f.seekg(12 + 16384ull * header[1]).read((char *)rows.data(), rows.size() * 16))
-            return;
+        if (!catalog.read(f)) return;
+        using Entry = typography::FontCatalog::Entry;
+        const auto &rows = catalog.rows;
         auto l = ps2::os::env("BIANCA_TRANSLATION") == "ds-en" ? "en" : ps2::os::env("DQ5_LANGUAGE");
         rtl = l == "ar";
+        japanese = l == "ja";
         unsigned group = l == "es" ? 13 : rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
+        std::unordered_map<unsigned, Entry> offsets;
+        for (auto r : rows) {
+            if (r.id & typography::alternate) offsets.emplace(r.id ^ typography::alternate, r);
+            // Latin-1 and General Punctuation (curly quotes and ellipsis).
+            if ((r.id & ~0xffu) == typography::companion || (r.id & ~0xffu) == (typography::companion | 0x2000u)) {
+                chatAdvances[r.id] = r.advance / 16;
+                auto &mask = alternates[r.id];
+                if (!f.seekg(12 + 16384ull * r.mask).read((char *)mask.data(), mask.size())) return;
+            }
+        }
         for (auto r : rows) {
             unsigned i = (r.id & 65535) / 128, pos = r.id & 127;
             if ((r.id >> 16) == 10) {
@@ -128,14 +155,18 @@ struct Commands {
                 else continue;
                 pos = 0;
             } else if ((r.id >> 16) != group || i >= labels::padA) continue;
-            if (pos != line[i].size() || r.offset >= header[1] ||
-                !(r.advance >= 2 && r.advance <= 18))
-                break;
+            if (pos != line[i].size() || !(r.advance >= 2 && r.advance <= 18)) break;
             Glyph g;
             g.advance = r.advance / 16;
-            if (!f.seekg(12 + 16384ull * r.offset).read((char *)g.mask.data(), 16384))
-                break;
-            g.pixel = typography::raster<128>(g.mask.data());
+            g.index = catalog.packed ? r.id : r.mask;
+            if (auto grid = catalog.grid(r.id)) {
+                g.bitmapStep = grid->advance / 16;
+                catalog.unpack(*grid, alternates[g.index].data());
+            } else if (auto it = offsets.find(r.mask); it != offsets.end()) {
+                g.bitmapStep = it->second.advance / 16;
+                if (!catalog.hd(f, it->second.mask, alternates[g.index].data())) return;
+            }
+            if (!catalog.hd(f, r.mask, g.mask.data())) return;
             line[i].push_back(g);
         }
         for (int i = 0; i < 19; ++i)
@@ -172,7 +203,7 @@ struct Commands {
         if (id == labels::ascii) {
             float length = .15f;
             for (unsigned char c : dynamic)
-                length += line[id].size() == 95 ? line[id][asciiIndex(c)].advance : .6f;
+                length += line[id].size() == 95 ? line[id][asciiIndex(c)].step() : .6f;
             return length;
         }
         if (line[id].empty() && id > labels::ascii)
@@ -181,7 +212,7 @@ struct Commands {
             return id >= 21 ? 19.f : id < 6 ? 9.f : 13.f;
         float sum = 0;
         for (const auto &g : line[id])
-            sum += g.advance;
+            sum += g.step();
         return sum + .15f;
     }
 
@@ -189,7 +220,7 @@ struct Commands {
         int unit = grid.font;
         int width = grid.width - grid.pad - grid.px(12);
         for (unsigned i = 0; i < 6; ++i)
-            unit = std::min(unit, int(width / measure(i)));
+            unit = typography::WindowLayout::fit(measure(i), width, unit);
         return std::max(1, unit);
     }
 
@@ -223,36 +254,32 @@ struct Commands {
             unsigned value = (tone * coverage + (dst & 255) * behind + alpha / 2) / alpha;
             dst = (alpha << 24) | (value * 0x10101u);
         }
-        // A rounded silver lip with a dark outside keyline and an inset shadow.
-        void frame(int x0, int y0, int w, int h, float scale, bool dim = false) {
-            const float r = std::max(3.f, (field ? 10.f : 8.f) * scale);
-            const float stroke = std::max(2.f, (field ? 7.5f : 5.75f) * scale);
-            for (int y = 0; y < h; ++y) {
-                float dy = std::max(0.f, r - std::min(y, h - 1 - y));
+        // Evaluate the same signed distance and cross-section as the GPU.
+        // For a named window y0 is still the top of the original body.
+        void frame(int x0, int y0, int w, int h, float scale, bool dim = false, int tab = 0, int rise = 0,
+                   bool rtl = false) {
+            const float unit = std::max(.5f, scale * (720.f / 444));
+            const float r = std::min(rim::radius, .5f * std::min(w, h) / unit);
+            const int inset = int(typography::WindowLayout{float(w),float(h)}.inset() + .5f);
+            const float cap = std::min(rim::name_radius, tab * .5f / unit);
+            for (int y = -rise; y < h; ++y) {
                 for (int x = 0; x < w; ++x) {
-                    float dx = std::max(0.f, r - std::min(x, w - 1 - x));
-                    float d = r - (dx && dy ? std::sqrt(dx * dx + dy * dy) : dx + dy);
-                    if (d < -.5f)
-                        continue;
-                    if (d >= stroke + 1.f) {
+                    const float py = (y + .5f) / unit, px = (x + .5f) / unit;
+                    float d = rim::distance(px, py, w / unit, h / unit, r);
+                    if (tab && py < rim::depth + cap) {
+                        float u = ((rtl ? w - 1 - x : x) + .5f - inset) / unit;
+                        float tongue = rim::distance(u, py + rise / unit, tab / unit, rise / unit + 2 * cap, cap);
+                        d = rim::merge(d, tongue, rim::joint);
+                    }
+                    if (d * unit < -.5f) continue;
+                    if (d >= rim::depth) {
                         dot(x0 + x, y0 + y, 0, 0, 0, backing);
                         continue;
                     }
-                    if (field) {
-                        // Same silver rim, dark keyline and rounded corner as
-                        // the nine-slice field windows in the game renderer.
-                        float t = std::abs(2.f * d / stroke - 1.f);
-                        float face = std::clamp((.75f - t) * 2.65f, 0.f, 1.f);
-                        int v = int(26 + face * (176 - 45 * t) * (dim ? .55f : 1.f));
-                        gray(x0 + x, y0 + y, v);
-                        continue;
-                    }
-                    float edge = std::min(d - .75f * scale, stroke - d);
-                    float coverage = std::clamp(edge / std::max(1.f, 1.35f * scale) + .38f, 0.f, 1.f);
-                    // Catch the light at the outer rim and shade the inner wall.
-                    float bevel = std::clamp((d / stroke - .39f) * 2.3f, 0.f, 1.f);
-                    int value = int(coverage * (1.f - bevel * .27f) * (dim ? 164.f : 239.f));
-                    gray(x0 + x, y0 + y, value);
+                    const float opacity = rim::opacity(d);
+                    const float a = opacity * std::clamp(d * unit + .5f, 0.f, 1.f);
+                    const int tone = int(255.f * rim::shade(d) / opacity * (dim ? .68f : 1.f) + .5f);
+                    dot(x0 + x, y0 + y, tone, tone, tone, int(255 * a + .5f));
                 }
             }
         }
@@ -380,8 +407,13 @@ struct Commands {
         const bool ascii = id == labels::ascii;
         for (size_t i = 0; i < (ascii ? dynamic.size() : line[id].size()); ++i) {
             const auto &glyph = line[id][ascii ? asciiIndex(dynamic[i]) : i];
-            typography::paint<128>(ink, glyph.mask.data(), int(pen + .5f), y, unit, unit, tone, &glyph.pixel);
-            pen += unit * glyph.advance;
+            auto mask = &glyph.mask;
+            if (typography::style == typography::ds) {
+                auto it = alternates.find(glyph.index);
+                if (it != alternates.end()) mask = &it->second;
+            }
+            typography::paint<128>(ink, mask->data(), int(pen + .5f), y, unit, unit, tone, mask != &glyph.mask);
+            pen += unit * glyph.step();
         }
     }
 
@@ -393,7 +425,7 @@ struct Commands {
     // Keep each icon next to its own verb, including in right-to-left text.
     void legend(Ink ink, unsigned icon, unsigned verb, int cx, int cy, int size, int available) const {
         auto iconWidth = line[icon].empty() ? measure(icon) : 1.f;
-        int unit = std::max(1, std::min(size, int(available / (measure(verb) + iconWidth + .38f))));
+        int unit = typography::WindowLayout::fit(measure(verb) + iconWidth + .38f, available, size);
         int word = int(measure(verb) * unit), gap = unit / 3;
         int span = int(unit * iconWidth), start = cx - (word + gap + span) / 2;
         text(ink, icon, start + (rtl ? word + gap : 0), cy, unit, 255);
@@ -435,7 +467,7 @@ struct Commands {
         }
         if (!chosen || pick.failed) {
             unsigned id = chosen ? savingFailed : choosePrompt;
-            int unit = std::min(px(35), int(px(788) / measure(id)));
+            int unit = typography::WindowLayout::fit(measure(id), px(788), px(35));
             text(ink, id, cx - int(measure(id) * unit) / 2, chosen ? cy + px(4) : cy - px(58), unit, 255);
         }
         legend(ink, button(confirm::none), padExit, cx, cy + px(66), px(28), px(430));
@@ -479,7 +511,7 @@ struct Commands {
                 saveAccept};
             float longest = 1;
             for (auto id : lines) longest = std::max(longest, measure(id));
-            unit = std::max(1, std::min(unit, int((canvas - px(90)) / longest)));
+            unit = typography::WindowLayout::fit(longest, canvas - px(90), unit);
             const int box = int(longest * unit) + px(52), height = 4 * step + 3 * cap;
             const int x0 = (w - box) / 2, y0 = (h - height) / 2;
             begin(x0, y0, x0 + box, y0 + height);
@@ -499,7 +531,7 @@ struct Commands {
             const auto &item = rows[n];
             begin(x(24),y(16),x(488),y(430));
             auto label = [&](unsigned id, const std::string &value, int l, int r, int cy, int tone=255) {
-                int size=std::max(1,std::min(unit,int((r-l)/std::max(1.f,measure(id,value)))));
+                int size=typography::WindowLayout::fit(std::max(1.f,measure(id,value)), r-l, unit);
                 text(ink,id,rtl?r-int(measure(id,value)*size):l,cy,size,tone,value);
             };
             width=x(252)-left;
@@ -598,7 +630,7 @@ struct Commands {
                 int height = step * 2 + 2 * cap;
                 ink.frame(grid.messageLeft, hintBottom - height, box, height, scale);
                 auto help = [&](unsigned id, int row, int size, int tone) {
-                    int font = std::max(1, std::min(px(size), int((box - px(48)) / measure(id))));
+                    int font = typography::WindowLayout::fit(measure(id), box - px(48), px(size));
                     text(ink, id, (w - int(measure(id) * font)) / 2,
                          hintBottom - height + cap + step * row + step / 2, font, tone);
                 };
@@ -623,7 +655,7 @@ struct Commands {
             }
             if (explain) {
                 ink.frame((w - hintWidth) / 2, hintY, hintWidth, px(84), scale);
-                const int font = std::max(1, std::min(px(33), int((hintWidth - px(48)) / measure(hint))));
+                const int font = typography::WindowLayout::fit(measure(hint), hintWidth - px(48), px(33));
                 text(ink, hint, (w - int(measure(hint) * font)) / 2, hintY + px(42), font, 255);
             }
             return;
@@ -633,7 +665,7 @@ struct Commands {
             float longest = 1;
             for (auto id : lines)
                 longest = std::max(longest, measure(id));
-            unit = std::max(1, std::min(unit, int((canvas - px(90)) / longest)));
+            unit = typography::WindowLayout::fit(longest, canvas - px(90), unit);
             const int box = int(longest * unit) + px(52), height = 3 * step + 3 * cap;
             const int x0 = (w - box) / 2, y0 = (h - height) / 2;
             begin(x0, y0, x0 + box, y0 + height);
@@ -656,7 +688,7 @@ struct Commands {
                                                           : 13;
         if (id == missingExpansion)
             id = labels::needDS;
-        unit = std::max(1, std::min(unit, int((canvas - px(210)) / measure(id))));
+        unit = typography::WindowLayout::fit(measure(id), canvas - px(210), unit);
         const int boxWidth = int(measure(id) * unit) + px(52);
         const int x0 = title ? left : (w - boxWidth) / 2;
         const int y0 = title ? top - cap : (h - step) / 2 - cap;

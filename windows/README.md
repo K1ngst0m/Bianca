@@ -1,12 +1,12 @@
 # Build the Windows x64 player
 
-Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.1/DQ5-v0.4.1-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
+Players can [download the ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.2/DQ5-v0.4.2-Windows-x64.zip) and follow the [player guide](../PLAY.md). No developer tools, WSL or Linux machine are required to play.
 
 ## Developer build
 
 See [HD interface build requirements](../docs/hd-ui.md) for the fonts and the optional offline build.
 
-Start from a full checkout on Linux x86-64. Use Bash, Git, curl, unzip, GNU tar and coreutils, CMake, Ninja, Python 3.11+ with Pillow, glslangValidator with SPIR-V optimization, rsvg-convert, ImageMagick 7 and the Debian or Ubuntu common license texts in `/usr/share/common-licenses`. Use a fresh build directory on a drive with at least 6 GB free. No game or BIOS is needed.
+Start from a full checkout on Linux x86-64. Use Bash, Git, curl, unzip, GNU tar and coreutils, CMake, Ninja, Python 3.11+ with Pillow, arabic-reshaper and python-bidi, glslangValidator with SPIR-V optimization, rsvg-convert, ImageMagick 7 and the Debian or Ubuntu common license texts in `/usr/share/common-licenses`. Use a fresh build directory on a drive with at least 6 GB free. No game or BIOS is needed.
 
 ```sh
 bash windows/build.sh

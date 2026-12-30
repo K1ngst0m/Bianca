@@ -212,3 +212,5 @@ BIANCA_LABEL(onMap, "Marked on map", "\u5730\u56fe\u5df2\u6807\u8bb0", "\u5730\u
 BIANCA_LABEL(storedHere, "In your care", "\u73b0\u6709\u540c\u4f34", "\u9023\u308c\u3066\u3044\u308b\u4ef2\u9593", "A tu cuidado")
 BIANCA_LABEL(baseInfo, "Base drop and first recruitment rates", "\u57fa\u7840\u6389\u843d\u7387\u4e0e\u9996\u6b21\u52a0\u5165\u7387", "\u57fa\u672c\u306e\u5165\u624b\u7387\u3068\u521d\u56de\u306e\u52a0\u5165\u7387", "Bot\u00edn y primer reclutamiento sin ayudas")
 BIANCA_LABEL(es, "Spanish", "\u897f\u73ed\u7259\u8bed", "\u30b9\u30da\u30a4\u30f3\u8a9e", "Espa\u00f1ol")
+BIANCA_LABEL(speakerBox, "Speaker name box", "\u59d3\u540d\u6846", "\u540d\u524d\u30a6\u30a3\u30f3\u30c9\u30a6", "Recuadro de nombre")
+BIANCA_LABEL(fontSize, "Font Size", "\u5b57\u53f7", "\u6587\u5b57\u30b5\u30a4\u30ba", "Tama\u00f1o de letra")

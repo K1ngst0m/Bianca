@@ -776,6 +776,17 @@ static void localTranslation() {
     assert(render("A, B.") == "A\x81\x41 B\x81\x44");
     assert(render("%a001230") == "@\x8d\xc8@");
     assert(render("%a001260").empty());
+    // Search, acquire and equip used to alternate languages on a JP disc.
+    assert(render("%a000120 checks in front of %A0110%Xhim%Z%B0110%Xher%Z") ==
+           "@\x90\xe6@ checks in front of them");
+    assert(render("%A0110%Xhim%Z%B0110%Xher%Zself") == "themselves");
+    assert(render("%a020010 takes %A0010%Xhis%Z%B0010%Xher%Z%C0010%Xits%Z %a020100",
+                  "@W1@ @W2@",1008006) == "@W1@ takes their @W2@");
+    assert(render("%A0110%Xhe%Z%B0110%Xshe%Z looks") == "the leader looks");
+    assert(render("%A0110%Xhim%Z%B0110%Xher%Z%C0110%Xother%Z").empty());
+    assert(render("%A0110%Xhim%Z%B0010%Xher%Z").empty());
+    assert(render("%A0110%Xhim%Z%B0110%X@W1@%Z").empty());
+    assert(render("%A0110%Xhim%Z%B0110%Xher%Z", "@SE1@").empty());
     assert(render("%H0860%Xone%Ymany%Z") == "many");
     assert(render("%O0960%Xone%Ytwo%Z") == "two");
     assert(render("%H0860%Xbroken").empty());
@@ -786,6 +797,22 @@ static void localTranslation() {
     assert(render("%a000180 / %a020100", "@W3@ @W2@", 1000051) == "@W3@ / @W2@");
     assert(render("ok", "\x81\x40").size() == 2);
     assert(render(std::string(1000, 'q')).empty());
+
+    for (auto entries : {std::span<const EnglishEntry>(Supplement::messages),
+                         std::span<const EnglishEntry>(Supplement::continuations)}) {
+        assert(std::is_sorted(entries.begin(),entries.end(),[](auto a, auto b) { return a.id < b.id; }));
+        for (const auto &entry : entries)
+            assert((entry.japanese || entry.english) && !entry.text.empty());
+    }
+    std::string voice;
+    assert(Supplement::bind("@W1@@WT20@@W2@", "{2}~ {1}", true, voice) == "@W2@@WT20@ @W1@");
+    assert(Supplement::bind("@W1@", "{1}{1}", true, voice).empty());
+    assert(Supplement::bind("@W1@", "missing", true, voice).empty());
+    assert(Supplement::bind("@WT20@", "missing", true, voice).empty());
+    assert(Supplement::bind("@ATTACK@", "text", false, voice).empty());
+    assert(Supplement::bind("", "@SE14@", true, voice).empty());
+    assert(Supplement::lookup(1000002, true, "changed", true).empty());
+    assert(words.resolve(1000001, "symbols", true, 1, false).origin == Words::Origin::inventory);
 
     // A translation can only replace a normal message. Keep the native
     // directory intact and refuse to overwrite unrelated memory.
@@ -810,6 +837,25 @@ static void localTranslation() {
     assert(sample("new") == slot+16);
     assert(!std::memcmp(bytes+slot+32,"new",4) && !std::memcmp(bytes+row,directory,sizeof directory));
     assert(!std::memcmp(bytes+text,"test",5));
+    // A translated record must remain navigable from its first page to its last.
+    unsigned pages[] = {1000521,2,text};
+    std::memcpy(bytes+row,pages,sizeof pages);
+    std::memcpy(bytes+text,"one\0two",8);
+    auto multiple = [&](std::string line) {
+        return bianca::detail::translation::message(bytes,row,
+            [&](unsigned id, std::string_view original, unsigned, bool) {
+                assert(id == pages[0] && original == std::string_view("one\0two",7));
+                return line;
+            });
+    };
+    assert(multiple("first") == row);
+    assert(multiple(std::string("first\0",6)) == row);
+    assert(multiple(std::string("a\0b\0c",5)) == row);
+    auto translated = multiple(std::string("first\0second",12));
+    assert(translated != row && bytes[translated+4] == 2);
+    assert(!std::memcmp(bytes+translated+16,"first\0second",13));
+    assert(!std::memcmp(bytes+row,pages,sizeof pages) && !std::memcmp(bytes+text,"one\0two",8));
+    std::memcpy(bytes+text,"test",5);
     bianca::detail::translation::Labels edits;
     edits.changes = {{text,"old","test"},{text+8,"lost","test"}};
     edits.restore(bytes);
@@ -842,8 +888,21 @@ static void localTranslation() {
     std::memcpy(subjects + 32, "%s12", 4);
     std::memcpy(subjects + 40, "%s12345678901234", 16);
     auto original = std::vector<unsigned char>(subjects, subjects + 64);
+    auto audio = reinterpret_cast<char *>(bytes+0x6d9e20);
+    const std::string digits = " \x82\x50 \x82\x51 \x82\x52 \x82\x53 \x82\x54";
+    const std::string effects = "\x81\x40" + std::string(10,'a') + digits;
+    const std::string channels = "\x81\x40     " + std::string(18,'b');
+    std::memcpy(audio, effects.c_str(), effects.size()+1);
+    std::memcpy(audio+32, channels.c_str(), channels.size()+1);
+    auto plan = reinterpret_cast<char *>(bytes+0x6da750);
+    std::memcpy(plan, "\x81\x40" "123456789012", 15);
+    std::memcpy(plan+32, "\x81\x40" "12345678", 11);
     edits.update(bytes,true,[](unsigned) { return std::string{}; }, {}, {}, {},
                  [](unsigned) { return std::string("ok"); });
+    assert(std::string_view(audio).ends_with(digits) && std::string_view(audio).find("SFX") == 2);
+    assert(std::string_view(audio+32).find("Stereo    Mono") == 7);
+    assert(std::string_view(plan).substr(2) == "Tidy");
+    assert(std::string_view(plan+32).substr(2) == "Setup");
     assert(!std::memcmp(subjects, "The enemy are", 14));
     assert(!std::memcmp(subjects + 32, "%s is", 6));
     assert(!std::memcmp(subjects + 40, "%s defeated", 11));
@@ -853,6 +912,8 @@ static void localTranslation() {
     edits.restore(bytes);
     assert(std::all_of(bank,bank+18,[](auto c) { return c == 'a'; }));
     assert(std::equal(original.begin(), original.end(), subjects));
+    assert(audio == effects && audio+32 == channels);
+    assert(std::string_view(plan).size() == 14 && std::string_view(plan+32).size() == 10);
     subjects[32] = 'x';
     edits.update(bytes,true,[](unsigned) { return std::string{}; }, {}, {}, {},
                  [](unsigned) { return std::string{}; });

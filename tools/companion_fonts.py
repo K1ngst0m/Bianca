@@ -3,21 +3,15 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import argparse
 import struct
-import subprocess
 import arabic
 from han_codec import HAN
 
 
 def face(pattern):
-    name = subprocess.check_output(["fc-match", "-f", "%{file}", pattern], text=True)
-    return ImageFont.truetype(name, 46)
+    return ImageFont.truetype(pattern, 46)
 
 
-def build(target):
-    jp = face("Noto Sans CJK JP:lang=ja")
-    ar = face("Noto Sans Arabic:style=Medium")
-    if "CJK" not in jp.getname()[0] or "Arabic" not in ar.getname()[0]:
-        raise ValueError("Install Noto Sans CJK JP and Noto Sans Arabic")
+def repertoire():
     chars = set(range(32, 127)) | set(range(161, 256))
     for start, end in ((0x600, 0x6FF), (0x2010, 0x2040), (0x3000, 0x3100),
                        (0xFE70, 0xFEFC), (0x3220, 0x3229)):
@@ -44,6 +38,15 @@ def build(target):
             clusters[code] = label
         aliases.append((2, key, code))
     chars.update(value for _, _, value in aliases)
+    return chars, aliases, clusters
+
+
+def build(target):
+    jp = face("NotoSansCJK-Regular.ttc")
+    ar = face("NotoSansArabic-Medium.ttf")
+    if "CJK" not in jp.getname()[0] or "Arabic" not in ar.getname()[0]:
+        raise ValueError("Install Noto Sans CJK JP and Noto Sans Arabic")
+    chars, aliases, clusters = repertoire()
     with target.open("wb") as out:
         out.write(struct.pack("<4sI", b"BCF2", len(chars)))
         for code in sorted(chars):

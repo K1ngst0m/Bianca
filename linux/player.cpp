@@ -255,7 +255,7 @@ int main(int argc, char **argv) try {
                     "dq5 --import-ds [FILE.nds|FILE.7z] [--art=DIR] [--offline] [--data=DIR]\n"
                     "dq5 --art=DIR [--data=DIR] (install verified local companion art)\n"
                     "dq5 [--data=DIR] [--mode native|hd|240p|240i] [--crt] [--wide|--compat] [--ui-layout wide|compat] "
-                    "[--translation original|ds-en] [--font-style hd|ds] [--fps 60|30] [--fullscreen] [--r3-speed]\n"
+                    "[--translation original|ds-en] [--font-style hd|ds] [--font-size 85|100|110|120] [--fps 60|30] [--fullscreen] [--r3-speed]\n"
                  << "    [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
@@ -532,6 +532,9 @@ int main(int argc, char **argv) try {
         withKana(disc, library, ed);
         profile /= "kana";
     }
+    // The kana image supplies additional glyphs, including a compact
+    // tile also used as a space. Match uploads against that same font.
+    const auto fontDisc = disc;
     if (!mod.empty()) {
         string id;
         try {
@@ -694,7 +697,7 @@ int main(int argc, char **argv) try {
     }
     if (env("BIANCA_HD_UI").empty() && fs::is_regular_file(root / "fonts.bft")) {
         put("BIANCA_HD_UI", root / "fonts.bft");
-        put("BIANCA_FONT_DISC", library.slot(ed) / "disc.iso");
+        put("BIANCA_FONT_DISC", fontDisc);
         put("BIANCA_FONT_LANGUAGE", language);
     }
     put("BIANCA_LOG_DISC", disc);

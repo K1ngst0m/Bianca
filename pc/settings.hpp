@@ -14,7 +14,8 @@ struct Option {
 constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},         {L::scale, C::scale},
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},   {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}, {L::screenMode, C::screen_mode},
-                              {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}, {L::fontStyle, C::font_style}};
+                              {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}, {L::fontStyle, C::font_style},
+                              {L::fontSize, C::font_size}, {L::speakerBox, C::speaker_box}};
 constexpr Option controls[] = {
     {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button}};
 constexpr Option boosts[] = {
@@ -57,7 +58,11 @@ Label value(C cmd, const Values &v) {
             return L::custom;
         return std::string(journey::mode == 2 ? "240i" : journey::mode == 1 ? "240p" : "HD");
     case C::font_style:
-        return std::string(typography::pixel ? "DS Style" : "HD");
+        return std::string(typography::labels[typography::style]);
+    case C::font_size:
+        return n(typography::FontSize::percent[typography::FontSize::index]) + "%";
+    case C::speaker_box:
+        return journey::speakerBox ? L::on : L::off;
     case C::portraits:
         return journey::portraits ? L::on : L::off;
     case C::fps:
@@ -298,8 +303,9 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
     const auto scale = g.scale;
     auto px = [&](int n) { return g.px(n); };
     const int left = g.left, right = g.x(books::Layout::split);
-    const int end = g.x(books::Layout::end), top = g.top, step = g.step;
+    const int end = g.x(books::Layout::end), top = g.top;
     const int hintY = g.y(355);
+    int step = g.step;
     out.x = std::max(0, left - px(19));
     out.y = std::max(0, top - g.cap);
     out.width = std::max(1, std::min(w, end) - out.x);
@@ -324,7 +330,7 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
             return;
         }
         const float length = font.measure(s.id, text);
-        int unit = std::max(1, std::min({commandSize, px(size), int(width / length)}));
+        int unit = typography::WindowLayout::fit(length, width, std::min({commandSize, typography::FontSize::pixels(px(size), step), step}));
         if (font.rtl && !ascii && !align)
             align = 2;
         font.text(ink, s.id, x + align * (width - int(length * unit)) / 2, cy, unit, tone, text);
@@ -403,6 +409,8 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
         }
         auto &section = group(settings_, group_);
         if (section.size) {
+            // Keep the left column aligned with the title. Only compress long option lists.
+            step = std::min(g.step, (hintY - top - g.cap - px(6)) / int(section.size));
             frame(right, top, end - right, section.size);
             for (int i = 0; i < section.size; ++i) {
                 int y = row(i);
@@ -424,6 +432,11 @@ void Menu::draw(int w, int h, const Values &v, Picture &out) {
         }
     }
     ink.frame(g.messageLeft, hintY, g.messageWidth, px(84), scale);
+    // The hint doubles as a live preview, outside the fixed option rows.
+    if (page_ == Page::options && group(settings_, group_).items[selected_].command == C::font_size) {
+        step = px(60);
+        commandSize = step;
+    }
     label(message, g.messageLeft + px(24), hintY + px(42), g.messageWidth - px(48), 255, 1, 33);
     if (sword.pitch)
         sword.paint(ink, font.cursor, v.ticks);

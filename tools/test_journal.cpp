@@ -80,6 +80,16 @@ static void pitch() {
     assert(!fx.busy());
 }
 int main() {
+    journey::Letter name{12,30,20,20,1};
+    name.otherDx = 3;
+    name.otherTabX = 36;
+    name.otherTabY = 1;
+    name.otherTabW = 16;
+    name.otherSpan = 93;
+    name.replay(typography::hd);
+    assert(name.x == 12 && !name.tabSpan);
+    name.replay(typography::ds);
+    assert(name.x == 15 && name.tabSpan == 93 && name.tabX == 36 && name.tabW == 16);
     {
         using namespace journey;
         masks.resize(1);
@@ -96,6 +106,14 @@ int main() {
             assert(pages.front().pixels.empty() == (frame % 2 == 0));
         }
         assert(pages.size() == 32);
+        const auto index = pages.front().text.front().mask;
+        typography::style = typography::ds;
+        assert(&letterMask(index) == &masks[index]);
+        alternates[index][0] = 127;
+        assert(letterMask(index)[0] == 127);
+        typography::style = typography::hd;
+        assert(&letterMask(index) == &masks[index]);
+        alternates.clear();
         pages.clear();
         masks.clear();
     }

@@ -19,7 +19,7 @@ class Window : public Input {
     unsigned address;
     // The native text area runs from +0x108 to +0x858. Use only the
     // single-column rows needed by Settings, including its Back command.
-    static constexpr unsigned maxRows = 13;
+    static constexpr unsigned maxRows = 15;
     static_assert(0x108 + maxRows * 64 <= 0x858);
     static void writeLine(unsigned a, const std::string &text) {
         // Drop an invalid line whole rather than splitting a double-byte glyph.

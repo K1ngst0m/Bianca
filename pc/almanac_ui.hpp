@@ -66,7 +66,7 @@ struct Reader {
         auto ink=font.window(out,true);
         auto label = [&](L::Id id,int cx,int cy,int width,std::string value={},int shade=255,int size=0) {
             float n = font.measure(id,value);
-            int unit = std::max(1,std::min(size ? size : g.font,int(width/std::max(.1f,n))));
+            int unit = typography::WindowLayout::fit(n,width,size ? size : g.font);
             font.text(ink,id,cx-int(n*unit/2),cy,unit,shade,value);
         };
         constexpr L::Id names[]{L::creatures,L::regionsMet,L::chestList};

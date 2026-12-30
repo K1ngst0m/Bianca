@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic o
 
 ## Download the player
 
-Get [v0.4.1](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.1). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.4.2](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.2). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.4.1](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.1). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode and choose your disc. If KDialog and Zenity are unavailable, Bianca opens its own file browser. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.4.1-Linux-x64.AppImage
-./DQ5-v0.4.1-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.4.2-Linux-x64.AppImage
+./DQ5-v0.4.2-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -72,7 +72,7 @@ Import your US cartridge once with this build, then choose **Translation → DS 
 ./dq5 --language en --translation ds-en
 ```
 
-The option reads matched story dialogue, names, items, spells and menu labels from your local DS data. It works with Classic and Remaster. Some system messages, PS2-specific scenes, unverified branches and labels that do not fit keep the disc text. On a Japanese disc you will still see Japanese in those cases. Existing names and saves stay with the selected PS2 disc. Choose **Disc text** or omit the flag to return to its translation.
+Both Classic and Remaster use your local DS data for matched dialogue, names, items, spells and menu labels. Supplemental English covers PS2-specific dialogue, system prompts, additional pages, battle messages and commands. Font Style changes the lettering independently of the translation. Saved names and text already visible in a snapshot keep their original spelling. Unrecognized changes to the disc can leave the original text in place. Choose **Disc text** or omit the flag to return to its translation.
 
 ## Play through RecompLauncher
 
@@ -251,8 +251,10 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
-- **Font Style** changes menus, dialogue, battle text, Party Chat and PC panels. In **F1 → Picture → Font Style**, press Left or Right for an immediate preview. Choose Back or press Cancel to return in the field. **HD** is the default, including for older profiles. **DS Style** uses pixel lettering made from open fonts. It needs no DS game. Both work with HD, 240p, 240i, CRT and either menu layout.
-- Bianca saves the in-game choice with your profile. Use `--font-style hd` or `--font-style ds` for a launch override. In RecompLauncher, **Font Style → Last used** follows the profile. Selecting HD or DS Style in the launcher overrides it on each launch. Switching fonts requires no rebuild and leaves adventure logs untouched.
+- **F1 → Picture → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Japanese, Chinese and Arabic. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
+- **F1 → Picture → Font Size** adjusts either font to 85%, 100% (default), 110% or 120%. The field menu shows the same choices as multipliers. Dialogue and Party Chat wrap to fit, and the dialogue log uses the current size. Fixed rows and long pages can limit enlargement. Use `--font-size 110` to override the saved size for one launch.
+- **Speaker name box** is off by default. Turn it on to move an identified speaker’s name above the dialogue, including Party Chat. It works with either font and with portraits on or off.
+- The profile saves each setting separately. Use `--font-style hd` or `--font-style ds` to override the font for one launch. RecompLauncher’s **Last used** follows the profile.
 - **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Game speed, combat and music are independent of this setting.
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.

@@ -53,10 +53,35 @@ struct Panel {
     void draw(const books::Grid &g, quickmenu::Picture &out) {
         const auto &lib = *library();
         auto px = [&](int n) { return g.px(n); };
+        auto &commands = books::commands;
+        if (!commands.loaded) commands.read();
+        // Party Chat has a shorter line pitch than the main dialogue.
+        // Keep the pen at the left edge of the bitmap, including accents.
+        auto bitmapScale = [&](const Glyph &glyph) {
+            return !lib.japanese && !speech.page.rtl && glyph.code < 0x250
+                       ? typography::LatinBitmap::command : 1.f;
+        };
+        auto advance = [&](const Glyph &glyph) {
+            if (typography::style == typography::ds) {
+                if (auto grid = commands.chatGrid(glyph.code))
+                    return grid->advance * (56.f / 16) * bitmapScale(glyph);
+                auto it = commands.chatAdvances.find(typography::companion | glyph.code);
+                if (it != commands.chatAdvances.end()) return it->second * 56.f * bitmapScale(glyph);
+            }
+            return float(glyph.advance);
+        };
+        auto letter = [&](auto &ink, const Glyph &glyph, int x, int y, int side, int tone) {
+            if (typography::style == typography::ds) {
+                if (auto mask = commands.chatMask(glyph.code)) {
+                    const int scaled = int(std::round(side * bitmapScale(glyph)));
+                    typography::paint<128>(ink, mask->data(), x, y - (scaled - side) / 2, scaled, scaled, tone, true);
+                    return;
+                }
+            }
+            typography::paint<56>(ink, glyph.alpha, x, y, side, side, tone);
+        };
         if (picking()) {
             namespace L = books::labels;
-            auto &font = books::commands;
-            if (!font.loaded) font.read();
             int width = px(698);
             left = (g.w - width) / 2;
             right = left + width;
@@ -68,12 +93,12 @@ struct Panel {
             out.width = width + px(24);
             out.height = (n + 1) * step + px(32);
             out.rgba.assign(size_t(out.width) * out.height, 0);
-            auto ink = font.window(out, true);
+            auto ink = commands.window(out, true);
             ink.frame(left, out.y, width, out.height, g.scale);
             auto label = [&](L::Id id, int cx, int cy, int width, int tone) {
-                auto m = font.measure(id, {});
-                int size = std::min(g.font, int(width / std::max(m, .1f)));
-                font.text(ink, id, cx - int(size * m / 2), cy, size, tone, {});
+                auto m = commands.measure(id, {});
+                int size = typography::WindowLayout::fit(m, width, g.font);
+                commands.text(ink, id, cx - int(size * m / 2), cy, size, tone, {});
             };
             label(L::chooseFriend, g.w / 2, top - step/2, width - px(50), 255);
             if (choices.rows.empty()) label(L::aloneNow, g.w / 2, top + step/2, width - px(50), 196);
@@ -85,28 +110,40 @@ struct Panel {
                 int tone = silent ? 155 : 255;
                 auto status = !row.accessible ? L::unreachable : !row.alive ? L::unwell :
                               silent ? L::noReply : row.reserve ? L::inWagon : L::inFront;
-                label(status, font.rtl ? left + px(198) : right - px(165), cy, px(287), tone);
+                label(status, commands.rtl ? left + px(198) : right - px(165), cy, px(287), tone);
                 float length = 0;
-                for (auto c : row.name) length += lib.glyphs[c].advance / 46.f;
-                int size = std::min(g.font, int(px(303)/std::max(.1f, length)));
-                float x = font.rtl ? right - px(38) - size*length : left + px(71);
+                for (auto c : row.name)
+                    length += advance(lib.glyphs[c]) / 46.f;
+                int size = typography::WindowLayout::fit(length, px(303), g.font);
+                float x = commands.rtl ? right - px(38) - size * length : left + px(71);
                 for (auto c : row.name) {
                     auto &glyph = lib.glyphs[c];
                     int side = size * 56 / 46;
-                    typography::paint<56>(ink, glyph.alpha, int(x+.5f), cy-size/2, side, side, tone);
-                    x += size * glyph.advance / 46.f;
+                    letter(ink, glyph, int(x + .5f), cy - size / 2, side, tone);
+                    x += size * advance(glyph) / 46.f;
                 }
             }
             return;
         }
         const int height = px(178), w = px(944), x = (g.w - w) / 2, y = g.y(423) - height;
+        const bool named = journey::speakerBox && !speech.page.name.empty();
+        const typography::WindowLayout window{float(w), float(height)};
+        const int rise = named ? int(window.rise() + .5f) : 0;
+        float nameLength = 0;
+        for (auto c : speech.page.name)
+            nameLength += advance(lib.glyphs[c]) / 46.f;
+        const int nameBase = px(named ? 31 : 29);
+        int nameSize = typography::WindowLayout::fit(nameLength, w - px(120),
+            typography::FontSize::pixels(nameBase, px(named ? 34 : 31)));
+        const int tab = named ? int(window.tag(nameLength * nameSize)) : 0;
+        const int nameX = int(window.inset() + (tab - nameLength * nameSize) * .5f + .5f);
         out.x = x;
-        out.y = y;
+        out.y = y - rise;
         out.width = w;
-        out.height = height;
+        out.height = height + rise;
         out.rgba.assign(size_t(w) * out.height, 0);
         auto ink = books::commands.window(out, true);
-        ink.frame(x, y, w, height, g.scale);
+        ink.frame(x, y, w, height, g.scale, false, tab, rise, speech.page.rtl);
         int sz = px(144);
         const bool portrait = journey::portraits && speech.icon > 0 && speech.icon < 96;
         if (portrait) {
@@ -117,58 +154,42 @@ struct Panel {
                         ink.dot(x + px(17) + i, y + px(17) + j, p[0], p[1], p[2]);
                 }
         }
-        auto text = [&](const Text &line, int left, int top, int font, int shade = 255) {
+        auto text = [&](const Text &line, int left, int top, int font, int rightPad = 0) {
             float pen = float(left);
             if (speech.page.rtl) {
-                pen = float(x + w - px(36));
+                pen = float(x + w - (rightPad ? rightPad : px(36)));
                 for (auto c : line)
-                    pen -= font * lib.glyphs[c].advance / 46.f;
+                    pen -= font * advance(lib.glyphs[c]) / 46.f;
             }
             int side = std::max(1, font * 56 / 46);
             for (unsigned c : line) {
                 const auto &glyph = lib.glyphs[c];
-                typography::paint<56>(ink, glyph.alpha, int(pen + .5f), top, side, side, shade);
-                pen += font * glyph.advance / 46.f;
+                letter(ink, glyph, int(pen + .5f), top, side, 255);
+                pen += font * advance(glyph) / 46.f;
             }
         };
         int left = x + px(portrait ? 181 : 30);
-        text(speech.page.name, left, y + px(11), px(29));
-        const int font = px(31), width = x + w - left - px(36);
+        if (named)
+            text(speech.page.name, x + nameX, y - rise + px(11) + (nameBase - nameSize) / 2, nameSize, nameX);
+        else
+            text(speech.page.name, left, y + px(11),
+                 typography::WindowLayout::fit(nameLength, x + w - left - px(36), nameSize));
+        const int font = typography::FontSize::pixels(px(31), px(named ? 38 : 34));
+        const int width = x + w - left - px(36);
         std::vector<Text> lines;
         auto &t = speech.page.line;
-        for (size_t i = 0; i < t.size();) {
-            size_t stop = i, word = i;
-            int sum = 0;
-            bool hard = false;
-            while (stop < t.size()) {
-                auto &glyph = lib.glyphs[t[stop]];
-                if (glyph.code == '\n') {
-                    hard = true;
-                    break;
-                }
-                if (glyph.code == 32)
-                    word = stop;
-                sum += glyph.advance * font;
-                if (stop > i && sum > width * 46)
-                    break;
-                ++stop;
-            }
-            if (!hard && (!lib.japanese || speech.page.rtl) && stop < t.size() && word > i)
-                stop = word;
-            if (lib.japanese && stop < t.size() &&
-                std::u32string_view(U"\u3001\u3002\uff01\uff1f\u300d").find(lib.glyphs[t[stop]].code) !=
-                    std::u32string_view::npos)
-                ++stop;
-            lines.emplace_back(t.begin() + i, t.begin() + stop);
-            i = stop + unsigned(hard);
-            while (i < t.size() && lib.glyphs[t[i]].code == 32)
-                ++i;
-        }
+        const auto breaks = typography::ParagraphLayout::wrap(t.size(), float(width), lib.japanese && !speech.page.rtl,
+            [&](size_t i) { return lib.glyphs[t[i]].code; },
+            [&](size_t i) { return advance(lib.glyphs[t[i]]) * font / 46.f; });
+        for (auto [first, last] : breaks) lines.emplace_back(t.begin() + first, t.begin() + last);
         total = unsigned(lines.size() + 2) / 3;
         if (total && page >= total)
             page = total - 1;
-        for (int i = 0; i < 3 && page * 3 + i < lines.size(); ++i)
-            text(lines[page * 3 + i], left, y + px(48 + 37 * i), font);
+        const int extra = font - px(31);
+        for (int i = 0; i < 3 && page * 3 + i < lines.size(); ++i) {
+            const int row = px((named ? 24 : 48) + 37 * i) + (i - 1) * extra / 2 - extra / 2;
+            text(lines[page * 3 + i], left, y + row, font);
+        }
         if (page + 1 < total || speech.more()) {
             int a = x + w / 2, b = y + height - px(9);
             for (int i = 0; i < px(14); i++)

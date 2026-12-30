@@ -4,6 +4,14 @@
 #include <vector>
 
 namespace bianca::detail::translation {
+// FNV-1a identifies the exact local bytes expected at a message ID or
+// display cell. Never apply a label for a different edition or modded row.
+inline uint32_t fingerprint(std::string_view bytes) {
+    uint32_t value = 2166136261u;
+    for (unsigned char c : bytes) value = (value ^ c) * 16777619u;
+    return value;
+}
+
 // Only replace validated fields. Restore the disc bytes before serialization.
 struct Caption { unsigned address, key, capacity; };
 inline constexpr Caption captions[]{
@@ -158,14 +166,28 @@ struct Labels {
             put(items+i*160,24,s,true);
             put(items+i*160+24,24,s,false);
         }
-        // A battle record can hold several strings at fixed offsets.
-        // Never collapse a multi-line record or change its neighbours.
+        // Every battle message owns a bounded record. Retain the page
+        // separators and final double NUL without moving any other record.
         constexpr unsigned offsets = 0x762fc0, bank = 0x7633c0;
         if (m.half(offsets) == 0 && m.half(offsets + 2) == (jp ? 20 : 22)) {
             for (unsigned i = 0; i < 511; ++i) {
                 unsigned begin = m.half(offsets + 2*i), end = m.half(offsets + 2*i + 2);
                 if (begin >= end || end > 0x9c00) continue;
                 auto first = ram + bank + begin, last = ram + bank + end;
+                if (jp) {
+                    using namespace std::string_view_literals;
+                    struct BattleText { unsigned index, hash; std::string_view body; };
+                    static constexpr BattleText additional[]{
+#include "english_battle.inc"
+                    };
+                    auto it = std::lower_bound(std::begin(additional), std::end(additional), i,
+                        [](auto entry, unsigned id) { return entry.index < id; });
+                    if (it != std::end(additional) && it->index == i &&
+                        fingerprint({reinterpret_cast<const char *>(first), end - begin}) == it->hash) {
+                        put(bank + begin, end - begin, std::string(it->body), true, false, true);
+                        continue;
+                    }
+                }
                 auto stop = std::find(first, last, 0);
                 if (stop == last || std::any_of(stop, last, [](auto c) { return c != 0; })) continue;
                 put(bank + begin, end - begin, action(i), true, false, true);
@@ -173,6 +195,30 @@ struct Labels {
         }
         // Preserve the type and count of the native numeric substitutions.
         if (jp) {
+            // Compact JP menus outside the DS directory. The expanded
+            // item table must use the same display names as the base table.
+            struct LocalText { unsigned address, capacity, hash; const char *caption; };
+            static constexpr LocalText additional[]{
+#include "english_labels.inc"
+            };
+            for (auto [address, capacity, hash, caption] : additional) {
+                if (address >= 0x7526e0 && address < 0x7526e0 + 260*160)
+                    address = items + (address - 0x7526e0);
+                auto cell = m.string(address,capacity,true);
+                if (cell.empty() || fingerprint(cell) != hash) continue;
+                put(address,capacity,caption,true);
+            }
+            // Native F1 audio rows use the Japanese slider columns. Retain
+            // the original numbers and the cursor's leading padding.
+            auto effects = m.string(0x6d9e20, 32, true);
+            auto channels = m.string(0x6d9e40, 32, true);
+            if (effects.size() == 27 && effects.starts_with("\x81\x40") &&
+                effects.substr(12) == " \x82\x50 \x82\x51 \x82\x52 \x82\x53 \x82\x54")
+                put(0x6d9e20, 32, "\x81\x40SFX\x81\x40\x81\x40" + std::string(effects.substr(12)), false);
+            if (channels.size() == 25 && channels.starts_with("\x81\x40     "))
+                put(0x6d9e40, 32, "\x81\x40     Stereo    Mono", false);
+            if (m.string(0x6da770,16,true).size() == 10)
+                put(0x6da770,16,"Setup",true,true);
             // The victory announcement is assembled outside the battle
             // table. Keep the three subjects and their shared suffix in
             // sync. Only the native formatter supplies the monster name.
@@ -198,6 +244,15 @@ struct Labels {
             if (key == 1010104) caption = "Stats";
             if (jp && key == 1010103) caption = "Look";
             if (jp && key == 1010105) caption = "Misc";
+            // The native Plan window has six printable cells after the cursor.
+            if (jp && key == 1010350) caption = "Heal";
+            if (jp && key == 1010352) caption = "Lineup";
+            if (jp && key == 1010353) caption = "Orders";
+            if (jp && key == 1010354) caption = "Tidy";
+            if (jp && key == 1010355) caption = "Sort";
+            if (jp && key == 1010423) caption = "Focus on HP";
+            if (jp && key == 1010284) caption = "Str";
+            if (jp && key == 1010723) caption = "Kana";
             // Two five-cell columns share a cursor gutter in combat.
             if (key == 1010013) caption = "Skill";
             if (jp && key == 1010005) caption = "Hit";
@@ -218,12 +273,19 @@ unsigned message(unsigned char *ram, unsigned row, Render render) {
     bianca::detail::Memory m{{ram,0x2000000}};
     auto original = m.word(row+8);
     if (original < 0x480000 || original > 0x2000000 - 2048) return row;
-    if (ram[row+4] != 1) return row;
-    auto id = m.word(row);
-    auto source = m.string(original,2048,true);
-    if (source.empty()) return row;
+    const unsigned pages = ram[row+4], id = m.word(row);
+    if (!pages || pages > 13 || (pages > 1 && id < 1000000)) return row;
+    unsigned size = 0;
+    for (unsigned page = 0; page < pages; ++page) {
+        auto text = m.string(original + size, 2048 - size, true);
+        if (text.empty()) return row;
+        size += unsigned(text.size()) + 1;
+    }
+    std::string_view source(reinterpret_cast<const char *>(ram+original), size-1);
     auto line = render(id, source, m.word(0x799df4), m.word(0x799db0) == 0x788030);
-    if (line.empty() || line.size() > 900) return row;
+    if (line.empty() || line.size() > (pages == 1 ? 900u : 990u) ||
+        line.front() == '\0' || line.back() == '\0' || line.find(std::string_view("\0\0",2)) != line.npos ||
+        std::count(line.begin(),line.end(),'\0') != pages-1) return row;
     constexpr unsigned base = 0x80000, magic = 0x31545854, stride = 1024;
     auto at = base + (id % 128) * stride;
     if (m.word(at) != magic && std::any_of(ram+at,ram+at+stride,[](auto c){return c!=0;})) return row;

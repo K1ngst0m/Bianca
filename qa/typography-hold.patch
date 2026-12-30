@@ -1,0 +1,18 @@
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -1843,6 +1843,15 @@
+ void on_vblank() {
+     show_speed();
+     poll();
+     present();
+     pace();
++    if (const char *frame = std::getenv("QA_FRAME");
++        frame && ps2::frames_run() >= std::strtoull(frame, nullptr, 10)) {
++        std::fprintf(stderr, "[sample] presented %llu\n", (unsigned long long)ps2::frames_run());
++        std::fflush(stderr);
++        for (;;) {
++            poll();
++            SDL_Delay(10);
++        }
++    }
+     if (frame_log().file) frame_log().frame(0.0, 0.0, queued_ms());

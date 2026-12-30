@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.4.1
+Bianca   /   Linux x64   /   v0.4.2
 
 A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.
@@ -21,7 +21,8 @@ includes English, Spanish and Japanese. The Japanese version includes Japanese.
 Spanish PS2 players can use the US game for Spanish Party Chat and extra scenes.
 For translated dialogue and names on Japanese or English PS2 discs, import a US
 game, then pick Translation > DS English in RecompLauncher or launch with
---translation ds-en. Some menus, branches and unmatched messages keep disc text.
+--translation ds-en. Supplemental English covers PS2 prompts, menus and battles.
+Names in saves and text already on screen in snapshots keep their spelling.
 Omit the option to return to disc text. Your card stays with the PS2 disc.
 In RecompLauncher, open Game Settings, select your PS2 disc and click Next.
 Choose your DS copy under Add-ons. To preload the art for offline setup,
@@ -98,12 +99,16 @@ Move with WASD, arrows or the left stick. Confirm with Enter, E, Space or
 left click. Cancel with Esc, Backspace or right click. Tab is Start.
 R examines. F1 or Select + Start opens Plan > Settings when available.
 Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
-Select F1 > Picture > Font Style. Left or Right previews HD (default)
-or DS Style and saves your choice. Choose Back or press Cancel to return.
-Both work in every language with HD, 240p, 240i, CRT and either layout.
-DS Style uses open fonts. You do not need a DS game to use it.
-Override it with --font-style hd or --font-style ds. In RecompLauncher,
-choose Last used to follow the in-game setting.
+In F1 > Picture, use Left or Right to choose HD (default) or DS Font.
+DS Font uses bitmap lettering for English, Spanish, Japanese, Chinese
+and Arabic. Unmapped artwork and button symbols keep their own designs.
+No DS game is required for fonts. Use --font-style hd or --font-style ds
+to override the saved font. In RecompLauncher, Last used follows the profile.
+Font Size offers 85%, 100% (default), 110% and 120% with either font.
+Use --font-size 110 to override the saved size for one launch. Text wraps
+to fit. Fixed windows can limit enlargement to keep all lines visible.
+Speaker name box moves identified names above the dialogue. It defaults
+to Off and works independently of the font and Party Chat portraits.
 
 Select F1 > Picture > CRT and press Left or Right to switch filters.
 Bianca remembers your choice. --crt starts with CRT-Hyllian. For

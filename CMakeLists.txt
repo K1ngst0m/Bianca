@@ -29,3 +29,10 @@ add_executable(scene-query EXCLUDE_FROM_ALL tools/scene_query.cpp src/disc.cpp)
 target_compile_features(scene-query PRIVATE cxx_std_20)
 target_compile_options(scene-query PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(scene-query PRIVATE chdr-static PkgConfig::MEDIA)
+
+# Local translation regression check after preparing a native player.
+add_executable(translation-check EXCLUDE_FROM_ALL qa/translation_coverage.cpp src/disc.cpp)
+target_compile_features(translation-check PRIVATE cxx_std_20)
+target_compile_definitions(translation-check PRIVATE BIANCA_DISC_AUDIT)
+target_include_directories(translation-check PRIVATE . .local/run/native/runtime/include)
+target_link_libraries(translation-check PRIVATE chdr-static PkgConfig::MEDIA)

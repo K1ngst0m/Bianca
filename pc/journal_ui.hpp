@@ -125,7 +125,7 @@ struct Browser {
             // Use the same proportional Latin advances as the command
             // font, including floor numbers embedded in Arabic names.
             if (code >= 33 && code < 127 && books::commands.line[L::ascii].size() == 95) {
-                float advance = books::commands.line[L::ascii][code-32].advance;
+                float advance = books::commands.line[L::ascii][code - 32].step();
                 run.push_back({~0u, advance, false, char(code)});
                 length += advance;
                 continue;
@@ -140,13 +140,13 @@ struct Browser {
         }
         if (!length || room <= 0)
             return false;
-        unit = std::max(1, std::min(unit, int(room / length)));
+        unit = typography::WindowLayout::fit(length, room, unit);
         float pen = float(x) + (books::commands.rtl ? room - length * unit : 0);
         for (auto item : run) {
             if (item.mask < masks.size()) {
-                const auto &mask = masks[item.mask];
+                const auto &mask = letterMask(item.mask);
                 int w = item.joined ? std::max(1, int(unit * item.advance * 1.26f + .5f)) : unit;
-                typography::paint<64>(ink, mask.data(), int(pen + .5f), cy - unit / 2, w, unit, 255);
+                typography::paint<64>(ink, mask.data(), int(pen + .5f), cy - unit / 2, w, unit, 255, &mask != &masks[item.mask]);
             } else if (item.fallback) {
                 books::commands.text(ink, L::ascii, int(pen + .5f), cy, unit, 255, {&item.fallback, 1});
             }
@@ -175,7 +175,7 @@ struct Browser {
         auto text = [&](L::Id id, int left, int cy, int space, std::string str = {}, bool center = false,
                         int tone = 255) {
             const float n = font.measure(id, str);
-            int size = std::max(1, std::min(g.font, int(space / std::max(n, .15f))));
+            int size = typography::WindowLayout::fit(n, space, g.font);
             if (center)
                 left += (space - int(n * size)) / 2;
             else if (font.rtl && id != L::ascii)
@@ -199,6 +199,7 @@ struct Browser {
              x + g.pad, y + step / 2, right - x - g.pad * 2, {}, true);
         if (history()) {
             const bool live = fieldPage && talking;
+            int hintY = g.y(fieldPage ? 249 : 352);
             if (count) {
                 auto &p = log[row];
                 // Leave the live window to the game. Earlier pages sit just
@@ -208,7 +209,9 @@ struct Browser {
                                          : (end - x - px(20)) * (p.wide ? 4 : 3) / 4;
                 const int ph = int(pw * (p.wide ? 9. / 16 : 3. / 4) * 127 / 444);
                 const int liveY = (g.h - g.tall) / 2 + g.tall * 306 / 444;
-                const int pageY = fieldPage ? liveY - (live ? ph + px(9) : 0) : g.y(202) - ph / 2;
+                // Reserve the live name tab as well as the window below it.
+                const int gap = px(9) + (speakerBox ? int(std::ceil(g.tall * rim::name_rise / 444)) : 0);
+                const int pageY = fieldPage ? liveY - (live ? ph + gap : 0) : g.y(202) - ph / 2;
                 const bool current = live && p.pageId && p.pageId == livePage;
                 if (live && !current) {
                     // Dim the inactive window without replacing its silver rim.
@@ -219,20 +222,53 @@ struct Browser {
                 if (!current && !p.text.empty()) {
                     const int top = fieldPage ? pageY : g.y(134);
                     const int bottom = fieldPage ? pageY + ph : g.y(287);
-                    if (fieldPage)
-                        ink.frame(g.messageLeft, top, g.messageWidth, bottom - top, g.scale);
-                    else
-                        frame(x, top, end - x, bottom - top);
                     float factor = fieldPage ? pw / 512.f : float(end - x - px(44)) / (p.wide ? 360.f : 452.f);
                     float sy = factor * (p.wide ? 512.f * 9 / 16 : 512.f * 3 / 4) / 444;
                     if (!fieldPage)
                         sy = std::min(sy, (bottom - top) / 122.f);
-                    for (const auto &c : p.text) {
-                        auto &mask = masks[c.mask];
+                    const auto font = typography::style.load();
+                    auto first = p.text.front();
+                    first.replay(font);
+                    const float requested = typography::FontSize::factor();
+                    const float span = speakerBox ? Letter::resizedSpan(first.tabSpan, p.wide ? .75f : 1.f, requested) : 0.f;
+                    const int rise = span ? int(rim::name_rise * sy + .5f) : 0;
+                    const int tab = int(std::abs(span) * factor + .5f);
+                    if (fieldPage) {
+                        if (rise) hintY = std::min(hintY, top - rise - px(9) - step - g.cap);
+                        ink.frame(g.messageLeft, top, g.messageWidth, bottom - top, g.scale, false, tab, rise,
+                                  span < 0);
+                    } else
+                        ink.frame(x, top - g.cap, end - x, bottom - top + 2 * g.cap, g.scale, false, tab, rise,
+                                  span < 0);
+                    const auto layout = p.paragraph ? p.paragraph->layout(font, span != 0, requested)
+                                                            : typography::LayoutResult{};
+                    for (auto c : p.text) {
+                        c.replay(font);
+                        // Subtracting two fractional sprite positions can put
+                        // the same 18-unit em on opposite sides of 67.5 px.
+                        // Stabilize extents before centering and rasterizing.
+                        c.w = typography::WindowLayout::extent(c.w);
+                        c.tabW = typography::WindowLayout::extent(c.tabW);
+                        if (span && c.tabSpan) {
+                            if (!c.tabW) continue;
+                            c.x = c.tabX;
+                            c.y = c.tabY;
+                            c.w = c.tabW;
+                            c.h = c.tabH;
+                            if (!layout.overflow && layout.lines <= 3 && c.logical < layout.glyphs.size()) {
+                                const auto pos = p.paragraph->position(layout.glyphs[c.logical], c.w);
+                                c.x = pos.x;
+                                c.y = pos.y;
+                            }
+                        }
+                        c.resize(p.paragraph.get(), layout, span && c.tabSpan, requested);
+                        const auto &mask = letterMask(c.mask);
+                        if (&mask != &masks[c.mask])
+                            typography::LatinBitmap::scale(c.bitmapScale, c.x, c.y, c.w, c.h);
                         int w = std::max(1, int(std::round(c.w * factor))), h = std::max(1, int(std::round(c.h * sy)));
                         int left = int((x + end) / 2 + (c.x - 256) * factor);
                         int y = int(top + (c.y - 306) * sy);
-                        typography::paint<64>(ink, mask.data(), left, y, w, h, 255);
+                        typography::paint<64>(ink, mask.data(), left, y, w, h, 255, &mask != &masks[c.mask]);
                     }
                 } else if (!current) {
                     // Bitmap pages cover the whole scanline. Show only the
@@ -252,7 +288,7 @@ struct Browser {
                 }
             }
             if (!fieldPage && (count || talking)) ink.backing = 240;
-            hintLine(count ? L::flip : L::noPages, g.y(fieldPage ? 249 : 352));
+            hintLine(count ? L::flip : L::noPages, hintY);
             return;
         }
         frame(x, top, right - x, step * count);

@@ -1,4 +1,4 @@
-Bianca for Windows x64, v0.4.1
+Bianca for Windows x64, v0.4.2
 
 This kit contains the portable host, offline build tools and their dependencies.
 No game, recompiled game units, game art, BIOS, keys or save data are included.
@@ -33,5 +33,6 @@ Sources and build instructions
 https://github.com/K1ngst0m/Bianca/tree/32e36ed8faf822d06f4d535c11b77d2b87054c9a/windows
 The toolchain builds native code on your PC. Game data is never downloaded or sent.
 
-HD interface masks use Resource Han Rounded, Noto Sans CJK, Noto Sans and
-Noto Sans Mono. See licenses/ui-fonts.txt for sources and the SIL OFL 1.1.
+Interface masks use Resource Han Rounded, Noto Sans CJK, Noto Sans,
+Noto Sans Mono, Noto Sans Arabic, GNU Unifont and Unifont-JP.
+See licenses/ui-fonts.txt for sources and the SIL OFL 1.1.

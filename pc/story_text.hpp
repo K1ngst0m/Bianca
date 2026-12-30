@@ -1,5 +1,6 @@
 #pragma once
 #include "cartridge.hpp"
+#include "story_english.hpp"
 #include "../engine/translation.hpp"
 #include <cstdlib>
 #include <cstring>
@@ -70,6 +71,31 @@ struct Words {
             }
         }
     }
+    // The PS2 does not supply the cartridge's grammatical gender for each
+    // argument. Recognize complete, equivalent variants only. Never choose
+    // an arbitrary arm of a conditional or interpret its contents as code.
+    static void neutralForms(std::string &s) {
+        if (s.find("%A") == s.npos) return;
+        static constexpr std::pair<std::string_view, std::string_view> forms[]{
+            {"%A0010%Xhis%Z%B0010%Xher%Z%C0010%Xits%Z", "their"},
+            {"%A0010%Xhimself%Z%B0010%Xherself%Z%C0010%Xitself%Z", "themselves"},
+            {"%A0120%Xhis%Z%B0120%Xher%Z%C0120%Xits%Z", "their"},
+            {"%A0110%Xhim%Z%B0110%Xher%Zself", "themselves"},
+            {"%A0110%Xhim%Z%B0110%Xher%Z", "them"},
+            {"%A0110%Xhis%Z%B0110%Xher%Z", "their"},
+            // Keep the third-person singular verb following a subject.
+            {"%A0110%Xhe%Z%B0110%Xshe%Z", "the leader"},
+            {"%A0110%XHe%Z%B0110%XShe%Z", "The leader"},
+            {"%A0110%Xsir%Z%B0110%Xma'am%Z", "friend"},
+            {"%A0110%Xsir%Z%B0110%Xmiss%Z", "friend"},
+            {"%A0110%Xsir%Z%B0110%Xmadam%Z", "friend"},
+            {"%A0110%Xsir%Z%B0110%Xlady%Z", "friend"},
+            {"%A0110%Xmister%Z%B0110%Xlady%Z", "friend"},
+            {"%A0110%Xman%Z%B0110%Xlady%Z", "person"},
+            {"%A0110%Xbloke%Z%B0110%Xperson%Z", "person"},
+        };
+        for (auto [token, value] : forms) replace(s,token,value);
+    }
     // The cartridge can select text, never introduce an interpreter command.
     static std::string format(std::string s, std::string_view source, bool jp, unsigned party = 0, bool heroFirst = false, unsigned id = 0) {
         if (!s.starts_with("@a") || !s.ends_with("@c0@")) return {};
@@ -92,6 +118,7 @@ struct Words {
                 s.replace(i,stop+2-i,value);
             }
         }
+        neutralForms(s);
         // Stylised lettering on the DS uses Cyrillic lookalikes.
         for (auto [letter,plain] : {std::pair{"\u0437","e"},{"\u0444","o"},{"\u044f","r"},{"\u0434","a"},
                  {"\u0438","n"},{"\u043c","m"},{"\u0447","y"},{"\u043d","h"},{"\u0448","w"},{"\u0446","u"},
@@ -143,6 +170,10 @@ struct Words {
                 key != "\x96\xba@" && key != "\x95\x5e@" && key != "\x8d\xc8@") return {};
             source.remove_prefix(3);
         }
+        return encode(s, tag, jp);
+    }
+
+    static std::string encode(std::string_view s, std::string_view tag, bool jp) {
         std::string line;
         int width = 0, word = 0;
         bool blank = false;
@@ -163,10 +194,13 @@ struct Words {
         for (size_t i = 0; i < s.size();) {
             unsigned char c = s[i++];
             if (c == '@') {
-                if (s.size() - i < 3 || s[i+2] != '@') return {};
-                buffer.append(s,i-1,4);
-                i += 3;
-                word += 8;
+                auto end = s.find('@', i);
+                if (end == s.npos || end == i) return {};
+                auto key = s.substr(i,end-i);
+                buffer.append(s.substr(i-1,end-i+2));
+                i = end+1;
+                if (key.starts_with("I")) word += 18;
+                else if (!Supplement::parameter(key).empty() || key.starts_with("WK")) word += 8;
             } else if (c == ' ' || c == '\n' || c == '\t' || c == '\r') flush();
             else if (c < 32 || c > 126) return {};
             else {
@@ -185,7 +219,46 @@ struct Words {
         }
         flush();
         if (line.empty() || line.size() > 900) return {};
-        return (jp ? "" : "[") + tag + line;
+        return (jp ? "" : "[") + std::string(tag) + line;
+    }
+
+    enum class Origin { disc, cartridge, supplement, inventory };
+    struct Decision {
+        Origin origin;
+        std::string line;
+    };
+    Decision resolvePage(unsigned id, std::string_view source, bool jp, unsigned party, bool heroFirst,
+                         bool continuation) const {
+        if (auto it = table.find(target(id)); !continuation && it != table.end()) {
+            auto line = format(it->second, source, jp, party, heroFirst, id);
+            if (!line.empty()) return {Origin::cartridge, std::move(line)};
+        }
+        auto pattern = Supplement::lookup(id,jp,source,continuation);
+        if (!pattern.empty()) {
+            std::string prefix;
+            auto body = Supplement::bind(source,pattern,jp,prefix);
+            auto line = encode(body,prefix,jp);
+            if (!line.empty()) return {Origin::supplement, std::move(line)};
+        }
+        return {Origin::disc, {}};
+    }
+    // The game expects all pages in one block, with embedded NULs. Either
+    // replace the entire block or leave the original page cursor intact.
+    Decision resolve(unsigned id, std::string_view source, bool jp, unsigned party, bool heroFirst) const {
+        if (characterInventory(id)) return {Origin::inventory, {}};
+        if (table.empty()) return {Origin::disc, {}};
+        Decision result{Origin::cartridge, {}};
+        for (;;) {
+            auto end = source.find('\0');
+            auto part = resolvePage(id,source.substr(0,end),jp,party,heroFirst,!result.line.empty());
+            if (part.line.empty()) return {Origin::disc, {}};
+            if (part.origin == Origin::supplement) result.origin = part.origin;
+            if (!result.line.empty()) result.line += '\0';
+            result.line += part.line;
+            if (result.line.size() > 990) return {Origin::disc, {}};
+            if (end == source.npos) return result;
+            source.remove_prefix(end+1);
+        }
     }
 };
 inline bool enabled() {
@@ -206,17 +279,25 @@ inline const Words &words() {
 extern "C" unsigned dq5_words(unsigned char *ram, unsigned row) {
     using namespace companions::story;
     if (!enabled()) return row;
-    return bianca::detail::translation::message(ram, row,
-        [](unsigned id, const auto &source, unsigned party, bool heroFirst) -> std::string {
+    static const bool trace = std::getenv("BIANCA_TEXT_TRACE") != nullptr;
+    unsigned messageId = 0;
+    const char *reason = "unmapped";
+    const auto result = bianca::detail::translation::message(ram, row,
+        [&](unsigned id, const auto &source, unsigned party, bool heroFirst) -> std::string {
             auto key = target(id);
-            const auto &table = words().table;
-            static const bool trace = std::getenv("BIANCA_TEXT_TRACE") != nullptr;
+            messageId = id;
             if (trace) std::fprintf(stderr, "[text] lookup %u -> %u\n", id, key);
-            auto it = table.find(key);
-            if (it == table.end()) return {};
             static const bool jp = ps2::os::env("DQ5_LANGUAGE") == "ja";
-            auto line = Words::format(it->second, source, jp, party, heroFirst, id);
-            if (trace && !line.empty()) std::fprintf(stderr, "[text] rendered %u\n", id);
-            return line;
+            auto decision = words().resolve(id,source,jp,party,heroFirst);
+            if (trace && decision.origin == Words::Origin::supplement)
+                std::fprintf(stderr, "[text] supplement %u\n", id);
+            reason = decision.origin == Words::Origin::inventory ? "font-inventory" :
+                     decision.line.empty() ? (key ? "format" : "unmapped") : "buffer";
+            return std::move(decision.line);
         });
+    if (trace && messageId) {
+        if (result != row) std::fprintf(stderr, "[text] rendered %u\n", messageId);
+        else std::fprintf(stderr, "[text] fallback %u %s\n", messageId, reason);
+    }
+    return result;
 }

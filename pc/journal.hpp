@@ -1,6 +1,7 @@
 #pragma once
 #include "../engine/snapshot_reader.hpp"
-#include "typography.hpp"
+#include "text_layout.hpp"
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -25,7 +26,7 @@ namespace fs = std::filesystem;
 constexpr int manual = 5, lastSession = manual + 3, slots = lastSession + 1, width = 480, height = 270;
 inline std::atomic<bool> restoring{}, splice{};
 inline std::atomic<bool> playing{}, automatic{true}, hurry{}, talking{};
-inline std::atomic<bool> portraits{false};
+inline std::atomic<bool> portraits{false}, speakerBox{false};
 inline std::atomic<int> mode{0}, motion{-1};
 inline bool custom = false;
 inline std::atomic<unsigned> rate{1}, sharp{1};
@@ -39,12 +40,92 @@ inline std::atomic<unsigned> pageRequest{}, photoRequest{}, resetPages{}, livePa
 struct Letter {
     float x, y, w, h;
     unsigned mask;
+    // Store the original line and an optional placement for the attached tab.
+    float tabX{}, tabY{}, tabW{}, tabH{}, tabSpan{};
+    unsigned logical = ~0u;
+    // Native rows cannot be reconstructed from strings alone. Keep the
+    // displacement calculated by the other face's pen for inline playback.
+    typography::Style captured{};
+    float otherDx{}, otherSpan{}, otherTabX{}, otherTabY{}, otherTabW{};
+    float bitmapScale = 1.f;
+    unsigned inlineLogical = ~0u;
+    bool name = false;
+    // Native lines without a decoded script (including battle messages)
+    // already have a visual order. Store their original horizontal range.
+    float anchor{}, extent{};
+    bool battle = false;
+    static float nameScale(float requested) { return std::min(requested, 1.1f); }
+    static float resizedSpan(float span, float sx, float requested) {
+        if (!span || requested == 1.f) return span;
+        const float padding = 2 * rim::name_margin;
+        const float width = std::abs(span) / sx;
+        const float fitted = std::clamp((width - padding) * nameScale(requested) + padding, 56.f, 424.f);
+        return std::copysign(std::ceil(fitted) * sx, span);
+    }
+    // Reuse unscaled positions in F10. Size changes never accumulate.
+    void resize(const typography::DialoguePage *page, const typography::LayoutResult &layout,
+                bool named, float requested, float shadow = 0) {
+        if (requested == 1.f || !w) return;
+        const unsigned n = named ? logical : inlineLogical;
+        if (named && name && page) {
+            const float sx = page->sx;
+            const float span = resizedSpan(tabSpan, sx, requested);
+            const float direction = span < 0 ? -1.f : 1.f;
+            const float edge = 256 - direction * (240 - rim::name_offset) * sx;
+            const float dx = x + w / 2 - edge - tabSpan / 2 - shadow * sx;
+            const float factor = nameScale(requested);
+            const float horizontal = std::min(factor, (std::abs(span) - 2 * rim::name_margin * sx) /
+                                                         (std::abs(tabSpan) - 2 * rim::name_margin * sx));
+            w *= horizontal;
+            x = edge + span / 2 + dx * horizontal - w / 2 + shadow * sx;
+            y += h * (1 - factor) / 2;
+            h *= factor;
+        } else if (page && layout.fits() && n < layout.glyphs.size()) {
+            const float scale = layout.scale;
+            const float shift = (1 - scale) * .5f;
+            auto pos = page->position(layout.glyphs[n], w, scale, named);
+            x = pos.x + shadow * page->sx + (page->script == typography::Script::latin ? w * shift : 0);
+            y = pos.y + shadow + h * shift;
+            w *= scale;
+            h *= scale;
+        } else if (extent) {
+            // Grow into the window insets evenly. Never squeeze the last
+            // word more than the first, or break a joined Arabic run.
+            const float horizontal = std::min(requested, battle ? 1.04f : 1.02f);
+            const float origin = anchor + (horizontal > 1.f ? extent / 2 : 0.f);
+            x = origin + (x - origin) * horizontal;
+            w *= horizontal;
+            const float vertical = std::min(requested, battle ? 1.1f : 1.15f);
+            y += h * (1 - vertical) * .5f;
+            h *= vertical;
+        }
+    }
+    void replay(typography::Style font) {
+        if (font == captured) return;
+        x += otherDx;
+        if (otherSpan) tabSpan = otherSpan;
+        if (otherTabW) {
+            tabX = otherTabX;
+            tabY = otherTabY;
+            tabW = otherTabW;
+        }
+    }
     bool operator==(const Letter &) const = default;
 };
-inline std::vector<std::array<unsigned char, 64 * 64>> masks;
+using Mask = std::array<unsigned char, 64 * 64>;
+inline std::vector<Mask> masks;
+inline std::unordered_map<unsigned, Mask> alternates;
+inline const Mask &letterMask(unsigned index) {
+    if (typography::style == typography::ds) {
+        auto it = alternates.find(index);
+        if (it != alternates.end()) return it->second;
+    }
+    return masks[index];
+}
 inline std::unordered_map<unsigned, unsigned> glyphs;
 inline std::unordered_map<unsigned, float> widths;
 inline std::vector<Letter> line;
+inline std::shared_ptr<const typography::DialoguePage> paragraph{}, recorded{};
 // If a page contains an original bitmap with no matching outline, save
 // the complete window instead of recording only its recognized letters.
 inline bool imagePage = false;
@@ -52,17 +133,24 @@ inline void useImage() {
     line.clear();
     imagePage = true;
 }
-inline void append(float x, float y, float w, float h, unsigned index, std::uint64_t frame) {
+inline void append(Letter glyph, std::uint64_t frame) {
+    const auto x = glyph.x, y = glyph.y, w = glyph.w, h = glyph.h;
     if (imagePage) return;
     static std::uint64_t last = 0;
     if (last != frame) {
         line.clear();
+        recorded = paragraph;
         last = frame;
     }
     if (x >= 0 && y >= 290 && x < 512 && y < 444 && w > 0 && h > 0 && w < 64 && h < 48) {
-        if (line.size() >= 384 || index >= masks.size()) useImage();
-        else line.push_back({x, y, w, h, index});
+        if (line.size() >= 384 || glyph.mask >= masks.size())
+            useImage();
+        else
+            line.push_back(glyph);
     }
+}
+inline void append(float x, float y, float w, float h, unsigned index, std::uint64_t frame) {
+    append({x, y, w, h, index}, frame);
 }
 struct Photo {
     Pixels pixels;
@@ -70,6 +158,7 @@ struct Photo {
     bool wide = true;
     std::vector<Letter> text{};
     unsigned pageId = 0;
+    std::shared_ptr<const typography::DialoguePage> paragraph{};
 };
 inline std::mutex lock;
 inline Photo latest;
@@ -94,6 +183,7 @@ inline void collect(unsigned id, unsigned page, const Pixels &source, unsigned w
             pages.push_front({Pixels(source.begin() + top * w, source.begin() + bottom * w), w, bottom - top, wide});
         else {
             pages.push_front({{}, 512, 127, wide, line});
+            pages.front().paragraph = recorded;
             line.clear();
         }
         pages.front().pageId = page;

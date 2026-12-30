@@ -160,8 +160,8 @@ struct Session {
         } else if (step && (page == Page::picture || page == Page::boost)) {
             constexpr C picture[]{C::look,       C::crt,       C::scale,      C::sharp_2d,    C::overscan,
                                   C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits,
-                                  C::font_style};
-            static_assert(std::size(picture) == 12);
+                                  C::font_style, C::font_size, C::speaker_box};
+            static_assert(std::size(picture) == 14);
             constexpr C boost[]{C::exp,   C::gold,     C::speed,  C::encounters,
                                 C::drops, C::recruits, C::reveal, C::auto_save};
             if (page == Page::picture && row < int(std::size(picture)))
@@ -190,9 +190,7 @@ struct Session {
                 std::swap(name, value);
             text += name;
             if (!value.empty()) {
-                int cells = 0;
-                for (std::size_t i = 0; i < name.size(); ++cells)
-                    i += static_cast<unsigned char>(name[i]) >= 128 ? 2 : 1;
+                const int cells = typography::TextDecoder::cells(name);
                 text.append(std::max(1, (english ? 13 : arabic ? 10 : 7) - cells), ' ');
                 text += value;
             }
@@ -255,7 +253,9 @@ struct Session {
                                                          : "HD");
             line(frameRate.text(), journey::motion == 0 ? "30" : "60");
             line(chatPortraits.text(), yesno(journey::portraits));
-            line(fontStyle.text(), typography::pixel ? "DS Style" : "HD");
+            line(fontStyle.text(), typography::labels[typography::style]);
+            line(fontSize.text(), typography::FontSize::multipliers[typography::FontSize::index]);
+            line(speakerBox.text(), yesno(journey::speakerBox));
             line(back.text());
             break;
         }
@@ -297,7 +297,11 @@ struct Session {
         window.title(heading->text());
         // Match the disc's 22-pixel line height and title/border insets.
         // Keep the bottom edge clear of the party panel.
-        window.layout(206, 92 - 22 * std::max(0, rows - 12), 288, 38 + 22 * rows, rows);
+        // English on the Japanese disc still uses full-width command cells.
+        // Keep the right edge fixed and allow the value column to fit.
+        static const bool translated = os::env("BIANCA_TRANSLATION") == "ds-en" && os::env("DQ5_LANGUAGE") == "ja";
+        const int width = translated ? 448 : 288;
+        window.layout(494 - width, 92 - 22 * std::max(0, rows - 12), width, 38 + 22 * rows, rows);
         if (window.row() >= unsigned(rows))
             select(0);
     }

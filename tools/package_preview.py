@@ -13,7 +13,7 @@ else:
     from stage_runtime import HEADERS
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "Bianca-v0.4.1-source"
+NAME = "Bianca-v0.4.2-source"
 FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version linux/snapshots.hpp recomplauncher.json
 tools/test_launch.py tools/test_deck_launch.py linux/deck-launch.sh
@@ -24,9 +24,10 @@ docs/companion-text.md tools/companion_fonts.py tools/companion_text.py tools/te
 tools/import_ds.py tools/build.py tools/dq5.py.in tools/mods.py tools/bindings.hpp tools/card_health.hpp tools/native_bind.cpp tools/options.inc tools/options.hpp tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py tools/vector_programs.hpp
 tools/stage_runtime.py tools/scene_query.cpp
-tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_snapshots.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_scale.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp docs/model-mods.md
+tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_snapshots.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_scale.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp tools/test_text_layout.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl tools/crt.py
-tools/hd_ui.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
+qa/translation_coverage.cpp qa/ship-english.json qa/typography.py qa/typography_report.py qa/typography_metrics.py qa/silent.sh qa/null-alsa.conf qa/typography-screen.sh qa/typography-hold.patch
+tools/hd_ui.py tools/font_sources.py tools/ui-fonts.lock tools/bitmap_bank.py tools/ds_font.py tools/test_ds_font.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
 shaders/upstream/GPL-2.0.txt shaders/upstream/README.md
 shaders/upstream/fetch.py shaders/upstream/sources.lock.json
