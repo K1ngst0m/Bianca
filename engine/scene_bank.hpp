@@ -9,6 +9,7 @@ namespace bianca::detail {
 // boundary, only in an opted-in game and only if it is unused. Its bytes,
 // including all offsets, travel with a checkpoint. A card needs no patch.
 struct SceneBank {
+    static constexpr unsigned extra = 100000;
     static constexpr unsigned start = 0xe0000, capacity = 0x10000, header = start + 16;
     static constexpr unsigned pointer = 0x9a14e4;
     static constexpr unsigned signature = 0x31475342, msda = 0x4144534d;

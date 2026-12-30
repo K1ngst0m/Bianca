@@ -1,5 +1,6 @@
 #pragma once
 #include "guest_actor.hpp"
+#include "scene_bank.hpp"
 #include "companion_growth.hpp"
 #include <map>
 #include <vector>
@@ -162,62 +163,32 @@ struct GuestEvents {
             }
             put(code + s.origin, s.bytes);
         }
-        // The current performance owns only the welcome and decision scene.
-        // Reuse text space belonging to *inactive* chapters of this room.
-        // Keep native lookup keys, windows, wait conditions and input handling.
-        bool dialogue(const Pages &lines, bool boat) {
-            if (archive < 0x480000 || archive > m.bytes.size() - 0x10000 || m.word(archive) != 0x4144534d ||
-                m.word(archive + 12) != archive + 16)
+        // Guest text is already localized. Give it its own keys and storage
+        // so the disc translator and Party Chat never see an unrelated NPC.
+        bool install(const SceneBank &bank) {
+            std::vector<uint8_t> out;
+            if (!fit || !bank.encode(out))
                 return false;
-            unsigned count = m.word(archive + 8);
-            if (count < 20 || count > 1024)
-                return false;
-            unsigned first = boat ? 0 : 1;
-            unsigned begin = m.word(archive + 24 + 12 * first);
-            if (begin < archive + 16 + count * 12 || begin > archive + 0xf000)
-                return false;
-            unsigned used = 0;
-            for (const auto &[id, text] : lines) {
-                if (text.empty() || text.size() > 768)
-                    return false;
-                used += unsigned(text.size()) + 2;
-            }
-            unsigned last = first;
-            while (last < count && m.word(archive + 16 + 12 * last) < (boat ? 77u : 7000u)) {
-                ++last;
-                if (last >= count)
-                    return false;
-                if (last - first >= lines.size() &&
-                    m.word(archive + 24 + 12 * last) >= begin + used + 2 * (last - first - lines.size()))
-                    break;
-            }
-            if (last >= count || last - first < lines.size())
-                return false;
-            unsigned end = m.word(archive + 24 + 12 * last);
-            if (end > archive + 0x10000 || end < begin + used + 2 * (last - first - lines.size()))
-                return false;
-            // The engine scans past a string for a second NUL. Rebuild all
-            // offsets in the reserved range, including empty entries.
-            std::vector<uint8_t> contents(end - begin);
-            auto it = lines.begin();
-            unsigned offset = 0;
-            for (unsigned i = first; i < last; ++i) {
-                unsigned row = archive + 16 + 12 * i;
-                GuestScene entry(0);
-                entry.op(0x101);
-                entry.op(m.half(row + 6));
-                entry.value(begin + offset);
-                put(row + 4, entry.bytes);
-                if (it != lines.end()) {
-                    keys.emplace(it->first, m.word(row));
-                    auto &line = it++->second;
-                    std::memcpy(contents.data() + offset, line.data(), line.size());
-                    offset += unsigned(line.size());
-                }
-                offset += 2;
-            }
-            put(begin, contents);
+            GuestScene pointer(0);
+            pointer.value(SceneBank::header);
+            writes.emplace_back(SceneBank::start, std::move(out));
+            put(SceneBank::pointer, pointer.bytes);
             return fit;
+        }
+        bool dialogue(const Pages &lines) {
+            SceneBank bank{m, 0, {}};
+            if (lines.empty() || !bank.read() || bank.original != archive)
+                return false;
+            for (const auto &[id, text] : lines) {
+                auto key = SceneBank::extra + id;
+                if (text.size() > 768 || bank.rows.contains(key) || !bank.set(key, text, id))
+                    return false;
+            }
+            if (!install(bank))
+                return false;
+            for (const auto &[id, text] : lines)
+                keys.emplace(id, SceneBank::extra + id);
+            return true;
         }
         void speak(GuestScene &s, unsigned key) {
             if (keys.contains(key))
@@ -523,13 +494,13 @@ struct GuestEvents {
         auto lines = text(boat);
         if (lines.empty())
             return;
-        if (!plan.dialogue(lines, boat)) {
+        if (!plan.dialogue(lines)) {
             // Optional remarks never take space from the proposal itself.
             if (boat || !lines.contains(11496))
                 return;
             for (unsigned id : {11496u, 11497u, 11498u})
                 lines.erase(id);
-            if (!plan.dialogue(lines, boat))
+            if (!plan.dialogue(lines))
                 return;
         }
         if (boat)

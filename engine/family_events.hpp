@@ -8,7 +8,7 @@ namespace bianca::detail {
 // Message keys follow the local editions. A value in the guest namespace
 // can be referenced only by commands we add, never by the unmodified game.
 struct FamilyEvents {
-    static constexpr unsigned extra = 100000;
+    static constexpr unsigned extra = SceneBank::extra;
     using Plan = GuestEvents::Plan;
     using Event = GuestScene;
     static unsigned program(Memory m, unsigned size, unsigned len, unsigned hash, unsigned prepared = 0) {

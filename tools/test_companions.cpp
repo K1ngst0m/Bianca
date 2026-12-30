@@ -393,6 +393,8 @@ static void resident(bool boat, bool remarks = false) {
     auto put = [&](unsigned at, unsigned value) { std::memcpy(ram.data() + at, &value, 4); };
     constexpr unsigned code = 0x490000, archive = 0x500000, total = 40;
     put(archive, 0x4144534d);
+    put(bianca::detail::SceneBank::pointer, archive);
+    put(archive + 4, 0x10000);
     put(archive + 8, total);
     put(archive + 12, archive + 16);
     for (unsigned i = 0; i < total; ++i) {
@@ -415,7 +417,7 @@ static void resident(bool boat, bool remarks = false) {
     lib.pages.erase(261);
     assert(sceneText(lib, true, true).empty());
     Events::Plan plan{m, code, archive, {}, {}};
-    assert(plan.dialogue(lines, boat));
+    assert(plan.dialogue(lines));
     if (boat)
         Events::crossing(plan);
     else
@@ -437,6 +439,21 @@ static void resident(bool boat, bool remarks = false) {
     put(0x7b7880, 0x9363a0);
     actor.bound(ram.data());
     assert(actor.changes.empty() && m.half(hook) == 4 && m.word(hook + 2) == (boat ? 293 : 620));
+    using Bank = bianca::detail::SceneBank;
+    assert(Bank::installed(m, m.word(Bank::pointer)));
+    for (auto [id, key] : plan.keys) {
+        assert(key == Bank::extra + id && Bank::prompt(m, key, 0) == id);
+        auto row = Bank::header + 16 + 12 * total;
+        while (row < Bank::header + 16 + 12 * (total + lines.size()) && m.word(row) < key) row += 12;
+        assert(m.word(row) == key);
+        bool translated = false;
+        assert(bianca::detail::translation::message(ram.data(), row, [&](auto...) {
+            translated = true;
+            return std::string("unrelated sailor");
+        }) == row);
+        assert(!translated && m.word(row + 8) < Bank::start + Bank::capacity);
+    }
+    assert(m.word(archive + 24) == archive + 1024 && !m.word(archive + 1024));
     if (boat) {
         // Read back the installed walk commands. Crossing the rail needs
         // height, and the entire path must clear both people on deck.
@@ -477,7 +494,7 @@ static void resident(bool boat, bool remarks = false) {
     }
     lines.begin()->second.assign(769, 'x');
     Events::Plan bad{m, code, archive, {}, {}};
-    assert(!bad.dialogue(lines, boat) && bad.writes.empty());
+    assert(!bad.dialogue(lines) && bad.writes.empty());
 }
 
 static void growth() {
