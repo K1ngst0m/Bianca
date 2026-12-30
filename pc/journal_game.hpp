@@ -43,6 +43,17 @@ struct CaptureBuffers {
             requested = false;
         });
     }
+    // The completed write owns these vectors exclusively. Reuse the
+    // committed pages on the next transition, including on slow disks.
+    void recycle(std::vector<uint8_t> &data, std::vector<uint8_t> &image) {
+        data.clear();
+        image.clear();
+        std::lock_guard guard(mutex);
+        if (data.capacity() > state.capacity()) {
+            state.swap(data);
+            card.swap(image);
+        }
+    }
     void take(state::Writer &w, std::vector<std::uint8_t> &image) {
         std::lock_guard guard(mutex);
         w.out.swap(state);
@@ -217,6 +228,13 @@ inline bool store(state::Writer &w, std::vector<std::uint8_t> card, int slot, un
     const unsigned id = exitPhoto ? exitPhoto : ++serial;
     if (!exitPhoto) photoRequest = id;
     auto commit = [dir, slot, automatic, id, f = footer, data = std::move(w.out), card = std::move(card)]() mutable {
+        // Even checking an existing directory can wait for the filesystem.
+        std::error_code error;
+        fs::create_directories(dir, error);
+        if (error) {
+            notice(4, "Could not save: no folder " + os::utf8(dir));
+            return false;
+        }
         const auto usable = [](const fs::path &p) {
             return !occupied(p) || (readable(p, true) &&
                 (!books::enabled() || companions::library() || !requiresDS(p)));
@@ -269,6 +287,7 @@ inline bool store(state::Writer &w, std::vector<std::uint8_t> card, int slot, un
             return false;
         }
         std::fprintf(stderr, "[journal] wrote slot %d at %s\n", target + 1, f.location);
+        if (automatic) buffers.recycle(data, card);
         if (slot < manual)
             notice(1, "Recorded");
         return true;
