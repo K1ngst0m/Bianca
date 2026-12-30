@@ -157,8 +157,13 @@ public:
                 es = library(files, font, false, true);
                 // The US cartridge also includes a Japanese script. Keep the
                 // Japanese edition's own icons if that edition was imported first.
-                if (!verified(dest / "ja.bchat"))
-                    ja = library(files, font, true);
+                ja = library(files, font, true);
+                if (verified(dest / "ja.bchat")) {
+                    auto old = readFile(dest / "ja.bchat", 64 << 20);
+                    constexpr unsigned portraits = 96 * 48 * 48 * 4;
+                    if (old.size() >= 32 + portraits && chars(part(old, 0, 8)) == "B5TALK02")
+                        std::copy_n(old.begin() + 32, portraits, ja.begin() + 32);
+                }
             } else
                 ja = library(files, font, true);
         }

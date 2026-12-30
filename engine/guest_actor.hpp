@@ -27,6 +27,11 @@ struct GuestActor {
     // still owned and unloaded by the native scene loader.
     static constexpr unsigned roomStamp = 0xd4000, tower = roomStamp + 32, size = 0x8f0,
                               shelfShape = tower + 0x7d0, magic = 0x31524342;
+    static constexpr unsigned cabinSize = 0xb70;
+    static bool cabin(Memory m) {
+        return m.word(program) == tower && m.word(roomStamp) == magic && m.word(tower - 16) == 0x54534341 &&
+               m.word(tower - 4) == cabinSize && m.word(tower + 16) == 11 && m.word(tower + 20) == tower + 0x3f0;
+    }
     static bool expanded(Memory m) {
         return m.word(program) == tower && m.word(roomStamp) == magic && m.word(tower - 16) == 0x54534341 &&
                m.word(tower - 4) == size && m.word(tower + 16) == 6 && m.word(tower + 20) == tower + 0x2d0;

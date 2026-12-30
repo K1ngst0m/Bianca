@@ -51,6 +51,8 @@ With no cartridge, the disc translation works on its own. The US cartridge lacks
 
 Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
 
+**Opening voyage.** In Remaster, return to the deluxe cabin after the sisters board and before going ashore. You can speak to each sister. If you imported DS content with v0.4.2 or earlier, repeat the import once to add the cabin dialogue. DS English can also use the full English script from an existing US import. Keep your current adventure log.
+
 **Add it later** by dropping the DS file onto `dq5.exe`, launching `./dq5 --import-ds`, or using **Game Settings → Change** in RecompLauncher. On Steam Deck, run the command in Desktop Mode or set `--import-ds` as a launch option once. Remove that option before playing. Use the same data folder for setup and play.
 
 ```sh

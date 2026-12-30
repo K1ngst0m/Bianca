@@ -250,6 +250,8 @@ inline const Library *library() {
             return {};
         }
         lib->official = ps2::os::env("BIANCA_TRANSLATION") == "ds-en";
+        if (!lib->official && !lib->pages.contains(266))
+            std::fprintf(stderr, "[party] Reimport your DS game to add the sisters' cabin conversation.\n");
         const auto lang = ps2::os::env("DQ5_LANGUAGE");
         if (lang == "zh" || lang == "ar") {
             Translation<Library> text{*lib, lang == "zh" ? 1u : 2u};

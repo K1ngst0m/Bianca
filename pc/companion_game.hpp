@@ -472,6 +472,19 @@ struct Director {
         }
         if (!v.message.state)
             lastLine = 0;
+        if (area == "snf3a") {
+            const bool english = s.language() == "en" || s.language() == "es";
+            detail::Household::cabin(memory, v.owner == Owner::movement, guestColors, [&](unsigned id) {
+                // Older US imports already contain these pages in the full
+                // English script, even though the chat subset omitted them.
+                if (lib.official && !lib.pages.contains(id)) {
+                    const auto &table = story::words().table;
+                    if (auto row = table.find(id); row != table.end())
+                        return story::Words::format(row->second, "@\x8f\x97@", !english);
+                }
+                return FamilyText{lib, english}(id);
+            });
+        }
         auto inHall = area == "mhm1f1";
         const bool neighbors = detail::Household::hearsNews(area) && lib.pages.contains(9873);
         if (!ask && !inHall && !neighbors && area != "mhm1f2" && area != "saout" && !bride.interested(memory))

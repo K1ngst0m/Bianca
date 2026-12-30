@@ -16,7 +16,7 @@ DUMPS = {
 }
 SIZE = 128 << 20
 # Boarding, the interruption, both answers and the engagement.
-GUEST = (184, 187, 261, 264, 11426, 11428, 11429, 11430, 11432, 11434, 11435,
+GUEST = (184, 187, 201, 202, 203, 261, 264, 266, 267, 11426, 11428, 11429, 11430, 11432, 11434, 11435,
          11436, 11438, 11439, 11442, 11443, 11444, 11446, 11447, 11449,
          11450, 11451, 11453, 11454, 11456, 11458, 11459)
 # Family pages have stable script keys. The two scripts omit different rows,

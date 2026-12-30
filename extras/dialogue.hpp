@@ -110,7 +110,7 @@ struct Page {
 using Script = std::map<uint32_t, Page>;
 inline Script script(const Blocks &messages, const Rules &rules, bool japanese, bool spanish = false) {
     std::set<uint32_t> keys{
-        184, 187, 261, 264, 11426, 11428, 11429, 11430, 11432, 11434, 11435,
+        184, 187, 201, 202, 203, 261, 264, 266, 267, 11426, 11428, 11429, 11430, 11432, 11434, 11435,
         11436, 11438, 11439, 11442, 11443, 11444, 11446, 11447, 11449,
         11450, 11451, 11453, 11454, 11456, 11458, 11459
     };

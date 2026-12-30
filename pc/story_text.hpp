@@ -261,6 +261,18 @@ struct Words {
         }
     }
 };
+// Guest events arrive already localized. On a Japanese disc the interpreter
+// still needs explicit breaks and native punctuation, just like disc dialogue.
+inline std::string guestLine(std::string line) {
+    // The English patch consumes '[' as markup. The Japanese game would
+    // draw it as an extra tile to the left of the window.
+    if (line.starts_with("[")) line.erase(0, 1);
+    std::string_view body(line);
+    if (body.starts_with("@\x92\x6a@") || body.starts_with("@\x8f\x97@")) body.remove_prefix(4);
+    if (body.starts_with("\x81\x96")) body.remove_prefix(2);
+    auto encoded = Words::encode(body, std::string_view(line).substr(0, line.size() - body.size()), true);
+    return encoded.empty() ? line : encoded;
+}
 inline bool enabled() {
     static const bool active = ps2::os::env("BIANCA_TRANSLATION") == "ds-en";
     return active;

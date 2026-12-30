@@ -184,7 +184,7 @@ struct ScriptReader {
     }
     bool program(Scripts &out) const {
         unsigned p = m.word(root + 768);
-        if ((p < 0x480010 && !GuestActor::expanded(m)) || p > m.bytes.size() - 288 || (p & 3) ||
+        if ((p < 0x480010 && !GuestActor::expanded(m) && !GuestActor::cabin(m)) || p > m.bytes.size() - 288 || (p & 3) ||
             m.word(p - 16) != 0x54534341)
             return false;
         unsigned n = m.word(p - 4);

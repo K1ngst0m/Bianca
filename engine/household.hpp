@@ -11,6 +11,98 @@ struct Household {
     using Event = GuestScene;
     static constexpr unsigned follow = 44;
     static constexpr unsigned slot = GuestEvents::table, home = GuestEvents::home;
+    // In the deluxe suite every prop is in use. Extend the loaded cast
+    // after Nera has appeared, retaining every original object and entry.
+    template <class Paint, class Text>
+    static void cabin(uint8_t *ram, bool free, Paint paint, Text text) {
+        using A = GuestActor;
+        Memory m{{ram, 0x2000000}};
+        constexpr unsigned key = 10, model = 86, srcSize = 0xb00, dest = A::tower;
+        const unsigned n = m.word(slot + 17256), actors = m.word(0x7fb7b8);
+        if (A::cabin(m)) {
+            if (n == 2 && m.word(slot + 192 + 144) == key && m.word(slot + 192 + 148) == model &&
+                m.word(slot + 192 + 184) < actors && actors <= 256)
+                GuestEvents::dress(ram, m, m.word(slot + 192 + 184), true, paint);
+            return;
+        }
+        if (!free || guest.image || n != 1 || actors != 5 || m.word(slot + 144) ||
+            m.word(slot + 148) != model || m.word(home + 772) != key || m.half(home + 776) != 0x3ff)
+            return;
+        const unsigned b = m.word(A::program);
+        const unsigned code = FamilyEvents::program(m, srcSize, 63, 0x78dc2f65);
+        if (!code || code != b + 0x3b0 || m.word(b + 288) != model || m.word(b + 348) != b + 0x3a0 ||
+            (m.word(A::roomStamp) != A::magic &&
+             std::any_of(ram + A::roomStamp, ram + dest + A::cabinSize, [](uint8_t v) { return v != 0; })))
+            return;
+        SceneBank bank{m, 0, {}};
+        if (!bank.read() || bank.rows.size() != 3)
+            return;
+        for (unsigned id = 201; id <= 203; ++id) {
+            unsigned native = 35006 + id - 201;
+            if (!bank.rows.contains(native) || !bank.set(native, text(id), id))
+                return;
+        }
+        Event talk(0x90);
+        talk.op(21);
+        talk.byte(2);
+        talk.op(12);
+        talk.flag(2, 12);
+        for (unsigned id : {266u, 267u}) {
+            if (!bank.set(SceneBank::extra + id, text(id), id))
+                return;
+            talk.say(SceneBank::extra + id);
+        }
+        talk.finish();
+        talk.op(165);
+        talk.op(key);
+        talk.flag(2, 12, false);
+        talk.end();
+        GuestEvents::Plan plan{m, code, bank.original, {}, {}};
+        if (talk.bytes.size() > 0x30 || !plan.install(bank))
+            return;
+
+        // Insert one descriptor and one Talk entry, then the new script
+        // before the collision shapes. Offset operands inside the old
+        // program remain relative to its unchanged first instruction.
+        std::vector<uint8_t> body(A::cabinSize + 16);
+        auto data = body.data() + 16;
+        auto put = [&](int at, unsigned v) { std::memcpy(data + at, &v, 4); };
+        std::memcpy(data - 16, ram + b - 16, 16 + 0x3a0);
+        put(-4, A::cabinSize);
+        put(16, key + 1);
+        put(20, dest + 0x3f0);
+        std::memcpy(data + 0x3a0, ram + b + 288, 64);
+        constexpr std::array<float, 4> pose{59, 0, 14, 180};
+        std::memcpy(data + 0x3a8, pose.data(), 12);
+        put(348, dest + 0x3e0);
+        put(0x3dc, dest + 0x3e8);
+        std::memcpy(data + 0x3e0, ram + b + 0x3a0, 8);
+        put(0x3e8, 1);
+        put(0x3ec, talk.origin);
+        std::memcpy(data + 0x3f0, ram + code, 0x90);
+        std::memcpy(data + 0x480, talk.bytes.data(), talk.bytes.size());
+        std::memcpy(data + 0x4b0, ram + b + 0x440, srcSize - 0x440);
+        for (unsigned i = 1; i < key; ++i) {
+            unsigned at = 288 + 64 * i + 52, shape = m.word(b + at) - b;
+            if (shape < 0x440 || shape > srcSize - 0x120 || m.word(b + shape) != 0x2a54412a ||
+                m.word(b + shape + 80) != b + shape + 96 || m.word(b + shape + 84) != b + shape + 224)
+                return;
+            put(at, dest + shape + 0x70);
+            for (unsigned field : {80u, 84u})
+                put(shape + 0x70 + field, dest + 0x70 + m.word(b + shape + field) - b);
+        }
+        plan.writes.emplace_back(dest - 16, std::move(body));
+        Event stamp(0), root(0), program(0);
+        stamp.value(A::magic);
+        plan.writes.emplace_back(A::roomStamp, stamp.bytes);
+        root.value(dest);
+        root.value(key + 1);
+        root.op(0x7ff);
+        plan.put(A::program, root.bytes);
+        program.value(dest + 0x3f0);
+        plan.put(0x704d34, program.bytes);
+        guest = {b, n, actors, model, key, 0, pose, std::move(plan.writes)};
+    }
     static bool hearsNews(std::string_view area) {
         return area == "sekyf1" || area == "dfb1" || area == "mhm3f1" || area == "mhyf2" || area == "mhout" ||
                area == "cdf4" || area == "mimf1";

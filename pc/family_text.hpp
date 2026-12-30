@@ -1,4 +1,5 @@
 #pragma once
+#include "story_text.hpp"
 #include "cartridge.hpp"
 #include <string>
 
@@ -102,6 +103,8 @@ struct FamilyText {
             tag += lib.japanese ? "\x81\x75" : tag == "\x81\x96" ? "" : ": ";
         }
         auto line = tag + text;
+        if (lib.official && !english)
+            return story::guestLine(prefix + line);
         if (!lib.japanese)
             return prefix + line;
         auto trailing = [](std::string_view s) {

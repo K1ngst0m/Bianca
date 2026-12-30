@@ -1,4 +1,5 @@
 #pragma once
+#include "story_text.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <span>
@@ -169,6 +170,8 @@ std::map<unsigned, std::string> sceneText(const Library &lib, bool boat, bool en
             if (at != std::string::npos)
                 line.replace(at + 1, 4, "Flora");
         }
+        if (lib.official && !englishDisc)
+            line = story::guestLine(std::move(line));
         out.emplace(id, std::move(line));
     };
     if (boat) {

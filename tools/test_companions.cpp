@@ -312,6 +312,17 @@ static void proposal() {
     assert(!actor.chosen(ram.data()));
 }
 
+static void guestDialogue() {
+    using namespace companions::story;
+    const std::string voice = "@\x8f\x97@";
+    const auto named = guestLine("[" + voice + "Guest: One two three four five six seven eight nine.");
+    assert(named.starts_with(voice + "Guest: ") && named.find('\n') != std::string::npos);
+    assert(named.ends_with("\x81\x44"));
+    const auto anonymous = guestLine(voice + "\x81\x96" "Here!");
+    assert(anonymous == voice + "\x81\x96" "Here\x81\x49");
+    assert(guestLine(voice + "Hello @\x8e\xe5@").ends_with("@\x8e\xe5@"));
+}
+
 static void household() {
     using namespace bianca::detail;
     std::vector<uint8_t> ram(0x2000000);
@@ -400,7 +411,9 @@ static void resident(bool boat, bool remarks = false) {
     for (unsigned i = 0; i < total; ++i) {
         auto row = archive + 16 + 12 * i;
         put(row, (boat ? 9 : 6188) + i);
+        put(row + 4, 0x101);
         put(row + 8, archive + 1024 + i * 128);
+        ram[archive + 1024 + i * 128] = 's';
     }
     Library lib;
     lib.glyphs.resize(17);
@@ -431,7 +444,7 @@ static void resident(bool boat, bool remarks = false) {
     assert(!actor.take(m, args));
     // Neither a queued request nor a failed construction may redirect execution.
     actor.bound(ram.data());
-    assert(!m.word(hook) && !m.word(archive + 1024));
+    assert(!m.word(hook) && m.word(archive + 1024) == 's');
     put(Actor::registry + 17256, 1);
     put(0x7fb7b8, 1);
     put(Actor::registry + 144, actor.key);
@@ -453,8 +466,18 @@ static void resident(bool boat, bool remarks = false) {
         }) == row);
         assert(!translated && m.word(row + 8) < Bank::start + Bank::capacity);
     }
-    assert(m.word(archive + 24) == archive + 1024 && !m.word(archive + 1024));
+    assert(m.word(archive + 24) == archive + 1024 && m.word(archive + 1024) == 's');
     if (boat) {
+        // Both disputed IDs remain ordinary translatable disc rows.
+        for (unsigned id : {9u, 43u}) {
+            const auto row = Bank::header + 16 + 12 * (id - 9);
+            const auto display = bianca::detail::translation::message(
+                ram.data(), row, [&](unsigned key, std::string_view source, unsigned, bool) {
+                    assert(key == id && source == "s");
+                    return std::string("sailor");
+                });
+            assert(display != row && m.string(m.word(display + 8), 16) == "sailor");
+        }
         // Read back the installed walk commands. Crossing the rail needs
         // height, and the entire path must clear both people on deck.
         float x = -615, z = -265;
@@ -959,6 +982,7 @@ int main() {
     realmChat();
     family();
     proposal();
+    guestDialogue();
     household();
     resident(true);
     resident(false);
