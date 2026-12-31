@@ -1,4 +1,4 @@
-# Bianca v0.4.2 component sources
+# Bianca v0.4.3 component sources
 
 This source tree contains the player, [build instructions](README.md), [runtime changes](../tools/runtime.patch) and [packaging scripts](pack.sh). The player includes [NOTICE](NOTICE), third-party license texts and a package inventory in `licenses/`. No game disc is needed to build these two packages.
 

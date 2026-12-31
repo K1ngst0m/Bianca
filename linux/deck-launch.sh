@@ -3,10 +3,12 @@
 set -euo pipefail
 umask 077
 base=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-image="$base/recomplauncher/DQ5-v0.4.2-Linux-x64.AppImage"
+image="$base/recomplauncher/DQ5-v0.4.3-Linux-x64.AppImage"
 data="$base/recomplauncher/recompdata"
 if [[ -x "$base/recomplauncher/dq5" && -f "$base/recomplauncher/version" ]]; then
     image="$base/recomplauncher/dq5"
+elif [[ ! -x "$image" && -x "$base/recomplauncher/DQ5-v0.4.2-Linux-x64.AppImage" ]]; then
+    image="$base/recomplauncher/DQ5-v0.4.2-Linux-x64.AppImage"
 elif [[ ! -x "$image" && -x "$base/recomplauncher/DQ5-v0.4.1-Linux-x64.AppImage" ]]; then
     image="$base/recomplauncher/DQ5-v0.4.1-Linux-x64.AppImage"
 elif [[ ! -x "$image" && -x "$base/recomplauncher/DQ5-v0.3.3-Linux-x64.AppImage" ]]; then
