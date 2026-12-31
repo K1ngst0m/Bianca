@@ -27,6 +27,8 @@ constexpr int manual = 5, lastSession = manual + 3, slots = lastSession + 1, wid
 inline std::atomic<bool> restoring{}, splice{};
 inline std::atomic<bool> playing{}, automatic{true}, hurry{}, talking{};
 inline std::atomic<bool> portraits{false}, speakerBox{false};
+// HD textures are wanted, and the player found a pack to take them from.
+inline std::atomic<bool> textures{true}, texturePack{false};
 inline std::atomic<int> mode{0}, motion{-1};
 inline bool custom = false;
 inline std::atomic<unsigned> rate{1}, sharp{1};
