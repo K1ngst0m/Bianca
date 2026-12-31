@@ -19,7 +19,12 @@ trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
 for _ in {1..150}; do
     if [[ -S $XDG_RUNTIME_DIR/wayland-1 && -S "$tmp"/.X11-unix/X0 ]]; then
         export WAYLAND_DISPLAY=wayland-1 DISPLAY=:0 SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
-        python3 -B "$here/typography.py" --screen "$@"
+        if [[ ${1:-} == --sample ]]; then
+            shift
+            python3 -B "$here/typography_sample.py" "$@"
+        else
+            python3 -B "$here/typography.py" --screen "$@"
+        fi
         exit
     fi
     sleep .05

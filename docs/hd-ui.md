@@ -96,6 +96,55 @@ The local 1080p baseline uses save panel 01-01 and night dialogue 02-02. Run `py
 
 For an interactive history check, record the English 02-02 page, advance once, open F10 and save the display as `en-log-dson.png` with DS and the name box active. Repeat for `hdon` and `ds` (inline). Then capture the same page after changing styles in F1 before opening F10. Save these as `en-log-switched-hdon.png`, `en-log-switched-hd.png` and `en-log-switched-dson.png`, using the initial style in the filename. Pass `--history "$folder"` to the metrics script to check that the final visible letter pixels agree in both directions.
 
+### Comparing player revisions
+
+Use [the sampler](../qa/typography_sample.py) with the isolated QA builds described above. Each full round compares 40 pairs plus a configurable list of regression cases. The comparison holds the disc, font bank, snapshot, card, input and frame constant between revisions. A pixel difference highlights a change for review. Both revisions can share a defect.
+
+The rotation covers five editions (`en`, `ja`, `zh`, `ar`, `es`). In each edition every round selects one case from each of eight pools and uses all eight combinations of HD or DS Font with 85%, 100%, 110% or 120%. Rotate after each run. Eight rounds schedule all 320 language, pool, font and size combinations. Sixteen schedule both name-box settings for each combination. These counts describe the plan. They do not establish how many distinct screens were captured or whether they were correct.
+
+| Pool | Vary the material in the pool |
+| --- | --- |
+| `dialogue` | Named, anonymous, long, top and bottom dialogue |
+| `choice` | Text with choices, prompts and cursor positions |
+| `system` | System messages, title, naming and adventure log |
+| `field` | Exploration menu, party stats, spells, destinations |
+| `items` | Equipment, counts, item actions and comparisons |
+| `command` | Battle commands, target selection and roster |
+| `feedback` | Attack, damage, rewards, level up and status |
+| `services` | Shops, inn, church and save dialogs |
+
+Keep the input JSON and assets private. The top level has a shared `bank` path, `pinned` array and a record for each edition. Each record has `disc`, `baseline` and `candidate` paths, a `cases` object keyed by local scene ID and a `groups` object mapping each pool above to a nonempty array of IDs. Case records use the replay format above. The sampler supplies `id` and `lang`. For routes that need a DS library, set the edition's `companions` directory and the top-level `companion_font` path. A replay may set `max_encounters` to true. Here is one edition fragment showing the structure.
+
+```json
+{
+  "bank": "/local/fonts.bft",
+  "pinned": [["en", "scroll", "ds", 100, true]],
+  "en": {
+    "baseline": "/local/before/en",
+    "candidate": "/local/after/en",
+    "disc": "/local/en.iso",
+    "cases": {
+      "scroll": {"seed": "/local/birth/seed", "frame": 7484, "keys": ["7400:circle:6", "7460:circle:6"]},
+      "night": {"seed": "/local/town/seed", "frame": 114459}
+    },
+    "groups": {"dialogue": ["night"]}
+  }
+}
+```
+
+A pinned entry specifies language, scene ID, style, size and whether to show the name box. Keep before, during and after frames for rolling text, repeated labels, mixed speakers and right-to-left scripts. Use `--focus` for only these cases. They never increase the rotation coverage. Include independent scenes in each pool, add new incidents to the pinned list, and keep some scenes outside the list for validation.
+
+```sh
+cfg=.local/type-sample/matrix.json
+python3 -B qa/typography_sample.py "$cfg" --rotation 0 --plan
+SIZE=1280x720 bash qa/typography-screen.sh --sample "$cfg" --rotation 0 --out .local/type-sample/r0
+python3 -B qa/typography_sample.py --coverage .local/type-sample/r0
+```
+
+Use a new output directory per run. Open `index.html` and record `pass` or `fail` plus notes in `review.tsv`. Inspect changed and unchanged frames for row collisions, clipping, lost glyphs, missing or duplicated credits, direction, selection state and text inside the panel. Use `wrong-scene` for an incorrect scene or an unreadable frame so it cannot count toward coverage. A known missing glyph still fails visual review. Replay transitions in motion when still frames cannot establish continuity.
+
+Pass multiple completed directories from the same build comparison to `--coverage`. The report lists pending decisions, failures, duplicate images and missing combinations. A nonzero exit flags incomplete reviews, failures or duplicates. Repeated candidate images cannot inflate coverage. Check `captured` and `reviewed_pass` separately. A clean sample covers its recorded frames only. Check F1, F10, Party Chat, other resolutions and physical devices separately.
+
 ### Checking translation separately
 
 Font Style and DS English are independent. A snapshot with text already on screen retains the old dialogue. Start before the first interaction. The local ship replay uses a Japanese frame 8960 seed from the opening route and a US cartridge import. It checks the drawer message, both item prompts and the captain in order for both font styles. A missing lookup, disc fallback or different decision between styles fails the check.

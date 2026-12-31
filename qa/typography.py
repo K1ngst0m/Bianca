@@ -82,7 +82,7 @@ def translation_events(log, expected):
     return results
 
 
-def capture(spec, player, disc, bank, out, style, named, cartridge):
+def capture(spec, player, disc, bank, out, style, named, cartridge, *, options=None):
     """--screen uses a QA player with the post-present frame hold and isolated Wayland output."""
     if os.getenv("SDL_AUDIODRIVER") != "dummy" or Path("/dev/snd").exists():
         raise ValueError("Run through qa/silent.sh")
@@ -121,6 +121,8 @@ def capture(spec, player, disc, bank, out, style, named, cartridge):
         BIANCA_COMMAND_FONT=font,
         BIANCA_HD_STATS="1",
     )
+    if options:
+        env.update(options)
     if cartridge:
         if language not in ("ja", "en"):
             raise ValueError("DS English requires a Japanese or English disc")
@@ -196,6 +198,7 @@ def capture(spec, player, disc, bank, out, style, named, cartridge):
             player=digest(player),
             bank=digest(bank) if font else None,
             seed=digest(seed),
+            card=digest(card) if card.is_file() else None,
             style=style,
             font_size=int(env["DQ5_FONT_SIZE"]),
             named=named,
