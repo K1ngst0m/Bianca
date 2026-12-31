@@ -65,6 +65,21 @@ struct CaptureBuffers {
 };
 inline CaptureBuffers buffers;
 
+// Borrow empty autosave storage only for this load. Return it on every
+// exit, including a failed capture or restore. A cold load leaves no cache.
+struct Rollback {
+    state::Writer before;
+    std::vector<std::uint8_t> card;
+    bool borrowed;
+    Rollback() {
+        buffers.take(before, card);
+        borrowed = before.out.capacity() != 0;
+    }
+    ~Rollback() {
+        if (borrowed) buffers.recycle(before.out, card);
+    }
+};
+
 struct Events {
     std::string last, candidate;
     bool battle = false, changed = false;
@@ -349,8 +364,8 @@ inline void finishExit() {
 }
 // A quick slot contains the card at capture time for comparison only.
 // A confirmed load always keeps the current writable card.
-inline bool allow_load(const fs::path &file, int slot, std::vector<uint8_t> &companion,
-                       const std::vector<uint8_t> &data) {
+inline bool allow_load(const fs::path &file, int slot, std::span<const uint8_t> companion,
+                       std::span<const uint8_t> data, CardCheck &check) {
     const bool acknowledged = confirmedCard.exchange(-1) == slot;
     if (books::enabled() && !companions::library() && data.size() >= ramOffset + kRamSize &&
         bianca::detail::GuestActor::needsExpansion(data.data() + ramOffset)) {
@@ -358,18 +373,15 @@ inline bool allow_load(const fs::path &file, int slot, std::vector<uint8_t> &com
         return false;
     }
     if (!os::env("DQ5_CARD_GUARD").empty() && !g_options.memcard_path.empty()) {
-        auto &saved=companion;
-        std::vector<std::uint8_t> current;
-        const bool verified =
-            (slot < 0 ? read_whole(with_suffix(file, ".ps2"), saved) : !saved.empty()) && memory_card_image(current, true);
-        if (!verified || saved != current) {
+        check = compare_card(file, slot, companion);
+        if (check != CardCheck::same) {
             static fs::path pending;
             static std::chrono::steady_clock::time_point until;
             const auto now = std::chrono::steady_clock::now();
             if (!acknowledged || file != pending || now >= until) {
                 pending = file;
                 until = now + std::chrono::seconds(6);
-                const std::string reason = verified ? "Card differs" : "Card unverified";
+                const std::string reason = check == CardCheck::different ? "Card differs" : "Card unverified";
                 notice(slot >= 0 ? 5 : 8, reason + (slot >= 0 ? ". Select this slot again within 6s to keep your current card."
                                                               : ". Load cancelled. F8 again within 6s loads with current card."));
                 std::fprintf(stderr, "[state] %s for %s; load cancelled, repeat within 6 seconds to keep current card.\n",

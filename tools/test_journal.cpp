@@ -30,11 +30,23 @@ static void slots() {
         std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), data.size());
         Entry e;
         assert(e.read(file) && e.photo.pixels.at(0) == 21 && e.data.time == f.time);
-        std::vector<unsigned char> card;
-        auto broken = data;
-        broken.pop_back();
+        assert(!e.read(file, true, true) && !e.data.time); // invalid machine envelope
+        std::ifstream in;
+        Footer header{};
+        snapshot_reader::Buffer input;
+        assert(openSlot(file, in, header) && input.read(in));
+        std::span<const std::uint8_t> card;
+        auto broken = input.bytes.first(input.bytes.size() - 1);
         assert(!unpack(broken, card));
-        assert(unpack(data, card) && card.size() == 1 && card[0] == 17 && data.size() == 2 && data[0] == 3);
+        assert(unpack(input.bytes, card) && card.size() == 1 && card[0] == 17);
+        assert(input.bytes.size() == 2 && input.bytes[0] == 3 && card.data() == input.bytes.data() + 2);
+        // An incomplete read must not publish partially filled storage
+        // or leave the previous snapshot available to the loader.
+        assert(in.seekg(1, std::ios::end));
+        assert(!input.read(in) && input.bytes.empty());
+        in.clear();
+        assert(in.seekg((512u << 20) + 1));
+        assert(!input.read(in) && input.bytes.empty());
         assert(!valid(f, f.bytes + tailSize));
         f.name[63] = 'x';
         assert(!valid(f, 3 + tailSize));

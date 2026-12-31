@@ -26,6 +26,24 @@ int main() {
     auto root = fs::temp_directory_path() /
         ("save-check-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     assert(fs::create_directory(root));
+    // The menu verifies the machine and reads its preview on one open file.
+    auto slot = journey::path(root, 0);
+    journey::Entry preview;
+    record(slot, 4);
+    assert(preview.read(slot, true, true) && preview.data.time && preview.photo.pixels.empty());
+    record(slot, 14);
+    assert(preview.read(slot) && !preview.read(slot, true, true) && !preview.data.time);
+    record(slot, 13);
+    const auto link = journey::path(root, 1);
+    fs::create_symlink(slot, link);
+    assert(!preview.read(link, true, true) && !journey::readable(link, true));
+    fs::remove(link);
+    std::uint64_t zero = 0;
+    std::fstream(slot, std::ios::in | std::ios::out | std::ios::binary)
+        .seekp(-std::streamoff(sizeof(journey::Footer)), std::ios::end)
+        .write(reinterpret_cast<const char *>(&zero), sizeof zero);
+    assert(preview.read(slot) && !preview.read(slot, true, true) && !journey::readable(slot, true));
+    fs::remove(slot);
     auto old = root / "cache/en/44/states", later = root / "cache/en/45/states";
     auto reopen = [&](std::string version = "46", std::string lang = "en", std::string suffix = "") {
         fs::path profile = root / "cache" / lang / version;
@@ -53,7 +71,7 @@ int main() {
     for (int n = 0; n < 8; ++n) {
         journey::Entry e;
         auto p = journey::path(lib.dir, n);
-        assert(journey::readable(p, true) && e.read(p) && e.photo.pixels.empty());
+        assert(journey::readable(p, true) && e.read(p, true, true) && e.photo.pixels.empty());
     }
     assert(fs::last_write_time(journey::path(lib.dir, 0)) == time);
     assert(reopen().warning.empty());

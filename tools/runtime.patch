@@ -4027,7 +4027,7 @@ index dbfc524..4f5cb3b 100644
          const std::int32_t result = static_cast<std::int32_t>(run_guest(c, Routine::kDmac, channel, h.address, channel, h.arg, 0, h.gp));
          if (result < 0) break;
 diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
-index 1c0a74c..a52a545 100644
+index 1c0a74c..f254120 100644
 --- a/runtime/src/quick_keys.inc
 +++ b/runtime/src/quick_keys.inc
 @@ -123,10 +123,13 @@ bool write_whole(const fs::path &target, const void *data, std::size_t size, std
@@ -4127,15 +4127,41 @@ index 1c0a74c..a52a545 100644
  }
 
  // run_*.inputs: only the newest few are kept
-@@ -529,6 +560,7 @@ std::vector<fs::path> quick_states() {
+@@ -522,15 +553,30 @@ void record_for_state(const fs::path &state_file, CardAt card_at) {
+
+ // quick_<date>_<time>_f<frame>.state, oldest first. By the time the file was written, not by its name: the clock of the PC goes back
+ // an hour once a year, and the names of that hour would sort before the ones of the hour before.
+-std::vector<fs::path> quick_states() {
+-    std::vector<std::pair<fs::file_time_type, fs::path>> found;
++using TimedState = std::pair<fs::file_time_type, fs::path>;
++template <class Visit>
++void each_quick(Visit visit) {
+     std::error_code error;
+     for (fs::directory_iterator it(states_dir(), error), end; !error && it != end; it.increment(error)) {
          const std::string name = os::utf8(it->path().filename());
          if (name.size() <= 12 || name.compare(0, 6, "quick_") != 0 || name.compare(name.size() - 6, 6, ".state") != 0) continue;
          std::error_code time_error;
+-        found.emplace_back(fs::last_write_time(it->path(), time_error), it->path());
 +        if (!fs::is_regular_file(it->symlink_status(time_error))) continue;
-         found.emplace_back(fs::last_write_time(it->path(), time_error), it->path());
++        visit(fs::last_write_time(it->path(), time_error), it->path());
      }
++}
++
++fs::path newest_quick() {
++    TimedState best;
++    each_quick([&](auto time, const fs::path &path) {
++        if (best.second.empty() || time > best.first || (time == best.first && path > best.second)) best = {time, path};
++    });
++    return best.second;
++}
++
++std::vector<fs::path> quick_states() {
++    std::vector<TimedState> found;
++    each_quick([&](auto time, const fs::path &path) { found.emplace_back(time, path); });
      std::sort(found.begin(), found.end());
-@@ -539,10 +571,12 @@ std::vector<fs::path> quick_states() {
+     std::vector<fs::path> paths;
+     for (auto &entry : found) paths.push_back(std::move(entry.second));
+@@ -539,10 +585,12 @@ std::vector<fs::path> quick_states() {
 
  // keeps the newest kKeepQuick quick saves; each one's card copy goes with it. Also clears the half-written files that a run which
  // was ended in the middle of a write left behind (this runs on the writing thread, so none of them is being written now).
@@ -4148,10 +4174,52 @@ index 1c0a74c..a52a545 100644
          fs::remove(all[i], error);
          fs::remove(with_suffix(all[i], ".ps2"), error);
          fs::remove(with_suffix(all[i], ".inputs"), error);
-@@ -590,18 +624,27 @@ std::string card_note(const fs::path &state_file) {
+@@ -566,7 +614,7 @@ std::string unique_name(const fs::path &dir, const std::string &name) {
+
+ // A state file that machine_state can read: right magic and version at the start, the "end" tag at the end. Checked before a load
+ // that replaces a running machine, since a file that fails half way would leave nothing to go on with.
+-bool looks_like_state(const std::vector<std::uint8_t> &data) {
++bool looks_like_state(std::span<const std::uint8_t> data) {
+     if (data.size() < 12 + 8 + kRamSize || std::memcmp(data.data(), kStateMagic, sizeof kStateMagic) != 0) return false;
+     std::uint32_t version = 0;
+     std::memcpy(&version, data.data() + sizeof kStateMagic, sizeof version);
+@@ -578,30 +626,56 @@ bool looks_like_state(const std::vector<std::uint8_t> &data) {
+ // A state does not hold the memory card, so a quick save has a copy of the card beside it (<state>.ps2). Loading a state never
+ // changes the card: a player who goes back to an older state must keep the saves made since. This says so in the log when the
+ // card in use differs from the copy, and returns a short text for the window (empty when they are the same or there is no copy).
+-std::string card_note(const fs::path &state_file) {
++enum class CardCheck { unknown, same, different };
++
++CardCheck compare_card(const fs::path &state_file, int slot, std::span<const std::uint8_t> saved) {
++    snapshot_reader::Buffer sidecar;
++    if (slot < 0) {
++        std::ifstream in(with_suffix(state_file, ".ps2"), std::ios::binary | std::ios::ate);
++        if (!sidecar.read(in)) return CardCheck::unknown;
++        saved = sidecar.bytes;
++    } else if (saved.empty()) {
++        return CardCheck::unknown;
++    }
++    std::vector<std::uint8_t> current;
++    if (!memory_card_image(current, true)) return CardCheck::unknown;
++    return std::equal(saved.begin(), saved.end(), current.begin(), current.end()) ? CardCheck::same : CardCheck::different;
++}
++
++std::string card_note(const fs::path &state_file, CardCheck check) {
+     if (g_options.memcard_path.empty()) return {};
++    if (check == CardCheck::unknown) check = compare_card(state_file, -1, {});
++    if (check != CardCheck::different) return {};
+     const fs::path copy = with_suffix(state_file, ".ps2");
+-    std::vector<std::uint8_t> saved, current;
+-    if (!read_whole(copy, saved) || !memory_card_image(current, true)) return {};
+-    if (saved == current) return {};
+     std::fprintf(stderr, "[state] note: the memory card is not the one that was in use when %s was saved.\n", os::utf8(state_file.filename()).c_str());
+     std::fprintf(stderr, "[state]       The card was not changed, so saves made since then stay on it. To go back to the card of that\n");
+     std::fprintf(stderr, "[state]       moment, close the game and copy %s over %s.\n", os::utf8(copy).c_str(), g_options.memcard_path.c_str());
      return "memory card left as it is";
  }
 
++std::string card_note(const fs::path &state_file) { return card_note(state_file, CardCheck::unknown); }
++
 +#include "pc/journal_game.hpp"
 +
  void save() {
@@ -4182,7 +4250,7 @@ index 1c0a74c..a52a545 100644
          if (retry_later(kSave, 0)) return;
          [[fallthrough]];
      case Serialized::failed:
-@@ -611,9 +654,13 @@ void save() {
+@@ -611,9 +685,13 @@ void save() {
      case Serialized::done: break;
      }
      g_tries[0] = 0;
@@ -4198,7 +4266,7 @@ index 1c0a74c..a52a545 100644
      const fs::path file = dir / (name + ".state");
      record_for_state(file, CardAt::state);  // the pad recording of the time after this save; its card is the copy beside the save
      worker().post([file, bytes = std::move(w.out), card = std::move(card), has_card]() {
-@@ -629,24 +676,38 @@ void save() {
+@@ -629,24 +707,46 @@ void save() {
      });
  }
 
@@ -4209,41 +4277,53 @@ index 1c0a74c..a52a545 100644
 +        ~Restore() { journey::restoring = false; }
 +    } restore;
      worker().drain(10000);  // a save made a moment ago must be in the folder
-     const std::vector<fs::path> all = quick_states();
+-    const std::vector<fs::path> all = quick_states();
 -    if (all.empty()) {
 +    const int slot = diary::pending;
 +    diary::pending = -1;
-+    if (slot<0 && all.empty()) {
++    const fs::path file = slot < 0 ? newest_quick() : journey::path(states_dir(), slot);
++    if (slot < 0 && file.empty()) {
          notice(4, "No quick save yet. Press F5 to make one.");
          return;
      }
 -    const fs::path file = all.back();
-+    const fs::path file = slot < 0 ? all.back() : journey::path(states_dir(), slot);
-+    std::vector<std::uint8_t> companion;
-+    if (slot >= 0 && !journey::Entry{}.read(file, false)) {
-+        notice(7, "Cannot read this slot");
-+        return;
-+    }
-     std::vector<std::uint8_t> data;
+-    std::vector<std::uint8_t> data;
 -    if (!read_whole(file, data) || !looks_like_state(data)) {
 -        notice(4, "The newest quick save cannot be used: " + os::utf8(file.filename()));
-+    if (!read_whole(file, data) || (slot >= 0 && !journey::unpack(data, companion)) || !looks_like_state(data)) {
-+        notice(7, "The newest quick save cannot be used: " + os::utf8(file.filename()));
-         return;
+-        return;
++    snapshot_reader::Buffer input;
++    auto &data = input.bytes;
++    std::span<const std::uint8_t> companion;
++    {
++        std::ifstream in;
++        journey::Footer footer{};
++        if (slot < 0) {
++            in.open(file, std::ios::binary | std::ios::ate);
++        } else if (!journey::openSlot(file, in, footer)) {
++            notice(7, "Cannot read this slot");
++            return;
++        }
++        if (!input.read(in) || (slot >= 0 && !journey::unpack(data, companion)) || !looks_like_state(data)) {
++            notice(7, "The newest quick save cannot be used: " + os::utf8(file.filename()));
++            return;
++        }
      }
-+    if (!diary::allow_load(file, slot, companion, data)) return;
++    CardCheck check = CardCheck::unknown;
++    if (!diary::allow_load(file, slot, companion, data, check)) return;
      // What the machine is now, so a load that fails half way (a bug, not a damaged file: that was checked above) can be undone.
-     state::Writer before;
+-    state::Writer before;
++    diary::Rollback protection;
++    auto &before = protection.before;
      std::string why;
 -    if (serialize(before, why) != Serialized::done) before.out.clear();
-+    if (serialize(before, why) != Serialized::done) {
++    if (serialize(before, why, diary::captureBytes()) != Serialized::done) {
 +        notice(4, "Cannot protect the current game. Try loading again.");
 +        return;
 +    }
      try {
          state::Reader r(data.data(), data.size());
          machine_state(r);
-@@ -656,7 +717,7 @@ void load() {
+@@ -656,7 +756,7 @@ void load() {
              if (before.out.empty()) throw std::runtime_error("nothing to go back to");
              state::Reader back(before.out.data(), before.out.size());
              machine_state(back);
@@ -4252,7 +4332,7 @@ index 1c0a74c..a52a545 100644
          } catch (const std::exception &) {
              halt("a quick load failed and could not be undone");
              notice(4, "The quick load failed and the game cannot go on");
-@@ -665,11 +726,19 @@ void load() {
+@@ -665,12 +765,21 @@ void load() {
      }
      // As load_state() does: the state's memory may come from a build with other patches (a cave's data words, a switch table), and
      // the emulation goes on from this point at once, not at the next frame boundary where the patches would be put back.
@@ -4265,14 +4345,17 @@ index 1c0a74c..a52a545 100644
      g_resumed = true;
      record_for_state(file, CardAt::own);  // a new recording from this state; the card is the one in use now, not the copy beside the state
      std::fprintf(stderr, "[state] quick load %s (frame %llu)\n", os::utf8(file).c_str(), static_cast<unsigned long long>(g_frames));
+-    const std::string note = card_note(file);
 +    if (slot >= 0) {
 +        notice(2,"Loaded");
 +        return;
 +    }
-     const std::string note = card_note(file);
++    // The paused machine keeps the live card. The recording above still captures it afresh.
++    const std::string note = card_note(file, check);
      notice(2, note.empty() ? "Loaded (F8)" : "Loaded (F8) - " + note);
  }
-@@ -687,6 +756,15 @@ bool g_have_regs = false;
+
+@@ -687,6 +796,15 @@ bool g_have_regs = false;
 
  // Called by the thread that draws, for every picture it presents. It is the one thread that may read the GPU back.
  void on_present(const gs::DisplayRegs &regs) {
@@ -4288,7 +4371,7 @@ index 1c0a74c..a52a545 100644
      g_last_regs = regs;
      g_have_regs = true;
      if (!g_shot_wanted.load(std::memory_order_relaxed) || !g_shot_wanted.exchange(false)) return;
-@@ -978,6 +1056,11 @@ std::vector<TestKey> &test_keys() {
+@@ -978,6 +1096,11 @@ std::vector<TestKey> &test_keys() {
  // every frame, on the emulation thread: true when a key is waiting to be served
  bool vblank_tick() {
      note_frame();
@@ -4300,7 +4383,7 @@ index 1c0a74c..a52a545 100644
      for (TestKey &k : test_keys())
          if (!k.done && k.frame == g_frames) {
              k.done = true;
-@@ -1008,9 +1091,17 @@ void service() {
+@@ -1008,9 +1131,17 @@ void service() {
      const unsigned want = g_requests.exchange(0);
      if (!want) return;
      const auto start = Clock::now();
@@ -4320,6 +4403,16 @@ index 1c0a74c..a52a545 100644
      std::fprintf(stderr, "[keys] the game stood still for %.0f ms\n", std::chrono::duration<double, std::milli>(Clock::now() - start).count());
  }
 
+@@ -1136,8 +1267,7 @@ void quick_watchdog() {
+ }
+
+ std::string quick_newest_state() {
+-    const std::vector<std::filesystem::path> all = quick::quick_states();
+-    return all.empty() ? std::string() : os::utf8(all.back());
++    return os::utf8(quick::newest_quick());
+ }
+
+ std::string quick_folder(const char *kind) { return os::utf8(quick::base_dir() / kind); }
 diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
 index d6274f7..472eb0b 100644
 --- a/runtime/src/system.cpp

@@ -209,20 +209,23 @@ inline bool valid(const Footer &f, std::uint64_t size) {
     return f.signature == format && f.bytes && f.bytes < (256u << 20) && f.card < (32u << 20) &&
            size == f.bytes + f.card + tailSize && f.location[23] == 0 && f.name[63] == 0 && f.wide < 2;
 }
+inline bool openSlot(const fs::path &file, std::ifstream &in, Footer &f) {
+    std::error_code ec;
+    if (!fs::is_regular_file(fs::symlink_status(file, ec))) return false;
+    in.open(file, std::ios::binary | std::ios::ate);
+    const auto end = in.tellg();
+    return end >= std::streamoff(tailSize) &&
+           in.seekg(-std::streamoff(sizeof f), std::ios::end).read(reinterpret_cast<char *>(&f), sizeof f) &&
+           valid(f, end);
+}
 struct Entry {
     Footer data{};
     Photo photo;
-    bool read(const fs::path &file, bool image = true) {
+    bool read(const fs::path &file, bool image = true, bool verify = false) {
         *this = {};
-        std::error_code ec;
-        if (!fs::is_regular_file(file, ec) || fs::is_symlink(file, ec))
-            return false;
-        std::ifstream in(file, std::ios::binary | std::ios::ate);
-        auto end = in.tellg();
+        std::ifstream in;
         Footer f{};
-        if (end < std::streamoff(tailSize) ||
-            !in.seekg(-std::streamoff(sizeof f), std::ios::end).read(reinterpret_cast<char *>(&f), sizeof f) ||
-            !valid(f, end))
+        if (!openSlot(file, in, f) || (verify && (!f.time || !snapshot_reader::readable(in, f.bytes))))
             return false;
         if (image) {
             photo = {Pixels(width * height), width, height, bool(f.wide)};
@@ -240,15 +243,11 @@ struct Entry {
 // pressure. CPU-only checkpoints use a different format. Never deserialize
 // a machine or change the live card just to enumerate the library.
 inline bool readable(const fs::path &file, bool journal) {
+    if (journal) return Entry{}.read(file, false, true);
     std::error_code ec;
     if (!fs::is_regular_file(fs::symlink_status(file, ec))) return false;
     auto bytes = fs::file_size(file, ec);
     if (ec || bytes >= (300u << 20)) return false;
-    if (journal) {
-        Entry e;
-        if (!e.read(file, false) || !e.data.time) return false;
-        bytes = e.data.bytes;
-    }
     return snapshot_reader::readable(file, bytes);
 }
 inline bool occupied(const fs::path &file) {
@@ -275,15 +274,15 @@ inline int oldest(const fs::path &dir, Eligible usable) {
 inline int oldest(const fs::path &dir) {
     return oldest(dir, [](const auto &) { return true; });
 }
-inline bool unpack(std::vector<unsigned char> &data, std::vector<unsigned char> &card) {
+inline bool unpack(std::span<const std::uint8_t> &data, std::span<const std::uint8_t> &card) {
     if (data.size() < tailSize)
         return false;
     Footer f{};
     std::memcpy(&f, data.data() + data.size() - sizeof f, sizeof f);
     if (!valid(f, data.size()))
         return false;
-    card.assign(data.begin() + f.bytes, data.begin() + f.bytes + f.card);
-    data.resize(f.bytes);
+    card = data.subspan(f.bytes, f.card);
+    data = data.first(f.bytes);
     return true;
 }
 } // namespace journey

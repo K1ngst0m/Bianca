@@ -38,7 +38,7 @@ struct Browser {
             for (int i = 0; i < count; i++) {
                 auto file = path(dir, i);
                 records[i] = {};
-                protectedSlot[i] = occupied(file) && (!readable(file, true) || !records[i].read(file));
+                protectedSlot[i] = occupied(file) && !records[i].read(file, true, true);
                 if (p == Panel::read && records[i].data.time > newest) {
                     row = i;
                     newest = records[i].data.time;
