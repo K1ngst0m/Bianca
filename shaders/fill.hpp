@@ -4,7 +4,7 @@
 #include <cstdint>
 
 namespace bianca::draw {
-enum class Fill { none, clear, alpha };
+enum class Fill { none, clear, alpha, dim };
 inline constexpr unsigned shapeWords = 28;
 inline constexpr unsigned setupWords = 40;
 
@@ -27,6 +27,20 @@ inline bool fieldTriangles(const std::uint32_t *p, unsigned count, const std::ui
     }
     for (unsigned i = 0; i < count; ++i)
         if (p[i * shapeWords + 1] & ~512u) return false;
+    return true;
+}
+
+// Indexed sprites with LESS alpha, GREATER depth, CT32 palette and
+// no material substitution. Accept either motion page.
+inline bool effectSprites(const std::uint32_t *p, unsigned count, const std::uint32_t *s, unsigned setups) {
+    if (!count || !setups) return false;
+    for (unsigned i = 0; i < setups; ++i, s += setupWords) {
+        if (s[0] != 0xea5a || s[3] || s[4] || s[6] != 0x31 || s[16] || s[24] != 0xffffffffu ||
+            (s[7] != 0x42302 && s[7] != 0x48302) || (s[14] != 0x13 && s[14] != 0x14))
+            return false;
+    }
+    for (unsigned i = 0; i < count; ++i)
+        if ((p[i * shapeWords + 1] & ~512u) != 1u) return false;
     return true;
 }
 
@@ -54,6 +68,10 @@ inline Fill match(const std::uint32_t *p, const std::uint32_t *s, unsigned count
             if (q[i] != p[i])
                 return Fill::none;
     }
+    // Full-page darken. Z >, alpha < AREF, KEEP on failure, no texture,
+    // (zero - source) * source alpha + destination, clamped RGB.
+    if (s[0] == 0xea48u && s[7] == 0x42302u)
+        return Fill::dim;
     // Z always, replace both surfaces.
     if ((s[0] & 0x13ee) == 0x200 && (s[7] & 0x300) == 0x100)
         return Fill::clear;

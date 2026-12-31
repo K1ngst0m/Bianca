@@ -44,7 +44,34 @@ static void testFieldTriangles() {
         check(!eligible());
     }
 }
+static void testEffects() {
+    std::array<U, shapeWords * 2> p{};
+    std::array<U, setupWords * 2> s{};
+    p[1] = 1;
+    p[shapeWords + 1] = 513;
+    s[0] = 0xea5a;
+    s[6] = 0x31;
+    s[7] = 0x42302;
+    s[14] = 0x13;
+    s[24] = 0xffffffffu;
+    auto *t = s.data() + setupWords;
+    std::copy_n(s.data(), setupWords, t);
+    t[7] = 0x48302;
+    t[14] = 0x14;
+    auto ok = [&] { return effectSprites(p.data(), 2, s.data(), 2); };
+    check(ok());
+    for (int i : {0, 3, 4, 6, 7, 14, 16, 24}) {
+        t[i] ^= 1;
+        check(!ok());
+        t[i] ^= 1;
+    }
+    for (U tag : {0u, 2u, 257u, 0x80100001u}) {
+        p[shapeWords + 1] = tag;
+        check(!ok());
+    }
+}
 int main() {
+    testEffects();
     testFieldTriangles();
     std::array<U, shapeWords * 2> pair{};
     std::array<U, 40> setup{};
@@ -68,7 +95,11 @@ int main() {
     setup[10] = (w - 1) << 16;
     setup[11] = (h - 1) << 16;
     auto test = [&](unsigned n = 2) { return match(pair.data(), setup.data(), n); };
-    for (Fill kind : {Fill::clear, Fill::alpha}) {
+    for (Fill kind : {Fill::clear, Fill::alpha, Fill::dim}) {
+        if (kind == Fill::dim) {
+            setup[0] = 0xea48;
+            setup[7] = 0x42302;
+        }
         if (kind == Fill::alpha) {
             setup[0] = 0x268;
             setup[7] = 0x64210;
@@ -103,6 +134,7 @@ int main() {
         setup[7] ^= 1u << 28;
         check(test() == Fill::none);
     }
+    setup[0] = 0x268;
     setup[7] = 0x64210;
     setup[9] = 1;
     check(test() == Fill::none);
