@@ -64,21 +64,24 @@ inline string translationEntries(const string &elf, const string &language) {
     return entries.str();
 }
 
-// The verified Arabic edition loads two additional code ranges with the
-// text resources. Give the translator only those ranges, in a fresh build
+// The verified Arabic and Korean editions load additional code ranges with
+// the text resources. Give the translator only those ranges, in a fresh build
 // directory. It discovers calls and returns from the player's own files.
 inline void textOverlays(const string &language, const Path &iso, const Path &dir) {
     if (!fs::create_directory(dir))
         throw runtime_error("Expected a fresh text overlay directory");
-    if (language != "ar")
+    if (language != "ar" && language != "ko")
         return;
     ifstream in(iso, ios::binary);
+    // Arabic extends the font. Korean extends DATA/FONT/system.msd with its
+    // syllable input method, compact glyph uploads and number formatting.
+    const bool korean = language == "ko";
     auto extract = [&](unsigned base, size_t length) {
-        constexpr uint64_t resource = 0xd643a000ULL;
-        constexpr unsigned loadAddress = 0x00b30000;
+        const uint64_t resource = korean ? 0x8b402000ULL : 0xd643a000ULL;
+        const unsigned loadAddress = korean ? 0x00b20000 : 0x00b30000;
         string data(length, 0);
         if (!in.seekg(resource + base - loadAddress).read(data.data(), length))
-            throw runtime_error("Cannot read Arabic text program");
+            throw runtime_error("Cannot read translated text program");
         // The name and format buffers are addressed like functions. Their
         // initial bytes even decode as instructions. Letting the translator
         // follow either data pointer makes the entire text module fail its
@@ -94,6 +97,10 @@ inline void textOverlays(const string &language, const Path &iso, const Path &di
         name << hex << base << "_text.bin";
         writeText(dir / name.str(), data);
     };
+    if (korean) {
+        extract(0x00b3a000, 0x5688);
+        return;
+    }
     extract(0x00b9e000, 0x2000);
     extract(0x00bf9000, 0x7000);
 }

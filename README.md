@@ -40,6 +40,7 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 | Chinese | Chinese patch |
 | Arabic | Arabic patch |
 | Spanish | [Spanish patch v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) |
+| Korean | Korean patch v1.3 |
 
 Add each disc once. Choose a language in Settings or RecompLauncher for your next launch. Each language has its own saves.
 

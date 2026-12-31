@@ -90,7 +90,7 @@ class ArabicUI(unittest.TestCase):
         self.assertEqual(len(rows), len(hd_ui.COMMANDS) + 1 + len(arabic.SETTINGS))
         self.assertEqual(rows[20][3], "0123456789")
         self.assertEqual(rows[23][3], "".join(map(chr, range(32, 127))))
-        for en, _, _, ar, _ in rows:
+        for en, _, _, ar, _, _ in rows:
             self.assertTrue(ar.strip())
             if ar.isascii():
                 self.assertEqual(en, ar)
@@ -107,7 +107,7 @@ class ArabicUI(unittest.TestCase):
         self.assertTrue(commands)
         for line in commands:
             with self.subTest(command=line.split(",", 1)[0]):
-                text = ast.literal_eval("b" + line.rsplit(", ", 1)[1][:-1])
+                text = ast.literal_eval("b" + line.rsplit(", ", 2)[1])
                 self.assertTrue(text)
                 i = 0
                 while i < len(text):

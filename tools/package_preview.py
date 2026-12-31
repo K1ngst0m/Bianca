@@ -27,7 +27,7 @@ tools/stage_runtime.py tools/scene_query.cpp
 tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_snapshots.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_scale.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp tools/test_text_layout.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl tools/crt.py
 qa/translation_coverage.cpp qa/ship-english.json qa/typography.py qa/typography_report.py qa/typography_sample.py tools/test_typography_sample.py qa/typography_metrics.py qa/silent.sh qa/null-alsa.conf qa/typography-screen.sh qa/typography-hold.patch
-tools/hd_ui.py tools/font_sources.py tools/ui-fonts.lock tools/bitmap_bank.py tools/ds_font.py tools/test_ds_font.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
+tools/hd_ui.py tools/font_sources.py tools/ui-fonts.lock tools/bitmap_bank.py tools/ds_font.py tools/test_ds_font.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/hangul_codec.py tools/korean.py tools/test_korean.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md
 shaders/upstream/CC0-1.0.txt shaders/upstream/CRT-Beans-LICENSE.txt
 shaders/upstream/GPL-2.0.txt shaders/upstream/README.md
 shaders/upstream/fetch.py shaders/upstream/sources.lock.json

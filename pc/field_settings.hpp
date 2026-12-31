@@ -45,7 +45,7 @@ void field_options() {
         v.boosts[i] = dq5_boost(i, 0);
     if (!g_language.items.empty()) {
         auto &row = g_language.items[g_language.selected];
-        v.language = row.id == "es" ? 4 : row.id == "ar" ? 3 : row.id == "en" ? 2 : row.id == "zh" ? 1 : 0;
+        v.language = row.id == "ko" ? 5 : row.id == "es" ? 4 : row.id == "ar" ? 3 : row.id == "en" ? 2 : row.id == "zh" ? 1 : 0;
         quickmenu::Values info;
         g_language.describe(info);
         using State = quickmenu::Values::LanguageState;

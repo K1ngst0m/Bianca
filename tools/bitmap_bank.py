@@ -141,6 +141,12 @@ def bitmap(label, role, jp=False):
         padded = Image.new("L", (max(18, g.width + 2), 18))
         padded.paste(g, (1, 1))
         return padded, min(16, (g.width + 1) * 16 / 18)
+    if role in ("syllable", "compact"):
+        # Match the pen of the Korean sprites. One dialogue step is 19 of 21
+        # units, a menu step is one unit wider than its sprite.
+        padded = Image.new("L", (18 if role == "syllable" else 16, 18))
+        padded.paste(g, (0, 1))
+        return padded, 16
     if role == "cell" and g.width == 16:
         padded = Image.new("L", (18, 18))
         padded.paste(g, (1, 1))

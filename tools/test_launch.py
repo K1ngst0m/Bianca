@@ -108,7 +108,7 @@ class SessionPlanTests(unittest.TestCase):
             self.assertEqual(entry["sha"](card), digest)
 
     def test_overlay_transfers(self):
-        # A single synthetic constructor is common to all four editions.
+        # A single synthetic constructor is common to every edition.
         elf = bytearray(1024)
         def put(offset, value):
             struct.pack_into("<I", elf, offset, value)
@@ -123,7 +123,7 @@ class SessionPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             source, target = Path(temp) / "boot", Path(temp) / "entries"
             source.write_bytes(elf)
-            for lang in ("ar", "ja", "en", "zh"):
+            for lang in ("ar", "ja", "en", "zh", "ko"):
                 subprocess.run([self.binder, "entries", source, target, lang], check=True)
                 expected = ["480100"]
                 if lang == "ar":
@@ -144,6 +144,7 @@ class SessionPlanTests(unittest.TestCase):
                 self.assertFalse(list((root / lang).iterdir()))
             source.write_bytes(b"short")
             self.assertNotEqual(extract("ar", "bad").returncode, 0)
+            self.assertNotEqual(extract("ko", "short").returncode, 0)
             if sys.platform == "win32":
                 return  # Avoid creating a large, non-sparse test file.
             windows = {0xb9e000: bytes(range(256)) * 32, 0xbf9000: b"x" * 0x7000}
@@ -164,6 +165,14 @@ class SessionPlanTests(unittest.TestCase):
             self.assertEqual({int(p.name.split("_")[0], 16): p.read_bytes()
                               for p in (root / "ar").iterdir()}, windows)
             self.assertNotEqual(extract("ja", "ar").returncode, 0)
+            # The Korean text resource carries one window of its own.
+            image = bytes(range(251)) * 89
+            with source.open("r+b") as disc:
+                disc.seek(0x8b402000 + 0xb3a000 - 0xb20000)
+                disc.write(image)
+            extract("ko", "ko").check_returncode()
+            self.assertEqual({p.name: p.read_bytes() for p in (root / "ko").iterdir()},
+                             {"b3a000_text.bin": image[:0x5688]})
 
     def test_vector_setup(self):
         # A synthetic catalogue, with one split upload and six replaceable banks.

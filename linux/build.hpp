@@ -10,7 +10,9 @@ using preparation::writeText;
 
 void extract(const Edition &ed, const Path &iso, const Path &out) {
     ifstream in(iso, ios::binary);
-    string elf(2639920, 0);
+    // The Korean patch appends a program segment after the section table.
+    // Every other edition keeps the retail length.
+    string elf(ed.lang == "ko" ? 2641568 : 2639920, 0);
     if (!in.seekg(ed.sector * 2048ULL).read(elf.data(), elf.size()))
         throw runtime_error("Cannot read boot file");
     writeText(out / "boot.elf", elf);

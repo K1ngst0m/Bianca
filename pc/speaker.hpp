@@ -28,7 +28,8 @@ inline Header identify(const bianca::Line &line, std::string_view visible, bool 
         return {};
     Header result;
     result.rtl = rtl;
-    if (visible.starts_with("\x81\x6d")) visible.remove_prefix(2);
+    // This row marker of the Latin patches is a syllable on the Korean disc.
+    if (visible.starts_with("\x81\x6d") && !credit.label.starts_with("\x81\x6d")) visible.remove_prefix(2);
     if (visible.starts_with("[")) visible.remove_prefix(1);
     while (!visible.empty()) {
         unsigned c = uint8_t(visible.front());
