@@ -2335,8 +2335,8 @@ void lineTest(Fixture &f) {
     put(m, dir + 16, 72);
     put(m, dir + 20, 0x102);
     put(m, dir + 24, body);
-    bool english = s.language() == "en";
-    std::string first = std::string("@\x92\x6a@Jo") + (english ? ": " : "\x81\x75") + "hello";
+    const char *speakerDelimiter = (s.language() == "en" || s.language() == "es") ? ": " : "\x81\x75";
+    std::string first = std::string("@\x92\x6a@Jo") + speakerDelimiter + "hello";
     std::string second = "@\x92\x6a@\x81\x96hi";
     const unsigned next = body + unsigned(first.size()) + 1;
     text(m, body, first);
@@ -2396,7 +2396,7 @@ void lineTest(Fixture &f) {
     half(m, child + 54, 6);
     half(m, child + 56, 6);
     text(m, child + 58, "Jan");
-    std::string token = std::string("@\x92\x6a@@\x8e\x71@") + (english ? ": " : "\x81\x75") + "hello";
+    std::string token = std::string("@\x92\x6a@@\x8e\x71@") + speakerDelimiter + "hello";
     if (s.language() == "ar") {
         std::string folded = "@\x8f\x97@hello\x81\x46\xe4\x4d\xe4\x6d";
         text(m, local + 4, "\xe4\xd3");
@@ -2416,7 +2416,7 @@ void lineTest(Fixture &f) {
     assert(s.line(f.step(), line) && line.speaker.basis == Attribution::placeholder &&
            line.speaker.member->is(Character::son) && line.speaker.label == "Jan");
     auto tagged = [&](std::string code) {
-        std::string row = "@\x92\x6a@" + code + (english ? ": " : "\x81\x75") + "hello";
+        std::string row = "@\x92\x6a@" + code + speakerDelimiter + "hello";
         text(m, next, row);
         put(m, 0x745a64, next + unsigned(row.size()));
         assert(s.line(f.step(), line));
