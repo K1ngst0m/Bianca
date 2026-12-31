@@ -40,6 +40,9 @@ struct Game {
         return true;
     }
     std::string_view message() const { return m.string(0x745a7c, 512, true); }
+    // The font lookup reads this buffer. During a scroll it still contains
+    // rows from the previous message ahead of the new script text.
+    std::string_view displayedMessage() const { return m.string(0x745c7e, 512, true); }
     std::string_view map() const { return m.string(0x7b7840, 16, true); }
     std::string_view loading() const { return m.string(0x8271cc, 16, true); }
     auto mapPrefix() const { return m.bytes.subspan(0x7b7840, 19); }

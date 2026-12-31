@@ -406,6 +406,72 @@ static void nameBox() {
     journey::speakerBox = false;
 }
 
+// The next message can start on row three while the first two rows
+// still show the last message. Both credits remain in the source.
+static void scrollingRows() {
+    bianca::Line line{};
+    line.key.source = bianca::Source::scenario;
+    line.speaker = {bianca::Attribution::label, "A", {}, {}};
+    const std::string next = "[A: Three\n[Four";
+    const std::string both = "[A: One\n[Two\n" + next, middle = "[Two\n" + next;
+    const auto rolling = speaker::window(line, next, both, false);
+    const auto shifted = speaker::window(line, middle, middle, false);
+    const auto stable = speaker::window(line, next, next, false);
+    assert(rolling.nativeRows && rolling.creditRows == 5 && rolling.body.empty());
+    assert(shifted.nativeRows && shifted.creditRows == 2);
+    assert(!stable.nativeRows && stable.body == " Three\n[Four");
+    assert(!speaker::window(line, next, "[B: One\n" + next, false));
+    assert(!speaker::window(line, next, "", false));
+    assert(!speaker::window(line, next, both, true));
+    const std::string time = "[Two\n[12:30";
+    assert(!speaker::window(line, time, time, false));
+    const std::string full = "[Two\n[\x82\x60\x81\x46 Three";
+    assert(speaker::window(line, full, full, false).creditRows == 2);
+    line.anonymous = true;
+    assert(!speaker::window(line, next, both, false));
+    journey::speakerBox = true;
+    for (auto header : {rolling, shifted}) {
+        speaker::publish(header);
+        for (float sx : {1.f, .75f}) {
+            Ui ui;
+            ui.dialogueCells['A'] = {0, 16.f};
+            for (float scroll : {0.f, 7.f, 15.f, 22.f}) {
+                float y = 308;
+                uint32_t rec[28]{};
+                assert(ui.windowTop(rec, (uint64_t(308) << 32) | (uint64_t(431) << 48), 0, 448 * sx, y, 324));
+                for (int shadow : {0, 2}) {
+                    ps2::gs::Vertex v{};
+                    v.r = shadow ? 40 : 128;
+                    unsigned names = 0;
+                    float last = 0;
+                    for (unsigned row = 0; row < 3; ++row) {
+                        float x = 256 - (222 - shadow) * sx;
+                        auto draw = [&](unsigned code) {
+                            journey::Letter c{x, 319 + 30.f * row + shadow - scroll, 16 * sx, 23, 0};
+                            x += 16 * sx;
+                            assert(ui.credit(v, ui.drawSerial, uint64_t(316) << 32, code, c));
+                            return c;
+                        };
+                        if (header.creditRows & (1u << row)) {
+                            auto name = draw('A');
+                            if (!names++) assert(name.name && name.tabY == 319 + shadow - rim::name_rise + 1.5f);
+                            else assert(!name.tabW);
+                            assert(!draw(':').tabW);
+                        }
+                        auto first = draw('X'), second = draw('Y');
+                        assert(first.logical == ~0u && second.logical == ~0u);
+                        assert(first.tabX == 256 - (222 - shadow) * sx && second.tabX == first.tabX + first.tabW);
+                        assert(first.tabY == first.y + rim::body_drop && (!row || first.tabY == last + 30));
+                        last = first.tabY;
+                    }
+                }
+            }
+        }
+    }
+    speaker::publish({});
+    journey::speakerBox = false;
+}
+
 static void namedRows() {
     bianca::Line line{};
     line.key.source = bianca::Source::scenario;
@@ -482,6 +548,7 @@ static void namedRows() {
 int main() {
     nameBox();
     namedRows();
+    scrollingRows();
     fontSwitch();
     reveal();
     englishDialogue(false);

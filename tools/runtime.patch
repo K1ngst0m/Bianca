@@ -4659,7 +4659,7 @@ index d6274f7..472eb0b 100644
 +        if (port.session && companions::chatEnabled) companions::director.tick(*port.session, g_ram);
 +        if (port.session && almanac::requested) almanac::capture(*port.session, game_view());
 +    }
-+    speaker::observe(watchSpeaker ? bianca::runtime::port().session.get() : nullptr);
++    speaker::observe(watchSpeaker ? bianca::runtime::port().session.get() : nullptr, game_view());
      path1_vblank_fence();
 +    // With synchronous rendering (including field models) there is no
 +    // render queue callback. Capture on the thread that owns this picture.

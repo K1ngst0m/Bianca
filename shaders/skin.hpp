@@ -18,7 +18,7 @@ struct Ui : GameFont {
         float top = 0, sx = 1, width = 0, fit = 1, padding = 0;
         struct Run {
             unsigned index = 0, row = 0, logical = 0;
-            float first = 0, shift = 0, firstDx = 0, shiftDx = 0;
+            float top = 0, first = 0, shift = 0, firstDx = 0, shiftDx = 0;
             bool body = false;
         } runs[2];
         unsigned inlineIndex[2]{};
@@ -90,7 +90,7 @@ struct Ui : GameFont {
         journey::paragraph.reset();
         if (!journey::speakerBox && !journey::playing) return false;
         auto h = speaker::snapshot();
-        if (!h && h.visible.empty()) return false;
+        if (!h && h.visible.empty() && !h.nativeRows) return false;
         const auto font = typography::style.load();
         float width = 0, other = 0;
         for (unsigned k = 0; k < h.count; k++) {
@@ -125,13 +125,23 @@ struct Ui : GameFont {
     // Shadow and foreground have independent pens and the same line breaks.
     bool credit(const Vertex &v, uint64_t frame, uint64_t clip, unsigned code, journey::Letter &c) {
         const auto &h = tab.label;
-        if (!h || tab.frame != frame || int((clip >> 32) & 2047) != int(tab.top) + 8 || c.y < tab.top ||
-            c.y >= tab.top + 80)
+        if (!h || tab.frame != frame || int((clip >> 32) & 2047) != int(tab.top) + 8 ||
+            c.y < tab.top - (h.nativeRows ? 22 : 0) || c.y >= tab.top + 80)
             return false;
-        auto &run = tab.runs[v.r < 64 && v.g < 64 && v.b < 64];
+        const bool shadow = v.r < 64 && v.g < 64 && v.b < 64;
+        auto &run = tab.runs[shadow];
         constexpr float pitch = 30.f;
-        const unsigned row = unsigned((c.y - tab.top) / pitch);
-        if (row && run.index < h.count) return false;
+        // Scrolling shifts every baseline together, including the partially
+        // clipped top row. Count from that row, not the window border.
+        if (!run.top) run.top = c.y;
+        const unsigned row = unsigned(std::max(0.f, std::round((c.y - run.top) / pitch)));
+        const bool creditRow = h.creditRows & (1u << row);
+        if (h.nativeRows && (!run.index || run.row != row)) {
+            run.row = row;
+            run.index = creditRow ? 0 : h.count + 1;
+            run.body = false;
+        }
+        if (!h.nativeRows && row && run.index < h.count) return false;
         if (!run.index && !run.body) {
             run.first = c.x;
             run.firstDx = c.otherDx;
@@ -141,6 +151,7 @@ struct Ui : GameFont {
         c.otherSpan = tab.other.width * tab.sx * (h.rtl ? -1.f : 1.f);
         if (run.index < h.count) {
             ++run.index;
+            if (h.creditRows & ((1u << row) - 1)) return true;
             c.name = true;
             const float fit = tab.fit;
             // Keep the original bearings, full letter height and shadow offset.
@@ -153,12 +164,13 @@ struct Ui : GameFont {
             c.tabX = origin + (c.x - origin) * fit + direction * inset * tab.sx;
             const bool bitmap =
                 c.mask < dsOffsets.size() && dsOffsets[c.mask] && typography::style == typography::ds;
-            c.tabY = c.y - rise + (bitmap ? -1.f : 1.5f);
+            const float baseline = h.nativeRows ? cache.page->top + (shadow ? 2 : 0) : c.y;
+            c.tabY = baseline - rise + (bitmap ? -1.f : 1.5f);
             c.tabW = c.w * fit;
             c.otherTabX = origin + (c.x + c.otherDx - origin) * tab.other.fit +
                           direction * (rim::name_offset + tab.other.padding - bearing) * tab.sx;
             c.otherTabY =
-                c.y - rise +
+                baseline - rise +
                 (c.captured == typography::hd && c.mask < dsOffsets.size() && dsOffsets[c.mask] ? -1.f : 1.5f);
             c.otherTabW = c.w * tab.other.fit;
             c.tabH = c.h;
@@ -177,8 +189,8 @@ struct Ui : GameFont {
         if (!run.body || run.row != row) {
             run.body = true;
             run.row = row;
-            run.shift = row ? 0 : run.first - c.x;
-            run.shiftDx = row ? 0 : run.firstDx - c.otherDx;
+            run.shift = creditRow ? run.first - c.x : 0;
+            run.shiftDx = creditRow ? run.firstDx - c.otherDx : 0;
         }
         c.tabX = c.x + run.shift;
         c.tabY = c.y + rim::body_drop;
@@ -190,7 +202,6 @@ struct Ui : GameFont {
         if (page.script != typography::Script::arabic && n < cache.result.glyphs.size()) c.logical = n;
         if (c.logical != ~0u && !cache.result.overflow && cache.result.lines <= 3) {
             auto pos = page.position(cache.result.glyphs[n], c.w);
-            const bool shadow = v.r < 64 && v.g < 64 && v.b < 64;
             c.tabX = pos.x + (shadow ? tab.sx * 2 : 0);
             c.tabY = pos.y + (shadow ? 2 : 0);
         }
@@ -262,7 +273,7 @@ struct Ui : GameFont {
             }
         }
         const bool onPage = tab.frame == frame && cache.page && top == int(tab.top) + 8 &&
-                            y >= tab.top && y < tab.top + 80;
+                            (y >= tab.top || (tab.label.nativeRows && bottom > top)) && y < tab.top + 80;
         if (onPage && cache.page->script != typography::Script::arabic)
             letter.inlineLogical = tab.inlineIndex[shadow]++;
         bool placed = idx < codes.size() && credit(v, frame, clip, codes[idx], letter);
@@ -303,7 +314,8 @@ struct Ui : GameFont {
                 bottom = y + height;
             }
         }
-        return attached;
+        // Only the title extends above the original scissor during a scroll.
+        return attached && (!tab.label.nativeRows || letter.name);
     }
     void begin(unsigned bp, unsigned psm, unsigned x, unsigned y, unsigned w, unsigned total) {
         if (bp != 0x3f6c || ink.empty()) return;
