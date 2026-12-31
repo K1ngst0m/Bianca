@@ -108,6 +108,22 @@ struct Plan : Options {
     std::string model, scan = "0.72", mask = "0.5";
 
     const std::string &mode() const { return get("--mode").value; }
+    // RecompLauncher sends no translation argument for its Disc text choice.
+    // Never change the stored preference when a launch overrides it.
+    bool dsEnglish(const std::filesystem::path &keys, bool controlled, bool available) const {
+        const auto &choice = get("--translation");
+        if (choice.supplied || controlled)
+            return choice.value == "ds-en";
+        if (!available)
+            return false;
+        std::ifstream input(keys.parent_path() / "preferences.ini");
+        std::string key;
+        int base, value;
+        while (input >> key >> base >> value)
+            if (key == "translation" && base == 0)
+                return value == 1;
+        return false;
+    }
     bool filtered() const { return crt || get("--crt-preset").supplied; }
     bool retro() const { return mode().starts_with("240"); }
     static std::string intensity(const std::string &text) {

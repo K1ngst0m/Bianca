@@ -51,8 +51,12 @@ static void dialogue(bool hd) {
     setup[14] = 20;
     setup[15] = 0x505;
     rec[1] = 1 | (hd ? 32784u << 16 : 0u);
-    const auto letter = [&](U x, U y, U mask) {
+    const auto letter = [&](U x, U y, U mask, bool name = false) {
         Vertex v[] = {point(x, y), point(x + 16, y + 23)};
+        // The speaker tab is pinned above the scissor even while its
+        // source row is scrolling off the top of the dialogue panel.
+        rec[26] = name;
+        if (name) y = 290;
         rec[2] = x | (y << 16);
         rec[3] = (x + 15) | ((y + 22) << 16);
         rec[4] = std::bit_cast<U>(float(x) - 3.5f);
@@ -81,6 +85,15 @@ static void dialogue(bool hd) {
     if (hd) {
         letter(45, 315, 12288); // another letter at the old column
         assert(out[5] == rec[5]);
+        setup[11] = (431u << 16) | 316u;
+        letter(90, 321, 16384, true);
+        letter(120, 351, 20480);
+        draw(0, 10);
+        setup[1] = 0;
+        letter(90, 315, 16384, true);
+        assert(out[5] == rec[5] && out[2] == rec[2] + 2048 && out[3] == rec[3] + 2048);
+        letter(120, 345, 20480);
+        assert(std::bit_cast<float>(out[5]) == 348.f);
     }
 }
 

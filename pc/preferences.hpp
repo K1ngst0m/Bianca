@@ -24,10 +24,13 @@ enum Key {
     fontStyle,
     speakerBox,
     fontSize,
+    translation,
+    invertX,
+    quickAction,
     count
 };
 constexpr int maximum[count] = {5, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
-                                8, 1, 2, 1, 1, typography::count - 1, 1, typography::FontSize::count - 1};
+                                8, 1, 2, 1, 1, typography::count - 1, 1, typography::FontSize::count - 1, 1, 1, 1};
 inline std::array<int, count> initial, current;
 static std::string path() {
     return ps2::os::utf8(ps2::os::path(g_keys_path).parent_path() / "preferences.ini");
@@ -35,7 +38,8 @@ static std::string path() {
 constexpr const char *keys[count] = {"filter", "scale",    "text",     "crop",     "fullscreen", "crt",
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
                                      "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
-                                     "portraits", "font-style", "speaker-box", "font-size"};
+                                     "portraits", "font-style", "speaker-box", "font-size",
+                                     "translation", "invert-x", "quick-action"};
 // One writer owns preferences.ini.tmp. Only whole snapshots cross the
 // thread boundary, so consecutive edits can share one durable write.
 struct Writer {
@@ -131,7 +135,7 @@ static void load(bool &fullscreen) {
                0,
                0,
                0,
-               typography::FontSize::normal};
+               typography::FontSize::normal, 0, 0, 0};
     for (int i = 0; i < 6; i++)
         initial[exp + i] = int(dq5_boost(i, 0));
     current = initial;
@@ -171,6 +175,16 @@ static void load(bool &fullscreen) {
     using Size = typography::FontSize;
     Size::index = Size::selected(ps2::os::env("DQ5_FONT_SIZE"), current[fontSize]);
     std::fprintf(stderr, "[preferences] font-size %d\n", Size::percent[Size::index]);
+    controls::invertX = current[invertX] != 0;
+    controls::quickAction = current[quickAction] != 0;
+    const auto status = ps2::os::env("DQ5_TRANSLATION_STATUS");
+    using Text = controls::Text;
+    controls::text = status == "available" ? Text::available : status == "external" ? Text::external :
+                     status == "disc" ? Text::needDisc : Text::needImport;
+    controls::english = controls::text == Text::available ? current[translation] != 0
+                                                         : ps2::os::env("BIANCA_TRANSLATION") == "ds-en";
+    std::fprintf(stderr, "[preferences] translation %s (%s) invert-x %d quick-action %d\n",
+                 controls::english ? "ds-en" : "original", status.c_str(), current[invertX], current[quickAction]);
     journey::speakerBox = current[speakerBox] != 0;
     journey::portraits = current[portraits] != 0;
     g_retro = current[mode] != 0;

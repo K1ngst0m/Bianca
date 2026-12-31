@@ -327,6 +327,10 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
         }
         const Vertex *previous = old ? old : (fixed ? projected : nullptr);
         if (previous) ++stats.matched;
+        // A name above the dialogue scissor is already in its final position.
+        // Its source glyphs scroll with the text, but the tab stays put.
+        const bool pinned = kind && (rec[1] >> 16) >= 32768u && rec[26] == 1 &&
+                            (rec[2] >> 16) < (setup[11] & 65535u);
         if (!kind) {
             Vertex p[] = {v[0], v[1], v[2]};
             bool changed = false;
@@ -352,7 +356,7 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
                 out[3] = U(box[2]) | (U(box[3]) << 16);
                 ++stats.moved;
             }
-        } else if (old && (v->x != old->x || v->y != old->y)) {
+        } else if (old && !pinned && (v->x != old->x || v->y != old->y)) {
             // Keep the typeset glyph width and UVs. Translate the whole sprite.
             for (int j = 0; j < 2; ++j) {
                 const int dx = j ? int(old->y) - int(v->y) : int(old->x) - int(v->x);

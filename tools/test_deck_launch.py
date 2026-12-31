@@ -19,7 +19,7 @@ class DeckLaunch(unittest.TestCase):
             (base / 'recomplauncher').mkdir()
             entry = base / 'bin/recomplauncher'
             shutil.copy2(SOURCE, entry)
-            image = base / 'recomplauncher/DQ5-v0.4.3-Linux-x64.AppImage'
+            image = base / 'recomplauncher/DQ5-v0.4.4-Linux-x64.AppImage'
             image.write_text('#!/usr/bin/env python3\nimport json,os,sys\n'
                              'print(json.dumps({"args":sys.argv[1:],"cwd":os.getcwd(),'
                              '"data_env":os.getenv("RECOMPLAUNCHER_DATA"),'
@@ -29,7 +29,8 @@ class DeckLaunch(unittest.TestCase):
             env = {**os.environ, 'RECOMPLAUNCHER_DATA': '/wrong-profile'}
             env.pop('SDL_AUDIODRIVER', None)
             env['DISPLAY'] = ':1'
-            for args in ([], ['--help'], ['--prepare'], ['--language', 'zh'], ['--font-style', 'ds']):
+            for args in ([], ['--help'], ['--prepare'], ['--language', 'zh'], ['--font-style', 'ds'],
+                         ['--translation', 'ds-en'], ['--translation=original']):
                 result = subprocess.run([entry, *args], env=env, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 actual = json.loads(result.stdout)
@@ -43,7 +44,7 @@ class DeckLaunch(unittest.TestCase):
                 result = subprocess.run([entry, *args], capture_output=True)
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, b'')
-            for version in ("0.4.1", "0.3.3", "0.3.2", "0.3.1", "0.3.0"):
+            for version in ("0.4.3", "0.4.2", "0.4.1", "0.3.3", "0.3.2", "0.3.1", "0.3.0"):
                 stable = image.with_name(f'DQ5-v{version}-Linux-x64.AppImage')
                 image.rename(stable)
                 result = subprocess.run([entry], env=env, capture_output=True, text=True)

@@ -98,7 +98,10 @@ struct Session {
         } else if (page == Page::root) {
             if (row < 3)
                 handled = false;
-            else if (row == 5 && step)
+            else if (row >= 12 && row < 15 && step) {
+                constexpr C extra[]{C::translation, C::invert_x, C::quick_action};
+                send(extra[row - 12], step);
+            } else if (row == 5 && step)
                 send(ok ? C::set_language : C::language, step);
             else if (ok) {
                 switch (row) {
@@ -223,6 +226,12 @@ struct Session {
             line(diary.text());
             line(home.text());
             line(quit.text());
+            using Text = controls::Text;
+            line(storyText.text(), v.text == Text::external ? locked.text() :
+                 v.text == Text::needDisc ? needDisc.text() : v.text == Text::needImport ? needUS.text() :
+                 v.english ? dsEnglish.text() : discText.text());
+            line(invertX.text(), yesno(controls::invertX));
+            line(quickAction.text(), yesno(controls::quickAction));
             break;
         }
         case Page::records:

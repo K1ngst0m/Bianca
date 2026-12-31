@@ -726,15 +726,23 @@ int main(int argc, char **argv) try {
     put("DQ5_LANGUAGE", language);
     put("DQ5_LANGUAGES", menu);
     put("DQ5_LANGUAGE_FILE", library.choice());
-    const bool dsEnglish = session.get("--translation").value == "ds-en";
     auto companions = extras::Install(game, cache, root);
-    if (dsEnglish && ed.lang != "ja" && ed.lang != "en")
-        throw runtime_error("DS English requires the Japanese or English PS2 edition.");
-    if (dsEnglish && !companions.hasEnglish())
-        throw runtime_error("Import your US DS game again to enable DS English.");
-    const auto script = companions.select(dsEnglish ? "en" : ed.lang);
-    if (dsEnglish && script.empty())
-        throw runtime_error("Repair DS content before selecting DS English.");
+    const bool compatible = ed.lang == "ja" || ed.lang == "en";
+    const bool available = compatible && companions.hasEnglish();
+    const bool external = controlled || session.get("--translation").supplied;
+    const bool requested = session.dsEnglish(keys, controlled, available);
+    const auto script = companions.select(requested ? "en" : ed.lang);
+    const bool ready = available && !script.empty();
+    if (requested && !ready && external) {
+        const string reason = compatible ? "Import your US DS game again to enable DS English."
+                                         : "DS English requires the Japanese or English PS2 edition.";
+        if (!controlled && argc > 1 && !env("SteamGameId").empty()) setupui::warn(reason);
+        throw runtime_error(reason);
+    }
+    const bool dsEnglish = requested && ready;
+    put("BIANCA_TRANSLATION", dsEnglish ? "ds-en" : "original");
+    put("DQ5_TRANSLATION_STATUS", !compatible ? "disc" : !ready ? "import" :
+                                  external ? "external" : "available");
     deskMenu.list(canMods,session.model,initialModel.empty(),resource,!script.empty());
     if(result.empty()) unsetenv("BIANCA_RESULT");
     else put("BIANCA_RESULT",result);

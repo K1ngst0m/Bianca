@@ -49,6 +49,13 @@ struct Game {
     auto loadingPrefix() const { return m.bytes.subspan(0x8271cc, 19); }
     unsigned fieldMask() const { return m.word(0x7b7804); }
     bool canWalk() const { return !m.half(0x7451f8) && (fieldMask() & 3) == 3; }
+    bool exploring() const {
+        const auto camera = active();
+        if ((camera != Scene::field && camera != Scene::world) || !canWalk() || reveal().state)
+            return false;
+        const auto next = loading();
+        return next.empty() || next == map();
+    }
     bool title() const {
         return !m.word(0x82d5f0) && m.word(0x82d5f4) == 0x71f1c0 && m.word(0x82d5f8) == 0x71f580;
     }

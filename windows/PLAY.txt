@@ -1,4 +1,4 @@
-Bianca   /   Windows x64   /   v0.4.3
+Bianca   /   Windows x64   /   v0.4.4
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
@@ -23,10 +23,12 @@ Use your own US or Japanese .nds or a .7z containing one game. The US version
 includes English, Spanish and Japanese. The Japanese version includes Japanese.
 Spanish PS2 players can use the US game for Spanish Party Chat and extra scenes.
 For translated dialogue and names on Japanese or English PS2 discs, import a US
-game, then pick Translation > DS English in RecompLauncher or launch with
---translation ds-en. Supplemental English covers PS2 prompts, menus and battles.
+game. At the title, open Settings > Language & keys > Story text. Choose
+DS English or Disc text and restart. RecompLauncher uses its Translation
+choice. --translation ds-en or --translation original overrides one launch.
+Supplemental English covers PS2 prompts, menus and battles.
 Names in saves and text already on screen in snapshots keep their spelling.
-Omit the option to return to disc text. Your card stays with the PS2 disc.
+Your card stays with the PS2 disc.
 In RecompLauncher, open Game Settings, select your PS2 disc and click Next.
 Choose your DS copy under Add-ons. To preload the art for offline setup,
 run this command from the player folder first
@@ -99,6 +101,9 @@ To change it later, press Y or Triangle on the main menu. The same button
 leaves the picker without saving. All languages share this choice.
 You can also select Confirm button in Settings > Language & keys at the
 title or Plan > Settings in the field.
+Invert right stick X reverses horizontal camera input on the controller.
+Quick interaction swaps your confirm button with Y or Triangle while exploring.
+Confirm talks or examines and Y or Triangle opens the menu. Both options start off.
 
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space or
 left click. Cancel with Esc, Backspace or right click. Tab is Start.

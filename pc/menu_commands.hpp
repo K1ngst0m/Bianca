@@ -64,6 +64,20 @@ static bool player_action(quickmenu::Command c, int step) {
         std::fprintf(stderr, "[menu] font-size %d\n", Size::percent[Size::index]);
         break;
     }
+    case Command::translation:
+        if (controls::text == controls::Text::available) {
+            controls::english = !controls::english;
+            preferences::save(preferences::translation, controls::english);
+        }
+        break;
+    case Command::invert_x:
+        controls::invertX = !controls::invertX;
+        preferences::save(preferences::invertX, controls::invertX);
+        break;
+    case Command::quick_action:
+        controls::quickAction = !controls::quickAction;
+        preferences::save(preferences::quickAction, controls::quickAction);
+        break;
     case Command::speaker_box:
         journey::speakerBox = !journey::speakerBox;
         preferences::save(preferences::speakerBox, journey::speakerBox);

@@ -10,7 +10,7 @@ Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic o
 
 ## Download the player
 
-Get [v0.4.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.3). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.4.4](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.4). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -22,8 +22,8 @@ Get [v0.4.3](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.3). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode and choose your disc. If KDialog and Zenity are unavailable, Bianca opens its own file browser. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.4.3-Linux-x64.AppImage
-./DQ5-v0.4.3-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.4.4-Linux-x64.AppImage
+./DQ5-v0.4.4-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).
@@ -67,14 +67,16 @@ Both games stay on your device. The first import downloads two small, verified m
 
 ### DS English
 
-Import your US cartridge once with this build, then choose **Translation → DS English** in RecompLauncher or launch with one of these commands. On Windows use `dq5.exe`.
+Import your US cartridge and launch the Japanese or English PS2 edition. In the standalone player, open **Settings → Language & keys → Story text** at the title, choose **DS English** or **Disc text**, then quit and relaunch. On Steam Deck, leave Launch Options empty and use the same shortcut each time so the game finds the same data folder. No terminal is needed. If the US import is missing, check that you opened the same library you used for setup.
+
+RecompLauncher uses its own **Translation** choice. Explicit launch options override the saved choice for one session. On Windows use `dq5.exe`.
 
 ```sh
 ./dq5 --language ja --translation ds-en
 ./dq5 --language en --translation ds-en
 ```
 
-Both Classic and Remaster use your local DS data for matched dialogue, names, items, spells and menu labels. Supplemental English covers PS2-specific dialogue, system prompts, additional pages, battle messages and commands. Font Style changes the lettering independently of the translation. Saved names and text already visible in a snapshot keep their original spelling. Unrecognized changes to the disc can leave the original text in place. Choose **Disc text** or omit the flag to return to its translation.
+Both Classic and Remaster use your local DS data for matched dialogue, names, items, spells and menu labels. Supplemental English covers PS2-specific dialogue, system prompts, additional pages, battle messages and commands. Font Style changes the lettering independently of the translation. Saved names and text already visible in a snapshot keep their original spelling. Unrecognized changes to the disc can leave the original text in place. Use `--translation original` for a single session with disc text.
 
 ## Play through RecompLauncher
 
@@ -144,6 +146,11 @@ Select an adventure log directly. Bianca handles the memory card slot for you.
 ## Controls
 
 The first time you reach the main menu with a controller, press your preferred confirm button twice. Choose A or B on Xbox and Steam Deck, or Cross or Circle on PlayStation. Press the other button to start over. The choice applies across languages. Keyboard and mouse bindings stay the same.
+
+Two controller options are off by default. Find them under **Settings → Language & keys** at the title or **Plan → Settings** in the field.
+
+- **Invert right stick X** reverses horizontal camera input. Vertical input and keyboard and mouse controls stay the same.
+- **Quick interaction** lets you talk, examine or pick up objects with your chosen confirm button while exploring. Press Y or Triangle to open the menu. Dialogue, menus and battles keep their usual controls.
 
 **Picked the wrong button?** Press Y or Triangle on the main menu. You can also use **Settings → Language & keys → Confirm button** at the title or **Plan → Settings → Confirm button** in the field. Press Y or Triangle to leave without saving. [Button hints](docs/hd-ui.md) follow your choice.
 

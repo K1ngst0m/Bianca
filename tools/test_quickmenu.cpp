@@ -9,6 +9,34 @@
 #include <cassert>
 #include <tuple>
 
+static void field_controls() {
+    constexpr std::uint16_t confirm = 0x2000, triangle = 0x1000, cancel = 0x4000;
+    controls::Interaction input;
+    auto poll = [&](std::uint16_t held, bool field) { return input.map(held, field, confirm, triangle); };
+    assert(!controls::invertX && !controls::quickAction);
+    assert(poll(confirm, true) == triangle);
+    assert(poll(confirm, false) == 0);
+    assert(poll(confirm | cancel, false) == cancel);
+    assert(poll(0, false) == 0);
+    assert(poll(confirm, false) == confirm);
+    assert(poll(confirm, true) == 0);
+    assert(poll(triangle, true) == confirm);
+    assert(poll(triangle, false) == 0);
+    assert(poll(0, false) == 0);
+    assert(poll(triangle, false) == triangle);
+    assert(poll(0, true) == 0);
+    assert(poll(confirm | triangle, true) == (confirm | triangle));
+    for (int raw : {-32768, -18000, 0, 18000, 32767}) {
+        std::uint8_t x, y, rx, ry;
+        stick_map::to_bytes(controls::horizontal(raw, false), 0, x, y);
+        stick_map::to_bytes(controls::horizontal(raw, true), 0, rx, ry);
+        assert(y == 128 && ry == y);
+        if (raw == 0) assert(x == 128 && rx == 128);
+        else assert(raw > 0 ? x > 128 && rx < 128 : x < 128 && rx > 128);
+        if (raw == -32768) assert(x == 0 && rx == 255);
+    }
+}
+
 static void resume_controls() {
     // Steam virtual Xbox pad at rest. No axis is exactly centered.
     std::uint8_t lx, ly, rx, ry;
@@ -162,6 +190,11 @@ static void panel_bounds(int w, int h) {
     }
     assert(menu.side() == C::none && menu.choose() == C::confirm_button);
     assert(bounds() == expected);
+    for (auto cmd : {C::translation, C::invert_x, C::quick_action}) {
+        menu.move(1);
+        assert(menu.side() == cmd && menu.choose() == cmd);
+        assert(bounds() == expected);
+    }
     assert(menu.back());
     menu.move(1);
     menu.choose();
@@ -475,6 +508,7 @@ static void name_contour() {
 }
 
 int main() {
+    field_controls();
     name_contour();
     management_catalog();
     books::Cursor cursor;

@@ -17,7 +17,8 @@ constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},      
                               {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}, {L::fontStyle, C::font_style},
                               {L::fontSize, C::font_size}, {L::speakerBox, C::speaker_box}};
 constexpr Option controls[] = {
-    {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button}};
+    {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button},
+    {L::translation, C::translation}, {L::invertX, C::invert_x}, {L::quickAction, C::quick_action}};
 constexpr Option boosts[] = {
     {L::exp, C::exp},     {L::gold, C::gold},         {L::speed, C::speed},       {L::encounters, C::encounters},
     {L::drops, C::drops}, {L::recruits, C::recruits}, {L::dialogRate, C::reveal}, {L::autoSave, C::auto_save}};
@@ -61,6 +62,12 @@ Label value(C cmd, const Values &v) {
         return std::string(typography::labels[typography::style]);
     case C::font_size:
         return n(typography::FontSize::percent[typography::FontSize::index]) + "%";
+    case C::translation:
+        return ::controls::english ? L::dsEnglish : L::discText;
+    case C::invert_x:
+        return ::controls::invertX ? L::on : L::off;
+    case C::quick_action:
+        return ::controls::quickAction ? L::on : L::off;
     case C::speaker_box:
         return journey::speakerBox ? L::on : L::off;
     case C::portraits:
@@ -150,6 +157,17 @@ Label value(C cmd, const Values &v) {
     }
 }
 L::Id hint(C cmd, const Values &v) {
+    if (cmd == C::translation) {
+        using Text = ::controls::Text;
+        switch (::controls::text) {
+        case Text::external: return L::locked;
+        case Text::needDisc: return L::dsDisc;
+        case Text::needImport: return L::dsImport;
+        case Text::available: return L::restart;
+        }
+    }
+    if (cmd == C::quick_action)
+        return L::actionHint;
     if (cmd == C::auto_save)
         return L::autoHint;
     if (cmd == C::reveal)

@@ -49,6 +49,12 @@ class LaunchTests(unittest.TestCase):
             path = Path(temp) / "options"
             subprocess.run([shutil.which("c++"), "-std=c++20", "-I", ROOT, "-x", "c++", "-", "-o", path],
                            input=CPP, text=True, check=True)
+            prefs = Path(temp) / "preferences.ini"
+            for setting, expected in [("", "0"), ("translation 0 1", "1"), ("translation 0 2", "0")]:
+                prefs.write_text("scale 1 2\n" + setting + "\n")
+                args = [path, "--test-story", prefs.with_name("keys.ini")]
+                self.assertEqual(subprocess.check_output(args, text=True), expected)
+                self.assertEqual(prefs.read_text(), "scale 1 2\n" + setting + "\n")
             defaults = {k: v or "-" for k, v, _ in OPTIONS.values() if k}
             for name, (key, default, values) in OPTIONS.items():
                 for index, value in enumerate(values):
@@ -350,6 +356,18 @@ CPP = r"""
 #include "pc/rates.hpp"
 #include <iostream>
 int main(int argc, char **argv) try {
+    if (std::string_view(argv[1]) == "--test-story") {
+        launch::Plan plan;
+        std::cout << plan.dsEnglish(argv[2], false, true);
+        if (plan.dsEnglish(argv[2], true, true)) return 4;   // RecompLauncher chose Disc text
+        if (plan.dsEnglish(argv[2], false, false)) return 5; // US data unavailable
+        plan.find("--translation")->set("original");
+        if (plan.dsEnglish(argv[2], false, true)) return 6;
+        launch::Plan english;
+        english.find("--translation")->set("ds-en");
+        if (!english.dsEnglish(argv[2], true, true) || !english.dsEnglish(argv[2], false, true)) return 7;
+        return 0;
+    }
     launch::Options options;
     auto *row = options.find(argv[1]);
     if (!row) return 2;

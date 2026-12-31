@@ -29,6 +29,8 @@ void field_options() {
         return;
     }
     Values v;
+    v.text = controls::text;
+    v.english = controls::english;
     v.look = g_look;
     v.scale = int(ps2::video_scale());
     v.sharp = g_sharp_next;

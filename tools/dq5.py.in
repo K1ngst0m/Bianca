@@ -242,7 +242,7 @@ def main():
     source.add_argument("--language", choices=DIGESTS)
     for flag, (_, default, choices) in OPTIONS.items():
         p.add_argument("--" + flag, choices=choices, default=default,
-                       action=Once if flag in ("fps", "ui-layout", "font-style", "font-size") else "store",
+                       action=Once if flag in ("fps", "ui-layout", "font-style", "font-size", "translation") else "store",
                        type=str.lower if flag == "crt-preset" else str,
                        help=flag.replace("-", " ") + (f" (default {default})" if default else ""))
     p.add_argument("--r3-speed", action="store_true", help="reserve P1 R3 for battle speed instead of passing R3 to the game")
@@ -432,8 +432,17 @@ def main():
         # A private save profile still uses the installed cartridge and rigs.
         env["BIANCA_LOG_DISC"] = str(disc)
         env["BIANCA_COMPANIONS"] = str(WORK / "companions")
+        compatible = lang in ("ja", "en")
+        ready = all((WORK / "companions" / name).is_file() for name in ("en.bwords", "en.bchat"))
+        explicit = getattr(a, "_seen_translation", False)
+        status = "disc" if not compatible else "import" if not ready else "external" if explicit else "available"
+        env["DQ5_TRANSLATION_STATUS"] = status
+        prefs = keys.parent / "preferences.ini"
+        if status == "available" and prefs.is_file():
+            if "translation 0 1" in prefs.read_text(errors="replace").splitlines():
+                env["BIANCA_TRANSLATION"] = "ds-en"
         if env.get("BIANCA_TRANSLATION") == "ds-en":
-            if lang not in ("ja", "en") or not (WORK / "companions/en.bwords").is_file():
+            if not compatible or not ready:
                 p.error("DS English requires a Japanese or English disc and a US cartridge import")
             env["BIANCA_DS"] = str(WORK / "companions/en.bchat")
         env["BIANCA_COMPANION_FONT"] = str(WORK / "hd-ui/companions.bft")

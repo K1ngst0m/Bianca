@@ -314,7 +314,9 @@ struct Ui : GameFont {
                 bottom = y + height;
             }
         }
-        // Only the title extends above the original scissor during a scroll.
+        // The scrolling body moves down by body_drop. Move its upper clip
+        // with it so the outgoing row cannot cross the name's descenders.
+        if (attached && tab.label.nativeRows && !letter.name) r[26] = 2;
         return attached && (!tab.label.nativeRows || letter.name);
     }
     void begin(unsigned bp, unsigned psm, unsigned x, unsigned y, unsigned w, unsigned total) {
