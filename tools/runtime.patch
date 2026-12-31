@@ -866,7 +866,7 @@ index 8c10451..2a1eb36 100644
 
      mutable std::mutex stats_mutex_;
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..3980af9 100644
+index 419c9cc..c13d6fa 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1,3 +1,6 @@
@@ -1558,7 +1558,7 @@ index 419c9cc..3980af9 100644
          SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
          g_tex_w = w;
          g_tex_h = h;
-@@ -1460,48 +1638,59 @@ bool no_limit() {
+@@ -1460,48 +1638,64 @@ bool no_limit() {
  // that takes its sound in large blocks (wireless headsets over WASAPI) then makes the frames uneven: seven of 20 ms, one of 30 ms, one
  // of 3 ms, about six times a second (measured with Urban Reign and a Corsair HS80), which shows as judder in every camera pan even
  // at a steady 50 fps. By default the clock paces the game instead, one frame every 1/50 or 1/60 s, and the sound only steers that
@@ -1604,8 +1604,13 @@ index 419c9cc..3980af9 100644
  void pace() {
      if (no_limit()) return;
 +    const auto [requested, divisor] = update_speed();
-+    if (divisor > 1 && g_audio)
-+        music::speed = music::effectRate(divisor, g_pipe->queued_ms());
++    if (divisor > 1 && g_audio) {
++        // Keep the clock's normal reserve during a boost. If the GPU
++        // limits the speed, emit a full mix by one callback below target.
++        const double queued = g_pipe->queued_ms();
++        music::speed = audio_paced() ? music::effectRate(divisor, queued)
++                                     : music::effectRate(divisor, queued, kSteerMs, g_pipe->config().pace_ms - kSteerMs);
++    }
      static bool stuck = false;  // the device took no sound for a second; the clock paces the game until it takes some again
      if (g_audio && !audio_paced() && !stuck) {
          g_pipe->frame(audio_seconds());
@@ -1632,7 +1637,7 @@ index 419c9cc..3980af9 100644
          const double waited = audio_seconds() - started;
          g_pipe->note_wait(waited);
          note_audio();
-@@ -1516,7 +1705,7 @@ void pace() {
+@@ -1516,7 +1710,7 @@ void pace() {
          // the frames (how much it slows down decides how much the sound is stretched) and does not count this wait as slowness.
          g_pipe->frame(audio_seconds());
          const double started = audio_seconds();
@@ -1641,7 +1646,7 @@ index 419c9cc..3980af9 100644
          const double waited = audio_seconds() - started;
          g_pipe->note_wait(waited);
          note_audio();
-@@ -1525,8 +1714,14 @@ void pace() {
+@@ -1525,8 +1719,14 @@ void pace() {
          return;
      }
      const std::uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1657,7 +1662,7 @@ index 419c9cc..3980af9 100644
      if (g_last && now - g_last < period) {
          SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
          g_last += period;
-@@ -1661,17 +1856,31 @@ FrameLog &frame_log() {  // made on first use, so switches.txt can set PS2_FRAME
+@@ -1661,17 +1861,31 @@ FrameLog &frame_log() {  // made on first use, so switches.txt can set PS2_FRAME
      return log;
  }
 
@@ -1693,7 +1698,7 @@ index 419c9cc..3980af9 100644
          }
          if (g_pipe) g_pipe->note_wait(audio_seconds() - since);  // the wait is no slowness of the game: no stretched sound after it
          g_last = 0;
-@@ -1770,6 +1979,10 @@ bool g_beep_running = false;
+@@ -1770,6 +1984,10 @@ bool g_beep_running = false;
 
  // Adds the tone that was asked for to the game's sound (48000 Hz stereo), in place. Runs on the sound device's thread.
  void mix_beep(std::int16_t *samples, std::size_t frames) {
@@ -1704,7 +1709,7 @@ index 419c9cc..3980af9 100644
      static const Tone *seq = nullptr;
      static std::size_t count = 0, index = 0;
      static int left = 0, total = 0;
-@@ -1805,7 +2018,30 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+@@ -1805,7 +2023,30 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
  void queue_audio(const std::int16_t *samples, std::size_t frames) {
      const double now = audio_seconds();
      pushlog().add(0, static_cast<int>(frames), now);
@@ -1736,7 +1741,7 @@ index 419c9cc..3980af9 100644
  }
 
  // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
-@@ -1817,7 +2053,7 @@ void audio_callback(void *, Uint8 *stream, int length) {
+@@ -1817,7 +2058,7 @@ void audio_callback(void *, Uint8 *stream, int length) {
          ps2::crash::enter_thread(ps2::crash::Thread::Sound);
      }
      ps2::crash::test_poll(ps2::crash::Thread::Sound);
@@ -1745,7 +1750,7 @@ index 419c9cc..3980af9 100644
  }
 
  void write_audio_dumps() {
-@@ -1849,6 +2085,8 @@ void note_audio() {
+@@ -1849,6 +2090,8 @@ void note_audio() {
      seen = dry;
  }
 
@@ -1754,7 +1759,7 @@ index 419c9cc..3980af9 100644
  // at the end of a window run: how much sound the game made, how it was played, and how much silence there was
  void finish_audio() {
      if (g_audio && g_pipe) {
-@@ -1857,6 +2095,7 @@ void finish_audio() {
+@@ -1857,6 +2100,7 @@ void finish_audio() {
          write_audio_dumps();
          const ps2sound::PipeStats s = g_pipe->stats();
          const double wall = s.first >= 0.0 ? s.last - s.first : 0.0;
@@ -1762,7 +1767,7 @@ index 419c9cc..3980af9 100644
          std::fprintf(stderr, "[audio] the device got %.2f s of sound in %.2f s; the queue ran dry %llu times (about %.2f s of silence in between), %llu samples dropped\n",
                       static_cast<double>(s.pushed) / 48000.0, wall, static_cast<unsigned long long>(s.dry), static_cast<double>(s.silence) / 48000.0,
                       static_cast<unsigned long long>(s.dropped));
-@@ -1912,8 +2151,14 @@ bool open_window(bool fullscreen) {
+@@ -1912,8 +2156,14 @@ bool open_window(bool fullscreen) {
          if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
      }
      if (!script.empty()) load_pad_script(script);
@@ -1778,7 +1783,7 @@ index 419c9cc..3980af9 100644
      if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
          for (int i = 0; i < keymap::kLookCount; ++i)
              if (word == keymap::look_word(i) || word == std::to_string(i)) g_look = i, g_look_forced = true;
-@@ -1921,8 +2166,11 @@ bool open_window(bool fullscreen) {
+@@ -1921,8 +2171,11 @@ bool open_window(bool fullscreen) {
      }
      load_keys();
      // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
@@ -1792,7 +1797,7 @@ index 419c9cc..3980af9 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -1947,6 +2195,7 @@ bool open_window(bool fullscreen) {
+@@ -1947,6 +2200,7 @@ bool open_window(bool fullscreen) {
      if (!g_sharp_locked && g_keys.sharp_2d >= 0) ps2::os::set_env("PS2_SHARP_2D", std::to_string(g_keys.sharp_2d));
      g_sharp_now = ps2::os::env("PS2_SHARP_2D").empty() ? 1 : std::clamp(std::atoi(ps2::os::env("PS2_SHARP_2D").c_str()), 0, 2);
      g_sharp_next = g_sharp_locked ? g_sharp_now : (g_keys.sharp_2d >= 0 ? g_keys.sharp_2d : g_sharp_now);
@@ -1800,7 +1805,7 @@ index 419c9cc..3980af9 100644
      Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0u);
  #ifdef __APPLE__
      if (!std::getenv("PS2_SDL_RENDERER")) flags |= SDL_WINDOW_METAL;
-@@ -1978,6 +2227,10 @@ bool open_window(bool fullscreen) {
+@@ -1978,6 +2232,10 @@ bool open_window(bool fullscreen) {
      static ps2sound::PipeConfig config;
      const std::string stretch = ps2::os::env("PS2_AUDIO_STRETCH"), stretch_max = ps2::os::env("PS2_AUDIO_STRETCH_MAX");
      config.stretch = stretch != "0";
@@ -1811,7 +1816,7 @@ index 419c9cc..3980af9 100644
      if (const double limit = std::atof(stretch_max.c_str()); limit >= 1.5 && limit <= 20.0) config.max_ratio = limit;
      static ps2sound::SoundPipe pipe(config);
      g_pipe = &pipe;
-@@ -2012,7 +2265,7 @@ bool open_window(bool fullscreen) {
+@@ -2012,7 +2270,7 @@ bool open_window(bool fullscreen) {
          if (SDL_IsGameController(i)) open_pad(i);
      SDL_ShowCursor(SDL_DISABLE);  // no pointer over the game (the title bar and the window's edge still show it)
      g_notice_text = kStartNotice;
@@ -1820,7 +1825,7 @@ index 419c9cc..3980af9 100644
                   g_keys.inputs[keymap::Menu].empty() ? "" : (" or " + keymap::input_name(g_keys.inputs[keymap::Menu][0])).c_str());
      g_notice_until = SDL_GetTicks() + 30000;
      refresh_title();
-@@ -2135,7 +2388,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,7 +2393,12 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
@@ -1834,7 +1839,7 @@ index 419c9cc..3980af9 100644
      if (!threads) {
          ps2::g_options.on_vblank = on_vblank;
          // The game runs on this thread, so while it waits for a live translation (15 to 35 s) it must still take the window's messages, or
-@@ -2143,13 +2401,15 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2143,13 +2406,15 @@ int run_window(const std::function<int()> &emulate) {
          ps2::g_options.keep_alive = [] { poll(); };
          const int result = emulate();
          finish_audio();
@@ -1851,7 +1856,7 @@ index 419c9cc..3980af9 100644
          ps2::post_present();
          const auto t1 = WaitLog::Clock::now();
          pace();
-@@ -2189,6 +2449,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2189,6 +2454,12 @@ int run_window(const std::function<int()> &emulate) {
          ps2::wake_render_thread();
      });
      const std::function<void(const std::uint32_t *, std::uint32_t, std::uint32_t)> copy = show_pixels, none;
@@ -1864,7 +1869,7 @@ index 419c9cc..3980af9 100644
      while (!done.load()) {
          if (ps2::hitch::on()) {  // PS2_HITCH_LOG=<ms>: the window's own event handling
              const auto p0 = WaitLog::Clock::now();
-@@ -2200,30 +2466,32 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2200,30 +2471,32 @@ int run_window(const std::function<int()> &emulate) {
          }
          window_stage("drawing the pictures of the emulation (render_pending)");
          if (!waits().on) {

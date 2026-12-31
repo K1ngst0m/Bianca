@@ -118,12 +118,24 @@ int main() {
         masks.clear();
     }
     for (unsigned speed = 1; speed <= 8; ++speed) {
+        // Device-paced play still uses the 40–80 ms feedback band.
         assert(music::effectRate(speed, 0) == 1);
         assert(music::effectRate(speed, 40) == 1);
         assert(music::effectRate(speed, 80) == speed);
+        // The clock-paced host primes one 1024-sample callback above
+        // its 100 ms target. Recover by one callback below that target.
+        constexpr double target = 100., block = 1024. / 48.;
+        const auto rateAt = [speed](double ms) { return music::effectRate(speed, ms, target, block); };
+        assert(rateAt(target - block) == 1);
+        // Test both sides of the half-rate tie without relying on its
+        // floating-point representation for odd divisors.
+        assert(rateAt(target - block / 2 - .01) == std::max(1u, speed / 2));
+        assert(rateAt(target - block / 2 + .01) == (speed + 1) / 2);
+        assert(rateAt(target) == speed);
         for (int ms = 1; ms <= 128; ++ms) {
             auto rate = music::effectRate(speed, ms);
             assert(rate >= music::effectRate(speed, ms - 1) && rate <= speed);
+            assert(rateAt(ms) >= rateAt(ms - 1) && rateAt(ms) <= speed);
         }
     }
     slots();
