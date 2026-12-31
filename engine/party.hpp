@@ -12,7 +12,7 @@
 namespace bianca::party {
 using Key = std::string;
 using Flags = std::span<const std::string_view>;
-enum class Language : unsigned { en, ja, zh, ar, es };
+enum class Language : unsigned { en, ja, zh, ar, es, ko };
 
 struct Place {
     std::string_view map;
@@ -25,7 +25,7 @@ struct Actor {
 struct Line {
     Key id, speaker, map, flag;
     unsigned priority{};
-    std::array<std::string, 5> text;
+    std::array<std::string, 6> text;
 };
 struct Pack {
     unsigned version = 1;

@@ -5,6 +5,7 @@ import argparse
 import struct
 import arabic
 from han_codec import HAN
+from hangul_codec import HANGUL
 
 
 def face(pattern):
@@ -29,6 +30,7 @@ def repertoire():
     # Preserve compact name cells in each PS2 patch, including cells which
     # stand for multiple connected letters. The extra bitmap is open-font ink.
     aliases = [(1, key, value) for key, value in HAN.items()]
+    aliases += [(3, key, ord(value)) for key, value in HANGUL.items()]
     clusters = {}
     for key, label in arabic.forms():
         if len(label) == 1:

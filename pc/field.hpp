@@ -8,14 +8,14 @@ using namespace ps2;
 using std::string;
 
 struct Word {
-    const char *en, *zh, *ja, *es, *ar;
+    const char *en, *zh, *ja, *es, *ar, *ko;
     const char *text() const {
         static const auto lang = os::env("BIANCA_TRANSLATION") == "ds-en" ? "en" : os::env("DQ5_LANGUAGE");
-        return lang == "es" ? es : lang == "ar" ? ar : (lang == "en" || lang == "it") ? en : lang == "zh" ? zh : ja;
+        return lang == "ko" ? ko : lang == "es" ? es : lang == "ar" ? ar : (lang == "en" || lang == "it") ? en : lang == "zh" ? zh : ja;
     }
 };
 namespace label {
-#define FIELD_WORD(id, e, z, j, s, a) constexpr Word id{e, z, j, s, a};
+#define FIELD_WORD(id, e, z, j, s, a, k) constexpr Word id{e, z, j, s, a, k};
 #include "field_words.hpp"
 #undef FIELD_WORD
 } // namespace label
@@ -218,7 +218,7 @@ struct Session {
             rows = 3; // The first three strings have just been drawn by the disc.
             line(picture.text());
             line(boosts.text());
-            string name = v.language == 5 ? "Italiano" : (v.language == 4 ? es : v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
+            string name = v.language == 5 ? "Italiano" : (v.language == 6 ? ko : v.language == 4 ? es : v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
             if (v.status == Values::unavailable || v.status == Values::failed)
                 name = missing.text();
             if (v.status == Values::fixed)

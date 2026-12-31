@@ -50,19 +50,21 @@ struct GameFont : NativeText {
         const bool zh = lang == "zh";
         const bool ar = lang == "ar";
         const bool es = lang == "es";
+        const bool ko = lang == "ko";
         italianMenus = lang == "it";
         const bool latinDisc = italianMenus || es || lang == "en";
         const bool dsEnglish = os::env("BIANCA_TRANSLATION") == "ds-en";
         const bool translated = lang == "ja" && dsEnglish;
         tacticsEnglish = dsEnglish && (lang == "ja" || lang == "en");
         japanese = lang == "ja" && !translated;
+        korean = ko;
         translatedMenus = translated;
         // Japanese command labels have five cells. The English disc
         // uses up to seven. Other discs keep their own menu metrics.
         commandSize = translated ? 1.125f : lang == "en" ? .96f : 0.f;
-        if (!ar && !zh && lang != "ja" && !latinDisc) return false;
+        if (!ar && !zh && !ko && lang != "ja" && !latinDisc) return false;
         std::ifstream disc(os::path(os::env("BIANCA_FONT_DISC")), std::ios::binary);
-        const size_t bytes = ar ? 851872 : zh ? 714376 : (latinDisc ? 649216 : 647584);
+        const size_t bytes = ar ? 851872 : zh ? 714376 : ko ? 1025760 : (latinDisc ? 649216 : 647584);
         std::string msf(bytes, 0);
         if (!disc.seekg(ar ? 3594756096LL : zh ? 512720896 : 1291960320).read(msf.data(), bytes)) return false;
         auto word = [&](size_t i) {
@@ -83,18 +85,24 @@ struct GameFont : NativeText {
         std::unordered_map<std::string, Glyph> glyph;
         std::unordered_map<unsigned, std::string> aliases;
         const int size = zh ? 20 : 24;
+        // Compact Korean syllables fill the active area of a menu cell.
+        // They are packed as 16 by 20 samples, other symbols keep 24 by 24.
+        constexpr size_t syllable = 16 * 20 / 2;
         size_t cursor = 0x330;
         for (unsigned group : {16u, 32u, 48u}) {
             auto n = word(group);
             if (n > 4096 || n > (bytes - cursor) / 8) return false;
             for (unsigned i = 0; i < n; i++, cursor += 8) {
                 unsigned code = word(cursor) & 65535, off = word(cursor + 4);
-                if (off > bytes - size * size / 2) return false;
+                auto hangul = ko ? lookup.find(((group == 48 ? 21u : 20u) << 16) | code) : lookup.end();
+                const size_t cell = hangul != lookup.end() && group == 48 && (hangul->second.flags & 2)
+                                        ? syllable : size * size / 2;
+                if (off > bytes - cell) return false;
                 // The Arabic disc carries both the old Japanese archive and an
                 // active replacement. Reuse unchanged Japanese cells only.
                 const unsigned style = ar             ? (code >= 0xe400 ? (joined ? 11 : 8) : 0)
                                        : zh           ? 3
-                                       : lang == "ja" ? 0
+                                       : lang == "ja" || ko ? 0
                                        : group == 48  ? 2
                                                       : 1;
                 // Spanish uses spare kana slots for accented letters and inverted marks.
@@ -102,6 +110,7 @@ struct GameFont : NativeText {
                 // but no apostrophe. Local English labels use that slot.
                 const bool apostrophe = translated && code == 0x8168;
                 auto it = lookup.find((style << 16) | (apostrophe ? 0x8166 : code));
+                if (hangul != lookup.end()) it = hangul;
                 if ((es || italianMenus) && group != 16) {
                     const unsigned base = es ? 14 : 17;
                     auto accent = lookup.find(((base + (group == 48)) << 16) | code);
@@ -112,14 +121,14 @@ struct GameFont : NativeText {
                     if (number != lookup.end()) it = number;
                 }
                 if (it == lookup.end()) continue;
-                auto raw = msf.substr(off, size * size / 2);
+                auto raw = msf.substr(off, cell);
                 // Some local aliases are intentionally blank (English menu
                 // spacing shares a kana code). Never replace empty uploads.
                 if (raw.find_first_not_of(char(0)) == std::string::npos) continue;
                 if (group == 32 || !aliases.count(code)) {
                     aliases[code] = raw;
-                    if (journey::playing && style == 11)
-                        journey::widths[code] = std::clamp(float((word(cursor) >> 16) & 255), 2.f, 24.f) / 24.f;
+                    if (journey::playing && (style == 11 || ko))
+                        journey::widths[code] = std::clamp(float((word(cursor) >> 16) & 255) + ko, 2.f, 24.f) / 24.f;
                 }
                 // The compact Arabic font reuses some Japanese cells. Prefer
                 // the active cluster over that stale alias, but preserve a
@@ -303,7 +312,7 @@ struct GameFont : NativeText {
             mask = it->second;
             return true;
         };
-        if (lang == "ja") {
+        if (lang == "ja" || ko) {
             for (unsigned i = 0; i < std::size(stats); ++i) {
                 auto hit = lookup.find((9u << 16) | statCode(i));
                 if (hit == lookup.end()) break;

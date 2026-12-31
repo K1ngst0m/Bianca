@@ -131,11 +131,14 @@ struct Browser {
                 continue;
             }
             auto it = glyphs.find(code);
+            // The Korean disc blanks this kana for the space between words.
+            if (code == typography::TextDecoder::koreanSpace && it == glyphs.end())
+                it = glyphs.find(code = 0x8140);
             const bool missing = it == glyphs.end() || it->second >= masks.size();
             char fallback = missing && code != 0x8140 ? (code >= 32 && code < 127 ? char(code) : '?') : 0;
             auto pos = widths.find(code);
             const float advance = pos != widths.end() ? pos->second : code == 0x8140 ? .4f : code < 128 ? .6f : 1.f;
-            run.push_back({missing ? ~0u : it->second, advance, pos != widths.end(), fallback});
+            run.push_back({missing ? ~0u : it->second, advance, pos != widths.end() && books::commands.rtl, fallback});
             length += advance;
         }
         if (!length || room <= 0)

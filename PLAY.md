@@ -8,7 +8,7 @@ Bianca v0.5.0 (runtime 63) adds Italian v1.3, DS item icons, battle portraits, c
 
 Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
-Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic, [Italian v1.3](PLAY.md#italian-v13) or [Spanish v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
+Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic, Korean v1.3, [Italian v1.3](PLAY.md#italian-v13) or [Spanish v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
 ## Download the player
 
@@ -48,9 +48,9 @@ You can keep playing with just the PS2 disc. To add Party Chat and extra scenes,
 | English v1.2 DQ | Japanese additions | English additions or DS English |
 | Spanish v1.0.2 | Japanese additions | Spanish additions |
 | Italian v1.3 | Japanese additions | English additions |
-| Chinese or Arabic | Japanese additions | English additions |
+| Chinese, Arabic or Korean | Japanese additions | English additions |
 
-With no cartridge, the disc translation works on its own. The US cartridge lacks one Spanish reply, which uses English. Local text packs can translate the additions for Chinese and Arabic.
+With no cartridge, the disc translation works on its own. The US cartridge lacks one Spanish reply, which uses English. Local text packs can translate the additions for Chinese, Arabic and Korean.
 
 Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
 
@@ -68,7 +68,7 @@ Choose **New adventure → Classic** for the original story or **Remaster** for 
 
 Both games stay on your device. The first import downloads two small, verified model files from [Bianca-Assets](https://github.com/K1ngst0m/Bianca-Assets/tree/122ff6f9517a05d748b8435eb4e322fa28bd7cae). For offline setup, extract [this art archive](https://github.com/K1ngst0m/Bianca-Assets/archive/122ff6f9517a05d748b8435eb4e322fa28bd7cae.zip) and point `--art` at its root. For offline art in RecompLauncher, run `./dq5 --data="recompdata" --offline --art="Bianca-Assets"` from the extracted player folder before Set Up. Use `dq5.exe` on Windows. No Python is needed.
 
-**Keep your saves.** Back up the data folder before an upgrade. If the expansion is missing or damaged, reimport the DS game into the same data folder. Existing expanded logs stay protected. Classic logs remain playable. Translation authors can add [Chinese or Arabic companion text](docs/companion-text.md).
+**Keep your saves.** Back up the data folder before an upgrade. If the expansion is missing or damaged, reimport the DS game into the same data folder. Existing expanded logs stay protected. Classic logs remain playable. Translation authors can add [Chinese, Arabic or Korean companion text](docs/companion-text.md).
 
 ### DS English
 
@@ -115,7 +115,7 @@ Keep the same data folder when upgrading. Quit, back it up and run `./dq5 --prep
 ./dq5 --language en
 ```
 
-- Use `ja` for Japanese, `zh` for Chinese, `en` for English, `ar` for Arabic, `es` for Spanish or `it` for Italian. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
+- Use `ja` for Japanese, `zh` for Chinese, `en` for English, `ar` for Arabic, `es` for Spanish, `it` for Italian or `ko` for Korean. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
 - In **F1 → Language**, use Left or Right, then Enter to choose the next launch. Esc cancels before confirmation. Save at a church and quit normally. Your running session stays open until you quit. On Windows, confirming a missing language prompts for its disc next time you double-click `dq5.exe`.
 - In RecompLauncher, choose **Language → Last used (F1)** or pin a language in Game Settings. A pinned language takes precedence over F1.
 
@@ -275,7 +275,7 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
-- **F1 → Picture → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Italian, Japanese, Chinese and Arabic. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
+- **F1 → Picture → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Italian, Japanese, Chinese, Arabic and Korean. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
 - **F1 → Picture → Font Size** adjusts either font to 85%, 100% (default), 110% or 120%. The field menu shows the same choices as multipliers. Dialogue and Party Chat wrap to fit, and the dialogue log uses the current size. Fixed rows and long pages can limit enlargement. Use `--font-size 110` to override the saved size for one launch.
 - **Speaker name box** is off by default. In field settings, find it on the second Picture page. Turn it on to move an identified speaker’s name above the dialogue, including Party Chat. It works with either font and with portraits on or off.
 - The profile saves each setting separately. Use `--font-style hd` or `--font-style ds` to override the font for one launch. RecompLauncher’s **Last used** follows the profile.

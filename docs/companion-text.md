@@ -1,6 +1,6 @@
 # Companion translations
 
-A text pack translates selected DS conversations for the Chinese or Arabic PS2 edition. It can replace a speaker label and a line. The cartridge still controls who speaks, when the line plays and what happens next.
+A text pack translates selected DS conversations for the Chinese, Arabic or Korean PS2 edition. It can replace a speaker label and a line. The cartridge still controls who speaks, when the line plays and what happens next.
 
 ## Install a pack
 
@@ -12,8 +12,9 @@ A text pack translates selected DS conversations for the Chinese or Arabic PS2 e
 | --- | --- | --- |
 | Chinese | `party-zh-en.btext` | `party-zh-ja.btext` |
 | Arabic | `party-ar-en.btext` | `party-ar-ja.btext` |
+| Korean | `party-ko-en.btext` | `party-ko-ja.btext` |
 
-With a US cartridge, both editions use English as the source. A Japanese-only library uses Japanese. Remove the file to go back to cartridge text. Partial packs are fine. Untranslated pages stay in the source language. The game log reports a rejected pack under `[party]`.
+With a US cartridge, these editions use English as the source. A Japanese-only library uses Japanese. Remove the file to go back to cartridge text. Partial packs are fine. Untranslated pages stay in the source language. The game log reports a rejected pack under `[party]`.
 
 ## Write your own
 
@@ -39,4 +40,4 @@ The index lists page IDs and required name placeholders without exporting the di
 python3 tools/companion_text.py "DATA/game/companions/en.bchat" --target zh --input mine.tsv --out DATA/languages
 ```
 
-For Arabic, install `arabic-reshaper` and `python-bidi` in a Python environment and use `--target ar`. The compiler replaces the matching pack in the output directory. Keep your TSV as the editable source. Share only your own translation material, never game files, cartridge data, fonts or saves.
+For Korean, use `--target ko`. For Arabic, install `arabic-reshaper` and `python-bidi` in a Python environment and use `--target ar`. The compiler replaces the matching pack in the output directory. Keep your TSV as the editable source. Share only your own translation material, never game files, cartridge data, fonts or saves.

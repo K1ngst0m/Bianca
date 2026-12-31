@@ -133,7 +133,7 @@ struct Commands {
         auto l = ps2::os::env("BIANCA_TRANSLATION") == "ds-en" ? "en" : ps2::os::env("DQ5_LANGUAGE");
         rtl = l == "ar";
         japanese = l == "ja";
-        unsigned group = l == "es" ? 13 : rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
+        unsigned group = l == "ko" ? 22 : l == "es" ? 13 : rtl ? 7 : l == "zh" ? 5 : l == "ja" ? 6 : 4;
         std::unordered_map<unsigned, Entry> offsets;
         for (auto r : rows) {
             if (r.id & typography::alternate) offsets.emplace(r.id ^ typography::alternate, r);

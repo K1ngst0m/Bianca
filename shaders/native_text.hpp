@@ -645,7 +645,7 @@ struct NativeText {
                 }
             }
         } else if (active(prompts::inspect) && prompts::cap(prompts::triangle)) {
-            if (c == 0x8edf || c == 0x97ce) {
+            if (c == 0x8edf || c == 0x97ce || c == 0x88dc) {
                 line.start = x;
                 line.skip = 3;
             }
@@ -751,7 +751,7 @@ struct NativeText {
         x = typography::WindowLayout::centered(pen, width, advance);
         end = x + width;
     }
-    bool japanese = false;
+    bool japanese = false, korean = false;
     struct JapanesePen {
         Row row{};
         unsigned index{};

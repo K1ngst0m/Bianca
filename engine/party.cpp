@@ -247,7 +247,7 @@ bool Party::restore(const Binding &key, std::string_view data) {
                     return n;
                 };
                 unsigned lang = number(take(' ')), bytes = number(take());
-                require(qualified(id) && lang <= unsigned(Language::es) && bytes <= 2048);
+                require(qualified(id) && lang <= unsigned(Language::ko) && bytes <= 2048);
                 if (auto it = lines.find(id); it != lines.end()) {
                     require(roster.contains(it->second.speaker));
                     open = page(it->second, static_cast<Language>(lang));

@@ -227,3 +227,4 @@ BIANCA_LABEL(battlePortraits, "Battle portraits", "\u6218\u6597\u5934\u50cf", "\
 BIANCA_LABEL(portraitFrame, "Portrait frame", "\u5934\u50cf\u94f6\u6846", "\u9854\u306e\u67a0", "Marco de retrato")
 BIANCA_LABEL(textures, "HD textures", "\u9ad8\u6e05\u6750\u8d28", "HD\u30c6\u30af\u30b9\u30c1\u30e3", "Texturas HD")
 BIANCA_LABEL(texturesHint, "Put a texture pack in mods/textures, then restart.", "\u8bf7\u5c06\u6750\u8d28\u5305\u653e\u5165 mods/textures \u540e\u91cd\u65b0\u542f\u52a8\u3002", "\u30c6\u30af\u30b9\u30c1\u30e3\u30d1\u30c3\u30af\u3092 mods/textures \u306b\u5165\u308c\u3066\u518d\u8d77\u52d5\u3057\u3066\u304f\u3060\u3055\u3044\u3002", "Copia un paquete en mods/textures y reinicia.")
+BIANCA_LABEL(ko, "Korean", "\u97e9\u8bed", "\u97d3\u56fd\u8a9e", "Coreano")

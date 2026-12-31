@@ -6,7 +6,7 @@
   "inputs": [{
     "id": "game",
     "role": "game",
-    "label": "Dragon Quest V for PS2, Japan, English v1.2 DQ, Chinese patch, Arabic patch, Spanish v1.0.2 or Italian v1.3 (.iso or .chd)",
+    "label": "Dragon Quest V for PS2, Japan, English v1.2 DQ, Chinese patch, Arabic patch, Spanish v1.0.2, Italian v1.3 or Korean patch v1.3 (.iso or .chd)",
     "help": "Choose your PS2 disc image. Setup verifies the full disc and keeps an ISO for offline rebuilds. Allow at least 5 GB free.",
     "formats": [{"type": "file", "extensions": ["iso", "chd"]}],
     "dumps": [
@@ -16,6 +16,7 @@
       {"name": "Arabic patch ISO", "size": 3931742208, "crc32": "d1962d29"},
       {"name": "Italian v1.3 ISO", "size": 2550650880, "crc32": "76e495be"},
       {"name": "Spanish v1.0.2 ISO", "size": 2654175232, "crc32": "563d7a24"},
+      {"name": "Korean patch v1.3 ISO", "size": 2549626880, "crc32": "21c23d07"},
       {"name": "Chinese patch CHD", "size": 1216148756, "crc32": "7267dbea"}
     ]
   }, {
@@ -30,7 +31,7 @@
     "label": "Verify the disc and prepare Bianca",
     "program": ["DQ5-v0.5.0-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"],
-    "done": ["{data}/game/ready-64", "{data}/game/library-64", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-65", "{data}/game/library-65", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -115,7 +116,7 @@
     },
     {
       "id": "mods", "label": "Local resource replacements", "in": "args",
-      "help": "Use mods/ja/DATA, mods/zh/DATA, mods/en/DATA, mods/ar/DATA or mods/es/DATA. Each mod set uses a separate card. Switch off to return to the original.",
+      "help": "Use mods/ja/DATA, mods/zh/DATA, mods/en/DATA, mods/ar/DATA, mods/es/DATA, mods/it/DATA or mods/ko/DATA. Each mod set uses a separate card. Switch off to return to the original.",
       "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--mods"]}]
     },
     {
@@ -170,7 +171,8 @@
         {"label": "English", "args": ["--language", "en"]},
         {"label": "Arabic", "args": ["--language", "ar"]},
         {"label": "Spanish", "args": ["--language", "es"]},
-        {"label": "Italian", "args": ["--language", "it"]}
+        {"label": "Italian", "args": ["--language", "it"]},
+        {"label": "Korean", "args": ["--language", "ko"]}
       ]
     },
     {
@@ -244,7 +246,8 @@
     "{data}/saves/en/mods",
     "{data}/saves/ar/mods",
     "{data}/saves/es/mods",
-    "{data}/saves/it/mods"
+    "{data}/saves/it/mods",
+    "{data}/saves/ko/mods"
   ],
   "folders": {
     "game": [{"path": "{data}/game"}],
@@ -254,7 +257,7 @@
   },
   "actions": [
     {"id": "mods", "label": "Open Mods Folder", "open": "mods",
-     "help": "Put matching files in ja/DATA, zh/DATA, en/DATA, ar/DATA or es/DATA, then turn on Local resource replacements."},
+     "help": "Put matching files in ja/DATA, zh/DATA, en/DATA, ar/DATA, es/DATA or ko/DATA, then turn on Local resource replacements."},
     {"id": "cards", "label": "Open Saves Folder", "open": "saves",
      "help": "Quit the game before copying cards. Each disc language and mod set has its own card."}
   ],

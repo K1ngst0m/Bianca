@@ -13,7 +13,7 @@ class SetupTransaction {
 
     static bool allowed(const Path &p) {
         auto dir = p.parent_path().u8string();
-        if (!dir.empty() && dir != u8"ja" && dir != u8"zh" && dir != u8"en" && dir != u8"ar" && dir != u8"es" && dir != u8"it") return false;
+        if (!dir.empty() && dir != u8"ja" && dir != u8"zh" && dir != u8"en" && dir != u8"ar" && dir != u8"es" && dir != u8"it" && dir != u8"ko") return false;
         auto name = p.filename().u8string();
         if (name == u8"play" || name == u8"play.exe" || name == u8"disc.iso") return true;
         if (dir.empty() && (name == u8"primary" || name == u8"language")) return true;
@@ -38,7 +38,7 @@ class SetupTransaction {
     static void clean(const Path &dir) {
         namespace fs = std::filesystem;
         if (!owned(dir)) return;
-        for (const auto &key : {"base", "ja", "zh", "en", "ar", "es", "it"}) {
+        for (const auto &key : {"base", "ja", "zh", "en", "ar", "es", "it", "ko"}) {
             auto folder = dir / key;
             if (fs::is_symlink(folder)) throw std::runtime_error("Linked setup folder.");
             if (!fs::exists(folder)) continue;
@@ -75,7 +75,7 @@ public:
         if (!owned(pending)) return;
         // Keep directory markers for absent files until the whole rollback
         // succeeds. An already restored original has no remaining log entry.
-        for (const auto &key : {"base", "ja", "zh", "en", "ar", "es", "it"}) {
+        for (const auto &key : {"base", "ja", "zh", "en", "ar", "es", "it", "ko"}) {
             const auto folder = pending / key;
             const auto dest = std::string(key) == "base" ? game : game / key;
             if (fs::is_symlink(folder) || fs::is_symlink(dest))

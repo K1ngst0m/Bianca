@@ -43,6 +43,7 @@ Import your DS game to enable **DS item icons** and **Battle portraits** in Pict
 | Arabic | Arabic patch |
 | Spanish | [Spanish patch v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) |
 | Italian | [Bottega Pixel v1.3](https://www.bottegapixel.it/dragon-quest-v/) · [Setup](PLAY.md#italian-v13) |
+| Korean | Korean patch v1.3 |
 
 Add each disc once. Choose a language in Settings or RecompLauncher for your next launch. Each language has its own saves.
 

@@ -76,14 +76,14 @@ def compile_rows(source, target, catalog, lines):
             raise ValueError(f"Row {n}: {exc}") from exc
     if not pages:
         raise ValueError("No translations found")
-    language = {"ar": 2, "zh": 1}[target] + 256 * (source == "ja")
+    language = {"ar": 2, "zh": 1, "ko": 3}[target] + 256 * (source == "ja")
     return struct.pack("<8sII", b"B5TEXT01", language, len(pages)) + b"".join(pages[k] for k in sorted(pages))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("library", type=Path)
-    parser.add_argument("--target", choices=("zh", "ar"))
+    parser.add_argument("--target", choices=("zh", "ar", "ko"))
     parser.add_argument("--input", type=Path)
     parser.add_argument("--out", type=Path, default=Path("."))
     args = parser.parse_args()
@@ -93,7 +93,7 @@ def main():
             print(key, *("".join("{" + str(c) + "}" for c in row.elements()) for row in fields), sep="\t")
         return
     if not args.target:
-        parser.error("Provide --target zh or ar")
+        parser.error("Provide --target zh, ar or ko")
     with args.input.open(encoding="utf-8-sig") as f:
         data = compile_rows(source, args.target, catalog, f)
     args.out.mkdir(parents=True, exist_ok=True)

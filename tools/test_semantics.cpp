@@ -2335,7 +2335,7 @@ void lineTest(Fixture &f) {
     put(m, dir + 16, 72);
     put(m, dir + 20, 0x102);
     put(m, dir + 24, body);
-    const char *speakerDelimiter = (s.language() == "en" || s.language() == "es") ? ": " : "\x81\x75";
+    const char *speakerDelimiter = (s.language() == "en" || s.language() == "es" || s.language() == "it") ? ": " : "\x81\x75";
     std::string first = std::string("@\x92\x6a@Jo") + speakerDelimiter + "hello";
     std::string second = "@\x92\x6a@\x81\x96hi";
     const unsigned next = body + unsigned(first.size()) + 1;

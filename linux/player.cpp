@@ -69,7 +69,7 @@ const Edition &identify(const string &hash) {
     for (const auto &ed : editions)
         if (hash == ed.hash)
             return ed;
-    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch, English v1.2 DQ, Arabic patch, Spanish v1.0.2 or Italian v1.3.");
+    throw invalid_argument("Unknown logical disc SHA-256. Use Japan, Chinese patch, English v1.2 DQ, Arabic patch, Spanish v1.0.2, Italian v1.3 or Korean patch v1.3.");
 }
 
 #ifndef _WIN32
@@ -273,7 +273,7 @@ int main(int argc, char **argv) try {
             listLanguages = true;
         else if (arg == "--language" || arg.starts_with("--language=")) {
             if (!language.empty() || (arg == "--language" && i + 1 == argc))
-                throw runtime_error("Specify --language ja, zh, en, ar, es or it once.");
+                throw runtime_error("Specify --language ja, zh, en, ar, es, it or ko once.");
             language = arg == "--language" ? string(argv[++i]) : arg.substr(11);
             if (!packId(language)) byLanguage(language);
         } else if (arg == "--prepare")
@@ -288,7 +288,7 @@ int main(int argc, char **argv) try {
             data = fromText(argv[++i]);
         else if (arg == "--help") {
             cout << "dq5 --list-languages [--data=DIR]\n"
-                    "dq5 --language ja|zh|en|ar|es|it|x-ID [--kana] (remember language for next launch)\n"
+                    "dq5 --language ja|zh|en|ar|es|it|ko|x-ID [--kana] (remember language for next launch)\n"
                     "dq5 [--language ID] --export-progress NEW_DIR | --import-progress DIR\n"
                     "dq5 --language TARGET --import-card-from SOURCE [--accept-name-loss] (empty target only)\n"
                     "dq5 --prepare [--game=DISC] [--ds=FILE] [--data=DIR] (omit DISC to reuse your copy)\n"
