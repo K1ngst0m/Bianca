@@ -262,8 +262,21 @@ struct Commands {
             const float r = std::min(rim::radius, .5f * std::min(w, h) / unit);
             const int inset = int(typography::WindowLayout{float(w),float(h)}.inset() + .5f);
             const float cap = std::min(rim::name_radius, tab * .5f / unit);
+            // Past both the corner and the rim every pixel is the same
+            // backing. A name tab can only increase the interior distance.
+            const int border = int(std::max(r, rim::depth) * unit) + 1;
             for (int y = -rise; y < h; ++y) {
+                const int row = y0 + y - p.y;
+                if (unsigned(row) >= unsigned(p.height)) continue;
                 for (int x = 0; x < w; ++x) {
+                    if (x == border && y >= border && y < h - border && w > 2 * border) {
+                        const int left = std::max(0, x0 + border - p.x);
+                        const int right = std::min(p.width, x0 + w - border - p.x);
+                        if (left < right)
+                            std::fill_n(p.rgba.begin() + row * p.width + left, right - left, backing << 24);
+                        x = w - border - 1;
+                        continue;
+                    }
                     const float py = (y + .5f) / unit, px = (x + .5f) / unit;
                     float d = rim::distance(px, py, w / unit, h / unit, r);
                     if (tab && py < rim::depth + cap) {
