@@ -36,6 +36,43 @@ def verify_standalone(tree, base):
             raise ValueError(f"Setup browser failed offline startup or cancellation: {err!r}")
 
 
+def verify_portable(tree, image, base):
+    env = dict(PATH="/usr/bin:/bin", HOME=str(base), XDG_DATA_HOME=str(base/"xdg"))
+    default = base/"xdg/dq5-pc"
+    portable = tree/"recompdata"
+    cli, launcher = base/"data override", base/"launcher"
+
+    def check(expected, *args, program=None, **extra):
+        subprocess.run([program or tree/"dq5", *args, "--list-languages"], cwd=base,
+                       env={**env, **extra}, check=True, stdout=subprocess.DEVNULL, timeout=30)
+        lock = expected/"session.lock"
+        if not lock.is_file():
+            raise ValueError(f"Player did not use {expected}")
+        lock.unlink()
+
+    (base/"portable.txt").touch()  # The working directory must not select portable mode.
+    check(default)
+    marker = tree/"portable.txt"
+    marker.touch()
+    check(launcher, "--data="+str(cli), RECOMPLAUNCHER_DATA=str(launcher))
+    check(cli, "--data="+str(cli))
+    if portable.exists():
+        raise ValueError("Explicit data location also created portable data")
+    check(portable)
+    marker.unlink()
+    check(default)
+    if not (portable/"saves").is_dir():
+        raise ValueError("Switching modes removed portable saves")
+
+    folder = base/"portable image"
+    folder.mkdir()
+    (folder/"portable.txt").touch()
+    program = folder/image.name
+    shutil.copy2(image, program)
+    check(folder/"recompdata", "--appimage-extract-and-run", program=program)
+    print("Portable mode, AppImage location and data overrides verified")
+
+
 def verify_compiler(tree, base):
     # Use only headers and tools from the archive. Exercise paths with spaces
     # and a real compile, link and execution without importing a disc.
@@ -220,7 +257,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.4.2-Linux-x64"
+    stem = "DQ5-v0.4.3-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()
@@ -288,6 +325,7 @@ def verify(folder, previous=None):
                 raise ValueError("invalid input left a ready installation")
         print(f"{files} files, identical contents, offline C++ compiler, setup browser, native entries, notices "
               "and invalid-input handling verified")
+        verify_portable(tree, image, base)
         if previous:
             verify_upgrade(previous, base, unpacked, stamp)
 

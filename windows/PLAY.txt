@@ -1,4 +1,4 @@
-Bianca   /   Windows x64   /   v0.4.2
+Bianca   /   Windows x64   /   v0.4.3
 
 Extract the whole ZIP to a short local path. Open dq5.exe, select your PS2 ISO
 or DVD CHD and keep the console open during setup. The game starts when ready.
@@ -44,8 +44,11 @@ Party Chat. Portraits are off by default. To turn them on, go to
 Picture > Portraits in the field. If the game asks for DS content, reimport your DS copy.
 
 Standalone data lives in %LOCALAPPDATA%\Bianca. RecompLauncher uses its own
-data folder. To choose a different standalone folder use --data=DIR every time.
-RECOMPLAUNCHER_DATA takes precedence. From PowerShell in the extracted folder
+data folder. For portable mode, create an empty portable.txt beside dq5.exe
+in a writable folder. Keep the file and the adjacent recompdata folder when
+updating. Existing data is not moved. Remove portable.txt to switch back.
+RECOMPLAUNCHER_DATA takes priority, then --data=DIR, then portable.txt.
+From PowerShell in the extracted folder
   .\dq5.exe --prepare --game="D:\Games\Dragon Quest V.iso"
   .\dq5.exe --mode hd --wide
   .\dq5.exe --mode 240p --crt-preset crt-beans-rgb

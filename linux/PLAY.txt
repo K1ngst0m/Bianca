@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.4.2
+Bianca   /   Linux x64   /   v0.4.3
 
 A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.
@@ -46,9 +46,11 @@ Outside RecompLauncher, run these in the extracted directory
   ./dq5 --mode 240i --crt --r3-speed
   ./dq5 --mode 240p --crt-preset crt-beans-rgb
 Use the AppImage instead of ./dq5 for the single file build. For the unpacked
-AppImage, ./AppRun also works. Set RECOMPLAUNCHER_DATA or pass --data=DIR on
-every call to use a portable folder. The environment takes precedence. Otherwise
-the default is $XDG_DATA_HOME/dq5-pc or ~/.local/share/dq5-pc.
+AppImage, ./AppRun also works. For portable mode, create an empty portable.txt
+beside dq5 or the AppImage in a writable folder. Keep the file and the adjacent
+recompdata folder when updating. Existing data is not moved. Remove portable.txt
+to switch back. RECOMPLAUNCHER_DATA takes priority, then --data=DIR, then
+portable.txt. The default is $XDG_DATA_HOME/dq5-pc or ~/.local/share/dq5-pc.
 Updates can rebuild from the retained copy with ./dq5 --prepare.
 
 Add each language once with Game Settings > Change > Set Up or repeat

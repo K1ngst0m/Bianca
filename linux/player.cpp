@@ -177,6 +177,21 @@ int run(const vector<string> &args, bool watch = false) {
 #include "progress.hpp"
 #include "manager.hpp"
 
+Path portableData(const Path &root) {
+    auto folder = root;
+#ifndef _WIN32
+    // An AppImage runs AppRun from a temporary mount. Ignore variables
+    // inherited from an unrelated AppImage that started a standalone player.
+    const Path image = env("APPIMAGE"), appDir = env("APPDIR");
+    std::error_code ec;
+    if (image.is_absolute() && appDir.is_absolute() && fs::equivalent(root, appDir, ec))
+        folder = image.parent_path();
+#endif
+    if (fs::is_regular_file(folder / "portable.txt"))
+        return folder / "recompdata";
+    return {};
+}
+
 struct InvalidCartridge : invalid_argument { using invalid_argument::invalid_argument; };
 #include <cmath>
 
@@ -260,7 +275,9 @@ int main(int argc, char **argv) try {
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
                  << "    [--models | --model SLUG] [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
-                 << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n";
+                 << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n"
+                 << "Place portable.txt beside the player to use its recompdata folder.\n"
+                 << "RECOMPLAUNCHER_DATA takes priority, followed by --data, then portable.txt.\n";
             return 0;
         } else
             options.push_back(arg);
@@ -282,6 +299,8 @@ int main(int argc, char **argv) try {
     interactive = !controlled && !setup && !importing && !listLanguages && language.empty() && options.empty();
     if (controlled)
         data = fromText(env("RECOMPLAUNCHER_DATA"));
+    if (data.empty())
+        data = portableData(root);
     if (data.empty()) {
 #ifdef _WIN32
         if (env("LOCALAPPDATA").empty()) throw runtime_error("Set --data to a writable directory.");
