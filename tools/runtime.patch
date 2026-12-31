@@ -2808,7 +2808,7 @@ index a0b5945..9c814d4 100644
      g_geo.strip_ratio = strip_ratio;
      g_geo.tile_pow2 = tile > 0 && (tile & (tile - 1)) == 0;
 diff --git a/runtime/src/gs/gs.cpp b/runtime/src/gs/gs.cpp
-index 9392958..ecfcf60 100644
+index 9392958..0ed6f06 100644
 --- a/runtime/src/gs/gs.cpp
 +++ b/runtime/src/gs/gs.cpp
 @@ -1,12 +1,18 @@
@@ -3077,7 +3077,19 @@ index 9392958..ecfcf60 100644
  #endif
              break;
          case queue::kPresent: {
-@@ -2302,6 +2384,7 @@ void render_state(ps2::state::Stream &s) {
+@@ -2266,8 +2348,10 @@ std::atomic<std::uint32_t> g_state_done{0};
+ std::string g_state_error;
+
+ void render_state(ps2::state::Stream &s) {
+-    flush_and_wait();
++    // A save already waits for the ordered readback in save_pixels.
++    // Only a load needs the previous GPU work drained before replacing state.
+     if (s.loading()) {
++        flush_and_wait();
+         // What was read back from the picture memory of the program that has run on is not the picture memory that is loaded now: the
+         // copies kept to answer the next read (and the ranges that are read a frame late) start again, as in a program that was
+         // started to load the state.
+@@ -2302,6 +2386,7 @@ void render_state(ps2::state::Stream &s) {
      s.pod(g_siglblid);
      if (s.version() >= 9) s.pod(g_finish_pending);
      else g_finish_pending = 0;
@@ -3085,7 +3097,7 @@ index 9392958..ecfcf60 100644
      if (s.loading()) g_finish_queued = 0;   // a state keeps the event that is on its way, not the ones queued behind it
      s.pod(g_primitives);
      s.pod(g_odd_field);
-@@ -2312,8 +2395,8 @@ void render_state(ps2::state::Stream &s) {
+@@ -2312,8 +2397,8 @@ void render_state(ps2::state::Stream &s) {
      std::uint32_t scale = 1;
  #ifdef PS2_GPU
      if (s.saving() && gpu_on()) {
@@ -3096,7 +3108,7 @@ index 9392958..ecfcf60 100644
      }
  #endif
      s.bytes(g_memory, kMemorySize);
-@@ -2348,6 +2431,9 @@ void serve_state(const void *payload) {
+@@ -2348,6 +2433,9 @@ void serve_state(const void *payload) {
  }
 
  void state(ps2::state::Stream &s) {
