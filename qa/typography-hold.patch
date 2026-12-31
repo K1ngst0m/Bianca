@@ -1,11 +1,9 @@
 --- a/host/window.cpp
 +++ b/host/window.cpp
-@@ -1843,6 +1843,15 @@
- void on_vblank() {
-     show_speed();
+@@ -1885,6 +1885,15 @@
+     // The guest samples the host on its next tick. Include input arriving
+     // during the render and pacing waits in that same sample.
      poll();
-     present();
-     pace();
 +    if (const char *frame = std::getenv("QA_FRAME");
 +        frame && ps2::frames_run() >= std::strtoull(frame, nullptr, 10)) {
 +        std::fprintf(stderr, "[sample] presented %llu\n", (unsigned long long)ps2::frames_run());
@@ -15,4 +13,6 @@
 +            SDL_Delay(10);
 +        }
 +    }
-     if (frame_log().file) frame_log().frame(0.0, 0.0, queued_ms());
+     if (log.file) log.frame(std::chrono::duration<double, std::milli>(presented - start).count(), pacing_ms, queued_ms());
+     if (g_menu_hold.load()) {  // the quick menu: this thread is the window's too, so it answers the window while the game waits
+         const double since = audio_seconds();
