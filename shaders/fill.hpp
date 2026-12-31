@@ -6,6 +6,29 @@
 namespace bianca::draw {
 enum class Fill { none, clear, alpha };
 inline constexpr unsigned shapeWords = 28;
+inline constexpr unsigned setupWords = 40;
+
+// DQ5_FIELD replaces parts of load_setup and sample with constants. Require
+// every setup in the batch to agree, including the second motion page.
+inline bool fieldTriangles(const std::uint32_t *p, unsigned count, const std::uint32_t *setups,
+                           unsigned setupCount, bool snapshot) {
+    if (!count || !setupCount) return false;
+    for (unsigned i = 0; i < setupCount; ++i) {
+        const auto *s = setups + i * setupWords;
+        // Point-sampled, fogged CT32/Z24 draws. Only IIP and blending may
+        // vary. The two test modes use GEQUAL with GT or NEVER/FB_ONLY.
+        if ((s[0] & ~9u) != 0xaa46u || s[3] != 0 || s[4] || s[6] != 0x31 ||
+            (s[7] != 0x44206 && s[7] != 0x44210))
+            return false;
+        // Decoded textures with no HD override, or PSMT8 with a CT32
+        // palette and no intervening writes requiring a snapshot.
+        if (s[24] >= 0x10000000u && (snapshot || s[24] != 0xffffffffu || s[14] != 0x13 || s[16]))
+            return false;
+    }
+    for (unsigned i = 0; i < count; ++i)
+        if (p[i * shapeWords + 1] & ~512u) return false;
+    return true;
+}
 
 // Recognize a whole-page, constant sprite. A second rectangle is permitted
 // only for the separate motion surface with the very same coverage.

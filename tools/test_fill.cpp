@@ -10,7 +10,42 @@ void check(bool condition) {
     if (!condition)
         std::abort();
 }
+static void testFieldTriangles() {
+    std::array<U, shapeWords * 2> shapes{};
+    std::array<U, setupWords * 2> setups{};
+    U *second = setups.data() + setupWords;
+    setups[0] = 0xaa46;
+    setups[6] = 0x31;
+    setups[7] = 0x44206;
+    std::copy_n(setups.data(), setupWords, second);
+    second[0] |= 9;
+    second[7] = 0x44210;
+    shapes[shapeWords] = 1;
+    shapes[shapeWords + 1] = 512;
+    auto eligible = [&](bool snapshot = false) {
+        return fieldTriangles(shapes.data(), 2, setups.data(), 2, snapshot);
+    };
+    check(eligible() && eligible(true));
+    for (int i : {0, 3, 4, 6, 7, 24}) {
+        const U bit = i == 24 ? 1u << 28 : i == 0 ? 1u << 14 : 1u;
+        second[i] ^= bit;
+        check(!eligible());
+        second[i] ^= bit;
+    }
+    second[24] = 0xffffffffu;
+    check(!eligible());
+    second[14] = 0x13;
+    check(eligible() && !eligible(true));
+    second[16] = 2;
+    check(!eligible());
+    second[16] = 0;
+    for (U bit : {1u, 256u, 1u << 16}) {
+        shapes[shapeWords + 1] = bit | 512;
+        check(!eligible());
+    }
+}
 int main() {
+    testFieldTriangles();
     std::array<U, shapeWords * 2> pair{};
     std::array<U, 40> setup{};
     const U w = 320, h = 224;
