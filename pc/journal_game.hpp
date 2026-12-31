@@ -89,6 +89,7 @@ struct Events {
     float previousPen = 0;
     void reset() {
         *this = {};
+        gs::autosave_lead = 2;
         talking = false;
         livePage = 0;
         pageRequest = 0;
@@ -131,6 +132,7 @@ struct Events {
         message = state;
     }
     bool tick() {
+        gs::autosave_lead = 2;
         if (!playing || g_rep.active)
             return false;
         if (g_frames < previous)
@@ -188,8 +190,12 @@ struct Events {
         }
         if (!stable && automatic && (battle || changed))
             buffers.prepare();
-        if (++stable < 40)
+        if (++stable < 40) {
+            // Ticks 25–32 and 33–40 each retire one queued present.
+            if (stable >= 24 && automatic && (battle || changed) && pending == -1 && requested == -1 && !g_requests.load())
+                gs::autosave_lead = stable < 32 ? 1 : 0;
             return false;
+        }
         last = map;
         if (!battle && !changed)
             return false;
