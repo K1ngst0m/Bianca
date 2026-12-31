@@ -40,6 +40,8 @@ inline int rateIndex(std::string_view value) {
         if (rateName(i) == value) return i;
     return 1;
 }
+// HD textures are wanted, and the player found a pack to take them from.
+inline std::atomic<bool> textures{true}, texturePack{false};
 inline std::atomic<int> mode{0}, motion{-1};
 inline std::atomic<unsigned> gamescopeHz{}; // zero outside Deck Game Mode
 inline bool custom = false;

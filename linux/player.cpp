@@ -168,6 +168,31 @@ int run(const vector<string> &args, bool watch = false) {
 }
 #endif
 #include "build.hpp"
+// A PCSX2 texture pack: --textures, mods/textures, or a folder named in
+// textures.txt inside mods or beside the player.
+Path texturePack(Path from, const Path &mods, const Path &root) {
+    if (from.empty() && fs::is_directory(mods / "textures")) from = mods / "textures";
+    for (const auto &note : {mods / "textures.txt", root / "textures.txt"}) {
+        if (!from.empty() || !fs::is_regular_file(note)) continue;
+        string line;
+        ifstream in(note);
+        getline(in, line);
+        if (line.starts_with("\xef\xbb\xbf")) line.erase(0, 3);
+        const char *blank = " \t\r\"";
+        line.erase(0, line.find_first_not_of(blank));
+        line.erase(line.find_last_not_of(blank) + 1);
+        if (line.empty()) continue;
+        from = note.parent_path() / fromText(line);
+        if (!fs::is_directory(from)) {
+            cerr << "Texture folder not found: " << line << endl;
+            return {};
+        }
+    }
+    // The folder PCSX2 keeps for a game holds the images one level down.
+    if (!from.empty() && fs::is_directory(from / "replacements")) from /= "replacements";
+    return from;
+}
+
 #include "mods.hpp"
 #include "languages.hpp"
 #include "snapshots.hpp"
@@ -274,7 +299,7 @@ int main(int argc, char **argv) try {
                  << "    [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max\n"
                  << "    [--exp 1..8] [--gold 1..8] [--game-speed 1..8]\n"
                  << "    [--crt-preset hyllian|zfast-crt|crt-beans-fast-rgb|crt-beans-rgb|crt-guest-advanced]\n"
-                 << "    [--models | --model SLUG] [--mods | --mod DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
+                 << "    [--models | --model SLUG] [--mods | --mod DIR] [--textures DIR] [--keys FILE] [--crt-template FILE] [--scan 0..1] [--mask 0..1]\n"
                  << "    [--resume [--keep-current-card]] [--list-backups | --restore-card SHA256]\n"
                  << "Place portable.txt beside the player to use its recompdata folder.\n"
                  << "RECOMPLAUNCHER_DATA takes priority, followed by --data, then portable.txt.\n";
@@ -462,7 +487,7 @@ int main(int argc, char **argv) try {
     bool listing = false, resume = false, keep = false;
     bool kana = false;
     string importFrom, restore;
-    Path keys, custom, mod, transfer;
+    Path keys, custom, mod, transfer, textures;
     bool exporting = false, acceptLoss = false;
     for (size_t i = 0; i < options.size(); ++i) {
         const auto &arg = options[i];
@@ -497,6 +522,10 @@ int main(int argc, char **argv) try {
         }
         else if (arg == "--mod" && i + 1 < options.size())
             mod = fromText(options[++i]);
+        else if (arg == "--textures" && i + 1 < options.size()) {
+            textures = fs::absolute(fromText(options[++i]));
+            if (!fs::is_directory(textures)) throw runtime_error("The texture folder is missing.");
+        }
         else
             throw runtime_error("Unknown argument " + arg);
     }
@@ -660,6 +689,8 @@ int main(int argc, char **argv) try {
         keys = imported;
     }
     unsetenv("BIANCA_MODEL");
+    if (const auto pack = texturePack(textures, data / "mods", root); !pack.empty())
+        put("BIANCA_TEXTURES", pack);
     if (!session.model.empty())
         put("BIANCA_MODEL", data / "mods" / "models" / (session.model + ".bmodel"));
     put("PS2_KEYS", keys);

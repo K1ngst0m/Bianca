@@ -208,6 +208,13 @@ like summer.bmodel use --model summer. This changes adult Bianca's regular
 field outfit. Switch off and relaunch to restore it. Your card stays the same.
 No model is included.
 
+Optional HD textures (WebGPU)
+Use a PCSX2 texture pack for SLPM-65555 (DDS or PNG). Put it in mods/textures
+under your data folder. To keep it elsewhere, write its full path on the first
+line of textures.txt in mods or beside this player. Use --textures DIR for one
+launch. F1 > Picture > HD textures switches it on and off while you play.
+No textures are included.
+
 This build includes sharper game text, windows and cursors. Chinese messages
 use proportional spacing. F1 lets you switch the camera aspect and UI layout
 independently. Compatibility keeps the original layout. When upgrading, keep

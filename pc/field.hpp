@@ -61,7 +61,7 @@ struct Session {
             select(origin);
         } else if (page == Page::artwork) {
             page = Page::picture;
-            select(13);
+            select(14);
         } else {
             select(page == Page::picture ? 3 : page == Page::boost ? 4 : page == Page::records ? 8 : 6);
             page = Page::root;
@@ -168,15 +168,15 @@ struct Session {
             if (row < int(std::size(options))) send(options[row], step);
             else if (ok) previous();
         } else if (step && (page == Page::picture || page == Page::boost)) {
-            constexpr C picture[]{C::look,       C::crt,       C::scale,      C::sharp_2d,    C::overscan,
+            constexpr C picture[]{C::look,       C::crt,       C::scale,      C::textures,    C::sharp_2d,    C::overscan,
                                   C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits,
                                   C::font_style, C::font_size};
-            static_assert(std::size(picture) == 13);
+            static_assert(std::size(picture) == 14);
             constexpr C boost[]{C::exp,   C::gold,     C::speed,  C::encounters,
                                 C::drops, C::recruits, C::reveal, C::auto_save};
             if (page == Page::picture && row < int(std::size(picture)))
                 send(picture[row], step);
-            else if (page == Page::picture && row == 13 && ok) {
+            else if (page == Page::picture && row == int(std::size(picture)) && ok) {
                 page = Page::artwork;
                 select(0);
             } else if (page == Page::boost && row < int(std::size(boost)))
@@ -261,6 +261,7 @@ struct Session {
             line(filter.text(), string(filters[std::clamp(v.look, 0, 5)].text()) + (v.look % 2 ? " AA" : ""));
             line("CRT", v.crt < 0 ? missing.text() : crts[std::min(v.crt, 6)]);
             line(scale.text(), times(v.scale));
+            line(label::textures.text(), !journey::texturePack ? missing.text() : yesno(journey::textures));
             line(sharp.text(), v.locked ? locked.text() : sharpness[std::clamp(v.sharp, 0, 2)].text());
             line(crop.text(), crops[std::clamp(v.crop, 0, 4)]);
             line(aspect.text(), v.wide ? "16:9" : "4:3");
@@ -329,7 +330,7 @@ struct Session {
         // Keep the right edge fixed and allow the value column to fit.
         static const bool translated = os::env("BIANCA_TRANSLATION") == "ds-en" && os::env("DQ5_LANGUAGE") == "ja";
         const int width = translated ? 448 : 288;
-        window.layout(494 - width, 92 - 22 * std::max(0, rows - 12), width, 38 + 22 * rows, rows);
+        window.layout(494 - width, std::max(14, 92 - 22 * std::max(0, rows - 12)), width, 38 + 22 * rows, rows);
         if (window.row() >= unsigned(rows))
             select(0);
     }

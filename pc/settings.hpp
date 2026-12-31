@@ -12,6 +12,7 @@ struct Option {
     C command;
 };
 constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},         {L::scale, C::scale},
+                              {L::textures, C::textures},
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},   {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}, {L::screenMode, C::screen_mode},
                               {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}, {L::fontStyle, C::font_style},
@@ -74,6 +75,8 @@ Label value(C cmd, const Values &v) {
         return journey::speakerBox ? L::on : L::off;
     case C::portraits:
         return journey::portraits ? L::on : L::off;
+    case C::textures:
+        return !journey::texturePack ? L::missing : journey::textures ? L::on : L::off;
     case C::fps:
         return journey::rateName(journey::motion);
     case C::item_icons:
@@ -200,6 +203,8 @@ L::Id hint(C cmd, const Values &v) {
             return L::languageHint;
         }
     }
+    if (cmd == C::textures && !journey::texturePack)
+        return L::texturesHint;
     if (cmd == C::sharp_2d && v.sharp_locked)
         return L::locked;
     if (cmd == C::sharp_2d && v.sharp_next != v.sharp_now)
