@@ -422,7 +422,18 @@ static void scrollingRows() {
     assert(!stable.nativeRows && stable.body == " Three\n[Four");
     assert(!speaker::window(line, next, "[B: One\n" + next, false));
     assert(!speaker::window(line, next, "", false));
-    assert(!speaker::window(line, next, both, true));
+    // Both editions can append a credit without a '[' prefix. The new
+    // message starts exactly on the second row in the display buffer.
+    for (bool rtl : {false, true}) {
+        const std::string credit = rtl ? "\xe4\x51\x81\x46" : "\x83\x72\x81\x75";
+        const std::string incoming = credit + "Two\nThree";
+        const auto shared = speaker::window(line, incoming, credit + "One\n" + incoming, rtl);
+        assert(shared && shared.rtl == rtl && shared.creditRows == 3 && shared.nativeRows);
+        assert(!speaker::window(line, incoming, "B: One\n" + incoming, rtl));
+        const auto mixed = speaker::window(line, incoming, "* One\n" + incoming, rtl);
+        assert(!mixed && mixed.nativeRows && mixed.rtl == rtl);
+        assert(!speaker::window(line, incoming, "Unknown", rtl));
+    }
     const std::string time = "[Two\n[12:30";
     assert(!speaker::window(line, time, time, false));
     const std::string full = "[Two\n[\x82\x60\x81\x46 Three";

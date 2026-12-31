@@ -98,13 +98,17 @@ inline Header window(const bianca::Line &line, std::string_view text, std::strin
     unsigned credits = 0;
     // A continuation may occupy the first row after its own credit has
     // scrolled out. Check the remaining rows for an explicit name.
-    for (unsigned i = 0; !rtl && i < 3 && !displayed.empty(); ++i) {
+    for (unsigned i = 0; i < 3 && !displayed.empty(); ++i) {
         const auto end = displayed.find('\n');
         auto row = displayed.substr(0, end);
         if (!i && same) {
             credits = h ? 1 : 0;
-        } else if (!i || row.starts_with('[') || row.starts_with("\x81\x6d")) {
+        } else if (!i || displayed == text || row.starts_with('[') || row.starts_with("\x81\x6d")) {
+            // The beginning of the incoming message is also a row boundary.
+            // Japanese and Arabic credits need no Latin line marker.
             auto label = identify(line, row, rtl);
+            // Do not give an anonymous outgoing line the next speaker's name.
+            if (!same && !i && !label) return rows;
             if (label) {
                 if (h && (h.codes != label.codes || h.delimiter != label.delimiter)) return rows;
                 if (!h) {
