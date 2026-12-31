@@ -4014,7 +4014,7 @@ index dbfc524..4f5cb3b 100644
          const std::int32_t result = static_cast<std::int32_t>(run_guest(c, Routine::kDmac, channel, h.address, channel, h.arg, 0, h.gp));
          if (result < 0) break;
 diff --git a/runtime/src/quick_keys.inc b/runtime/src/quick_keys.inc
-index 1c0a74c..c0126ad 100644
+index 1c0a74c..649c310 100644
 --- a/runtime/src/quick_keys.inc
 +++ b/runtime/src/quick_keys.inc
 @@ -123,10 +123,13 @@ bool write_whole(const fs::path &target, const void *data, std::size_t size, std
@@ -4035,7 +4035,28 @@ index 1c0a74c..c0126ad 100644
  }
 
  std::string megabytes(std::size_t bytes) {
-@@ -529,6 +532,7 @@ std::vector<fs::path> quick_states() {
+@@ -174,6 +177,7 @@ private:
+             } catch (const std::exception &e) {
+                 std::fprintf(stderr, "[keys] a file could not be written: %s\n", e.what());
+             }
++            job = nullptr;  // Release captured snapshots before locking out producers.
+             hold.lock();
+             busy_ = false;
+             idle_.notify_all();
+@@ -198,10 +202,10 @@ int g_tries[3] = {};
+
+ enum class Serialized { done, busy, failed };
+
+-Serialized serialize(state::Writer &w, std::string &why) {
++Serialized serialize(state::Writer &w, std::string &why, std::size_t minimum = 0) {
+     w.out.clear();
+-    w.out.reserve(g_size_hint);
+     try {
++        w.out.reserve(std::max(g_size_hint, minimum));
+         machine_state(w);
+     } catch (const std::exception &e) {
+         why = e.what();
+@@ -529,6 +533,7 @@ std::vector<fs::path> quick_states() {
          const std::string name = os::utf8(it->path().filename());
          if (name.size() <= 12 || name.compare(0, 6, "quick_") != 0 || name.compare(name.size() - 6, 6, ".state") != 0) continue;
          std::error_code time_error;
@@ -4043,7 +4064,7 @@ index 1c0a74c..c0126ad 100644
          found.emplace_back(fs::last_write_time(it->path(), time_error), it->path());
      }
      std::sort(found.begin(), found.end());
-@@ -539,10 +543,12 @@ std::vector<fs::path> quick_states() {
+@@ -539,10 +544,12 @@ std::vector<fs::path> quick_states() {
 
  // keeps the newest kKeepQuick quick saves; each one's card copy goes with it. Also clears the half-written files that a run which
  // was ended in the middle of a write left behind (this runs on the writing thread, so none of them is being written now).
@@ -4056,7 +4077,7 @@ index 1c0a74c..c0126ad 100644
          fs::remove(all[i], error);
          fs::remove(with_suffix(all[i], ".ps2"), error);
          fs::remove(with_suffix(all[i], ".inputs"), error);
-@@ -590,15 +596,22 @@ std::string card_note(const fs::path &state_file) {
+@@ -590,18 +597,27 @@ std::string card_note(const fs::path &state_file) {
      return "memory card left as it is";
  }
 
@@ -4079,12 +4100,18 @@ index 1c0a74c..c0126ad 100644
      }
      state::Writer w;
 +    std::vector<std::uint8_t> card;
-+    if (diary::pending >= journey::manual)
++    const bool automatic = diary::pending >= journey::manual;
++    if (automatic)
 +        diary::buffers.take(w, card);
      std::string why;
-     switch (serialize(w, why)) {
+-    switch (serialize(w, why)) {
++    switch (serialize(w, why, diary::captureBytes())) {
      case Serialized::busy:
-@@ -611,9 +624,13 @@ void save() {
++        if (automatic) diary::buffers.recycle(w.out, card);
+         if (retry_later(kSave, 0)) return;
+         [[fallthrough]];
+     case Serialized::failed:
+@@ -611,9 +627,13 @@ void save() {
      case Serialized::done: break;
      }
      g_tries[0] = 0;
@@ -4100,7 +4127,7 @@ index 1c0a74c..c0126ad 100644
      const fs::path file = dir / (name + ".state");
      record_for_state(file, CardAt::state);  // the pad recording of the time after this save; its card is the copy beside the save
      worker().post([file, bytes = std::move(w.out), card = std::move(card), has_card]() {
-@@ -629,24 +646,38 @@ void save() {
+@@ -629,24 +649,38 @@ void save() {
      });
  }
 
@@ -4145,7 +4172,7 @@ index 1c0a74c..c0126ad 100644
      try {
          state::Reader r(data.data(), data.size());
          machine_state(r);
-@@ -656,7 +687,7 @@ void load() {
+@@ -656,7 +690,7 @@ void load() {
              if (before.out.empty()) throw std::runtime_error("nothing to go back to");
              state::Reader back(before.out.data(), before.out.size());
              machine_state(back);
@@ -4154,7 +4181,7 @@ index 1c0a74c..c0126ad 100644
          } catch (const std::exception &) {
              halt("a quick load failed and could not be undone");
              notice(4, "The quick load failed and the game cannot go on");
-@@ -665,11 +696,19 @@ void load() {
+@@ -665,11 +699,19 @@ void load() {
      }
      // As load_state() does: the state's memory may come from a build with other patches (a cave's data words, a switch table), and
      // the emulation goes on from this point at once, not at the next frame boundary where the patches would be put back.
@@ -4174,7 +4201,7 @@ index 1c0a74c..c0126ad 100644
      const std::string note = card_note(file);
      notice(2, note.empty() ? "Loaded (F8)" : "Loaded (F8) - " + note);
  }
-@@ -687,6 +726,15 @@ bool g_have_regs = false;
+@@ -687,6 +729,15 @@ bool g_have_regs = false;
 
  // Called by the thread that draws, for every picture it presents. It is the one thread that may read the GPU back.
  void on_present(const gs::DisplayRegs &regs) {
@@ -4190,7 +4217,7 @@ index 1c0a74c..c0126ad 100644
      g_last_regs = regs;
      g_have_regs = true;
      if (!g_shot_wanted.load(std::memory_order_relaxed) || !g_shot_wanted.exchange(false)) return;
-@@ -978,6 +1026,11 @@ std::vector<TestKey> &test_keys() {
+@@ -978,6 +1029,11 @@ std::vector<TestKey> &test_keys() {
  // every frame, on the emulation thread: true when a key is waiting to be served
  bool vblank_tick() {
      note_frame();
@@ -4202,7 +4229,7 @@ index 1c0a74c..c0126ad 100644
      for (TestKey &k : test_keys())
          if (!k.done && k.frame == g_frames) {
              k.done = true;
-@@ -1008,9 +1061,17 @@ void service() {
+@@ -1008,9 +1064,17 @@ void service() {
      const unsigned want = g_requests.exchange(0);
      if (!want) return;
      const auto start = Clock::now();

@@ -5,6 +5,12 @@ inline std::string location;
 inline unsigned serial = 0;
 inline int pending = -1;
 
+// Machine and scaled VRAM, with room to append the card and preview.
+inline std::size_t captureBytes() {
+    const auto scale = std::clamp(video_scale(), 1u, 4u);
+    return (54u + 4u * scale * scale) << 20;
+}
+
 // Autosaves have a 40-frame settling period. Commit the pages on the file
 // worker during that period, before freezing the machine for the snapshot.
 // Only empty storage crosses threads. The state and card still come from the
@@ -15,10 +21,7 @@ struct CaptureBuffers {
     bool requested = false;
 
     void prepare() {
-        const auto scale = std::clamp(video_scale(), 1u, 4u);
-        // Machine, scaled VRAM, card and thumbnail. Keep enough spare space
-        // for the worker to append the card without copying the whole state.
-        const size_t bytes = (54u + 4u * scale * scale) << 20;
+        const auto bytes = captureBytes();
         {
             std::lock_guard guard(mutex);
             if (requested || state.capacity() >= bytes)
@@ -324,7 +327,7 @@ inline void finishExit() {
     bool saved = false;
     try {
         state::Writer w;
-        auto status = game_view().active() == bianca::Scene::unknown ? Serialized::busy : serialize(w, why);
+        auto status = game_view().active() == bianca::Scene::unknown ? Serialized::busy : serialize(w, why, captureBytes());
         if (status == Serialized::busy && ++busy < kTries) return;
         if (status == Serialized::done) {
             std::vector<std::uint8_t> card;
