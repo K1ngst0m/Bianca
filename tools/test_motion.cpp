@@ -134,12 +134,23 @@ static void deadlines() {
     // A light and a heavy field must land on the same clock phase.
     // Drawing on the game thread must not add a whole queued interval.
     for (bool threaded : {false, true}) {
-        const auto target = t + 4ms + (threaded ? 20ms : 0ms);
+        const auto target = t + (threaded ? 19ms : 4ms);
         for (auto cost : {250us, 3500us}) {
             auto edge = queue.deadline(t + cost, std::chrono::duration<double>(cost).count(), .020, threaded);
             assert(edge >= target - 1us && edge <= target + 1us);
         }
     }
+    // A late render can reclaim only the extra time it learned. The
+    // threaded schedule still releases the slot before a fresh tick.
+    presentation::Schedule worker;
+    const auto edge = worker.deadline(t, 0., 1001. / 60000., true);
+    assert(edge > t + 15683us && edge < t + 15684us);
+    worker.feedback(2000);
+    const auto extra = std::chrono::microseconds(worker.budget() - worker.baseUs);
+    const auto next = worker.deadline(t + 14ms, .014, 1001. / 60000., true);
+    assert(next >= edge + extra - 1us && next <= edge + extra + 1us);
+    worker.post(1, {});
+    assert(worker.deadline(t, 0., 1001. / 60000., true) == edge);
     // Unconsumed slots must not pace fast-forward, or inherit the
     // renderer's old allowance on the first tick after restoring a save.
     queue.post(14, t + 50ms);

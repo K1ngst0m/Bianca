@@ -32,13 +32,14 @@ constexpr std::uint64_t nextTick(std::uint64_t last, std::uint64_t now, std::uin
 struct Schedule {
     // Give slower scenes more time to reach the compositor. Increase the
     // allowance only after a late submit and retire it gradually on time.
-    std::atomic<int> allowance{4000};
+    static constexpr int baseUs = 4000;
+    std::atomic<int> allowance{baseUs};
     int budget() const { return allowance.load(std::memory_order_relaxed); }
     void feedback(int late) {
         int us = budget();
         if (late > 300) us += late > 1000 ? 450 : 150;
         else us -= 8;
-        allowance.store(us < 4000 ? 4000 : us > 16000 ? 16000 : us, std::memory_order_relaxed);
+        allowance.store(us < baseUs ? baseUs : us > 16000 ? 16000 : us, std::memory_order_relaxed);
     }
 
     // The graphics queue allows two pictures in flight plus the producer.
@@ -50,7 +51,7 @@ struct Schedule {
         // that slot on unpaced frames, including while fast-forwarding.
         if (time == Clock::time_point{}) {
             measured = false;
-            allowance.store(4000, std::memory_order_relaxed);
+            allowance.store(baseUs, std::memory_order_relaxed);
         }
         edge[frame % 4].store(time.time_since_epoch().count(), std::memory_order_release);
     }
@@ -64,7 +65,13 @@ struct Schedule {
             measured = true;
             allowance.store(std::min(12000, int(elapsed * 1e6)), std::memory_order_relaxed);
         }
-        const auto left = std::chrono::duration<double>((threaded ? period : 0.) + budget() * 1e-6 - elapsed);
+        // The submit worker owns one slot. Release a ready picture just
+        // before the next tick starts its heavy work instead of holding
+        // that slot into the next tick. Keep any extra time learned from
+        // late submits. Synchronous rendering uses the current tick.
+        constexpr double base = baseUs * 1e-6;
+        const auto phase = threaded ? period - .001 - base : 0.;
+        const auto left = std::chrono::duration<double>(phase + budget() * 1e-6 - elapsed);
         return now + std::chrono::duration_cast<Clock::duration>(left);
     }
     Clock::time_point take(std::uint32_t frame) {
