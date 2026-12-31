@@ -43,9 +43,29 @@ struct Schedule {
 
     // The graphics queue allows two pictures in flight plus the producer.
     std::atomic<Clock::duration::rep> edge[4]{};
+    bool measured = false; // producer only
 
     void post(std::uint32_t frame, Clock::time_point time) {
+        // A held picture can leave its slot unconsumed. Also overwrite
+        // that slot on unpaced frames, including while fast-forwarding.
+        if (time == Clock::time_point{}) {
+            measured = false;
+            allowance.store(4000, std::memory_order_relaxed);
+        }
         edge[frame % 4].store(time.time_since_epoch().count(), std::memory_order_release);
+    }
+    // Synchronous renderers (including field models) draw before sleeping.
+    // A separate render queue presents one tick behind the producer.
+    Clock::time_point deadline(Clock::time_point now, double elapsed, double period, bool threaded) {
+        if (elapsed >= 4 * period) return {}; // The clock will restart after a pause or load.
+        // Use the first full field's actual cost to align the following
+        // light fields. Never extend this field or learn a loading stall.
+        if (!threaded && !measured && elapsed >= .004 && elapsed < 2 * period) {
+            measured = true;
+            allowance.store(std::min(12000, int(elapsed * 1e6)), std::memory_order_relaxed);
+        }
+        const auto left = std::chrono::duration<double>((threaded ? period : 0.) + budget() * 1e-6 - elapsed);
+        return now + std::chrono::duration_cast<Clock::duration>(left);
     }
     Clock::time_point take(std::uint32_t frame) {
         return Clock::time_point(Clock::duration(edge[frame % 4].exchange(0, std::memory_order_acquire)));

@@ -99,10 +99,51 @@ static void restore(int block) {
     assert(!stats.dropped && !stats.silence && !stats.dry);
 }
 
+// A paused menu stops the producer. Leave the queued PCM in place until
+// play resumes, including for the non-stretching device path.
+static void menu(int block, bool stretch, bool seek) {
+    ps2sound::PipeConfig config;
+    config.stretch = stretch;
+    ps2sound::SoundPipe pipe(config);
+    std::vector<int16_t> source(12000, 9600), out(2 * block);
+    pipe.push(source.data(), 6000, 0.);
+    pipe.render(out.data(), block, 0.);
+    assert(out.back() == 9600);
+    const auto before = pipe.queued_ms();
+    pipe.pause(true);
+    for (int i = 1; i <= 90; ++i) {
+        pipe.render(out.data(), block, i * block / 48000.);
+        assert((i == 1 ? out.front() > 9500 : out.front() == 0) && out.back() == 0);
+        assert(pipe.queued_ms() == before);
+    }
+    assert(pipe.stats().paused == 90u * block);
+    if (seek) {
+        pipe.flush();
+        pipe.render(out.data(), block, 2.);
+        assert(pipe.queued_ms() == 0);
+        source.assign(12000, -9600);
+        pipe.push(source.data(), 6000, 2.);
+    }
+    pipe.pause(false);
+    pipe.render(out.data(), block, 2.01);
+    assert(out.front() > -100 && out.front() < 100);
+    assert(out.back() == (seek ? -9600 : 9600));
+    auto stats = pipe.stats();
+    assert(!stats.dropped && !stats.silence && !stats.dry);
+    // With the pause released a real underrun must still be reported.
+    for (int i = 0; i < 30; ++i)
+        pipe.render(out.data(), block, 3. + i * block / 48000.);
+    assert(pipe.stats().dry == 1 && pipe.stats().silence > 0);
+}
+
 int main() {
     handoff();
     restore(512);
     restore(1024);
+    for (int block : {512, 1024})
+        for (bool stretch : {false, true})
+            for (bool seek : {false, true})
+                menu(block, stretch, seek);
     for (int block : {512, 1024})
         for (int hz : {50, 60})
             for (int phase : {0, 5, 9, 15, 20})

@@ -667,7 +667,7 @@ index 050d756..8b0bf17 100644
 +
  }  // namespace stick_map
 diff --git a/host/stretch.cpp b/host/stretch.cpp
-index ba8f3d2..4ee7322 100644
+index ba8f3d2..e78d04f 100644
 --- a/host/stretch.cpp
 +++ b/host/stretch.cpp
 @@ -281,17 +281,25 @@ void SoundPipe::frame(double now) {
@@ -730,7 +730,7 @@ index ba8f3d2..4ee7322 100644
      if (gap > 0.0) s = std::min(s, std::max(0.0, waiting_ms - kFloorMs) / 1000.0 / gap);
      s = std::max(s_min, std::min(1.0, s));
      if (!stretcher_.stretching() && s > kEnter) s = 1.0;
-@@ -319,7 +339,7 @@ void SoundPipe::fade(std::int16_t *lr, std::size_t frames, bool in) {
+@@ -319,15 +339,37 @@ void SoundPipe::fade(std::int16_t *lr, std::size_t frames, bool in) {
      }
  }
 
@@ -739,7 +739,37 @@ index ba8f3d2..4ee7322 100644
      device_block_ms_.store(frames * 1000.0 / kRate, std::memory_order_relaxed);
      if (flush_.exchange(false, std::memory_order_relaxed)) {
          stretcher_.flush();
-@@ -339,13 +359,21 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
++        position_.store(stretcher_.position(), std::memory_order_relaxed);
+         if (config_.stretch && playing_) {
+             starved_ = true;
+             fade_in_ = true;
+         }
+     }
++    // An open menu can hold the game for minutes. Keep its queued
++    // samples (and music overlay cursor) at the pause point. Device
++    // recordings still contain the exact fade and the silent interval.
++    if (paused_.load(std::memory_order_relaxed)) {
++        std::fill_n(out, frames * 2, 0);
++        if (!resume_ && playing_) {
++            const auto n = std::min(frames, kFade);
++            for (std::size_t i = 0; i < n; ++i) {
++                out[2*i] = tail_[0];
++                out[2*i+1] = tail_[1];
++            }
++            fade(out, n, false);
++            resume_ = true;
++            last_live_ = false;
++        }
++        last_render_ = now;
++        if (playing_) heard_tap.add(out, frames);
++        std::lock_guard<std::mutex> lock(stats_mutex_);
++        stats_.paused += frames;
++        return;
++    }
+     const double waiting_ms = stretcher_.waiting() / (kRate / 1000.0);
+     const double dt = last_render_ >= 0.0 ? std::max(0.0, now - last_render_) : 0.0;
+     last_render_ = now;
+@@ -339,13 +381,21 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
      if (!config_.stretch) {
          made = stretcher_.pull(out, frames, 1.0);
      } else {
@@ -762,12 +792,39 @@ index ba8f3d2..4ee7322 100644
              if (tempo > before && stretcher_.stretching()) {
                  // After an isolated pause, the producer can already be healthy
                  // and the queue refilled while the old slow tempo still paces
+@@ -390,6 +440,14 @@ void SoundPipe::render(std::int16_t *out, std::size_t frames, double now, void (
+         first_ = now;
+     }
+     if (overlay) overlay(out, frames);
++    if (resume_ && made) {
++        fade(out, made, true);
++        resume_ = false;
++    }
++    if (frames) {
++        tail_[0] = out[2*frames-2];
++        tail_[1] = out[2*frames-1];
++    }
+     if (made > 0) device_tap.add(out, made);
+     if (playing_) heard_tap.add(out, frames);
+
 diff --git a/host/stretch.hpp b/host/stretch.hpp
-index 8c10451..5eeaa21 100644
+index 8c10451..2a1eb36 100644
 --- a/host/stretch.hpp
 +++ b/host/stretch.hpp
-@@ -110,6 +110,13 @@ public:
+@@ -77,6 +77,7 @@ struct PipeConfig {
+ struct PipeStats {
+     std::uint64_t pushed = 0, dropped = 0;  // frames the game made / frames that did not fit
+     std::uint64_t played = 0;               // frames of game sound the device got (stretched)
++    std::uint64_t paused = 0;              // device frames during an explicit menu hold
+     std::uint64_t silence = 0;              // frames of silence between them, after the sound had begun
+     std::uint64_t dry = 0;                  // times it ran dry: pieces of sound that ended because there was no more
+     std::uint64_t stretched = 0;            // frames made while stretching
+@@ -108,8 +109,17 @@ public:
+     void frame(double now);
+     // Seconds the emulation spent waiting for the sound (that is not slowness of the game).
      void note_wait(double seconds) { wait_since_ += seconds; }
++    // Stop consuming PCM only while the producer is explicitly paused.
++    void pause(bool on) { paused_.store(on, std::memory_order_relaxed); }
      // Sound waiting, in milliseconds of game time (what the title bar shows).
      double queued_ms() const { return (static_cast<double>(stretcher_.head()) - position_.load(std::memory_order_relaxed)) / (kRate / 1000.0); }
 +    // The producer marks the last frame that already contains music.
@@ -780,7 +837,7 @@ index 8c10451..5eeaa21 100644
      // The emulation waits while this is true.
      bool full() const { return queued_ms() > pace_limit_ms_; }
      // The tempo now: 1 plays as made, 0.5 twice as slow.
-@@ -118,7 +125,7 @@ public:
+@@ -118,7 +128,7 @@ public:
      void flush() { flush_.store(true, std::memory_order_relaxed); }
 
      // ---- device thread. Fills `frames` frames. `overlay` (may be null) is applied to the whole block, before the taps see it.
@@ -789,8 +846,27 @@ index 8c10451..5eeaa21 100644
 
      PipeStats stats() const;
      const PipeConfig &config() const { return config_; }
+@@ -136,7 +146,7 @@ private:
+
+     PipeConfig config_;
+     Stretcher stretcher_;
+-    std::atomic<bool> flush_{false};
++    std::atomic<bool> flush_{false}, paused_{false};
+     std::atomic<double> position_{0.0}, tempo_{1.0}, last_push_{-1.0};
+     std::atomic<double> device_block_ms_{0.0};  // callback granularity, for recovery headroom
+     std::atomic<double> rate_{1.0}, frame_gap_{0.0};  // from the emulation thread: speed of the game, longest recent frame (seconds)
+@@ -155,7 +165,8 @@ private:
+     // device thread only
+     double level_ms_ = -1.0, last_render_ = -1.0;
+     bool starved_ = true, playing_ = false, fade_in_ = false, prev_complete_ = false, last_live_ = false;
+-    std::int16_t last_[2] = {0, 0};
++    std::int16_t last_[2] = {0, 0}, tail_[2]{};
++    bool resume_ = false;
+     double first_ = -1.0;
+
+     mutable std::mutex stats_mutex_;
 diff --git a/host/window.cpp b/host/window.cpp
-index 419c9cc..4537c2d 100644
+index 419c9cc..3980af9 100644
 --- a/host/window.cpp
 +++ b/host/window.cpp
 @@ -1,3 +1,6 @@
@@ -1142,38 +1218,42 @@ index 419c9cc..4537c2d 100644
      const quickmenu::Picture &p = g_menu_picture;
  #ifdef PS2_GPU
      if (g_gpu_present) {
-@@ -982,14 +1051,27 @@ void menu_show_again() {
+@@ -982,14 +1051,31 @@ void menu_show_again() {
      SDL_RenderPresent(g_renderer);
  }
 
 -void open_menu(const char *why) {
 +void open_menu(const char *why, journey::Panel panel = journey::Panel::closed) {
      if (g_menu.is_open()) return;
++    const auto page = books::view().page;
++    const bool title = page == books::home;
 +    if (panel != journey::Panel::closed) {
-+        const auto page = books::view().page;
-+        const bool resume = page == books::home && panel == journey::Panel::read;
++        const bool resume = title && panel == journey::Panel::read;
 +        if (!resume && (page != books::game || books::opening)) return;
-+        journey::browser.open(panel, ps2::os::path(ps2::quick_folder("states")));
-+    } else if (!confirm::alert && !companions::dialog.active && books::enabled() && books::view().page != books::home && books::view().page != books::repair) {
++    } else if (!confirm::alert && !companions::dialog.active && books::enabled() && !title && page != books::repair) {
 +        field::shortcut = true;
 +        return;
 +    }
++    // Reading the saves and painting the first panel can take longer
++    // than a complete audio queue. Pause before either operation.
++    g_menu_hold.store(!title, std::memory_order_release);
++    if (g_pipe) g_pipe->pause(!title);
++    if (panel != journey::Panel::closed)
++        journey::browser.open(panel, ps2::os::path(ps2::quick_folder("states")));
      reload_keys_if_changed();
      g_note_text.clear();
      g_key_note.clear();
 -    g_menu.open();
 +    g_language.open();
-+    const bool title = books::view().page == books::home;
 +    books::editing = title;
 +    music::stream.paused = !title;
 +    g_menu.open(title);
      g_menu.set_key_rows(keymap::kChangeableCount);
 -    g_menu_hold.store(true, std::memory_order_release);
-+    g_menu_hold.store(!title, std::memory_order_release);
      g_menu_opened_ticks = SDL_GetTicks();
      SDL_SetRelativeMouseMode(SDL_FALSE);  // the pointer can click the entries
      SDL_ShowCursor(SDL_ENABLE);
-@@ -997,18 +1079,22 @@ void open_menu(const char *why) {
+@@ -997,18 +1083,23 @@ void open_menu(const char *why) {
          g_notice_text.clear();
          refresh_title();
      }
@@ -1197,10 +1277,11 @@ index 419c9cc..4537c2d 100644
      apply_mouse_mode();
 -    std::fprintf(stderr, "[menu] the quick menu closes (%s) after %.1f s; the game goes on\n", why, (SDL_GetTicks() - g_menu_opened_ticks) / 1000.0);
 +    std::fprintf(stderr, "[menu] the quick menu closes (%s) after %.1f s\n", why, (SDL_GetTicks() - g_menu_opened_ticks) / 1000.0);
++    if (g_pipe) g_pipe->pause(false);
      g_menu_hold.store(false, std::memory_order_release);
  }
 
-@@ -1078,6 +1164,7 @@ bool capture_event(const SDL_Event &e) {
+@@ -1078,6 +1169,7 @@ bool capture_event(const SDL_Event &e) {
      } else {
          g_menu.stop_capture();
          g_key_note = message;
@@ -1208,7 +1289,7 @@ index 419c9cc..4537c2d 100644
          write_key_lines(changed);
          std::fprintf(stderr, "[menu] keys: %s\n", message.c_str());
      }
-@@ -1086,9 +1173,15 @@ bool capture_event(const SDL_Event &e) {
+@@ -1086,9 +1178,15 @@ bool capture_event(const SDL_Event &e) {
  }
 
  // what an entry does; step is -1 or 1 for left and right (Enter and a click go forward)
@@ -1224,7 +1305,7 @@ index 419c9cc..4537c2d 100644
      case Command::none: menu_paint(); return;  // (Quit asked once: the entry shows the question)
      case Command::resume: close_menu("Resume"); return;
      case Command::save:
-@@ -1103,11 +1196,18 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1103,11 +1201,18 @@ void menu_command(quickmenu::Command c, int step) {
          return;
      case Command::look: cycle_look(step); break;
      case Command::scale:
@@ -1244,7 +1325,7 @@ index 419c9cc..4537c2d 100644
          std::fprintf(stderr, "[menu] resolution switched live to %dx\n", g_scale_next);
          break;
      case Command::sharp_2d:
-@@ -1118,13 +1218,16 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1118,13 +1223,16 @@ void menu_command(quickmenu::Command c, int step) {
          g_sharp_next = (g_sharp_next + step + 3) % 3;
          g_keys.sharp_2d = g_sharp_next;
          rewrite_keys_file([](const std::string &t) { return keymap::with_sharp_2d(t, g_sharp_next); }, "2D art filter");
@@ -1263,7 +1344,7 @@ index 419c9cc..4537c2d 100644
          set_notice(std::string("Overscan crop: ") + kCrop[g_overscan]);
          std::fprintf(stderr, "[menu] overscan crop: %s\n", kCrop[g_overscan]);
          break;
-@@ -1132,12 +1235,13 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1132,12 +1240,13 @@ void menu_command(quickmenu::Command c, int step) {
      case Command::widescreen: {
          // takes effect at the game's next frame (the 16:9 stretch and the game's widescreen words together; ps2::set_widescreen)
          if (ps2::g_options.widescreen_built) {
@@ -1279,7 +1360,7 @@ index 419c9cc..4537c2d 100644
          g_keys.widescreen = on ? 1 : 0;
          set_notice(std::string("Widescreen: ") + (on ? "16:9" : "4:3"));
          std::fprintf(stderr, "[menu] widescreen %s\n", on ? "on" : "off");
-@@ -1150,6 +1254,7 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1150,6 +1259,7 @@ void menu_command(quickmenu::Command c, int step) {
      case Command::key_defaults: {
          std::vector<int> changed;
          keymap::restore_default_inputs(g_keys, changed);
@@ -1287,7 +1368,7 @@ index 419c9cc..4537c2d 100644
          write_key_lines(changed);
          g_key_note = changed.empty() ? "These are the default keys already." : "The default keys are back.";
          std::fprintf(stderr, "[menu] the default keys are back (%zu button%s changed)\n", changed.size(), changed.size() == 1 ? "" : "s");
-@@ -1159,10 +1264,14 @@ void menu_command(quickmenu::Command c, int step) {
+@@ -1159,10 +1269,14 @@ void menu_command(quickmenu::Command c, int step) {
          // the menu stays open behind the card (the game keeps holding); the card's own buttons close it when they save or load
          show_key_card("Keys in the quick menu");
          break;
@@ -1303,7 +1384,7 @@ index 419c9cc..4537c2d 100644
          close_menu("Quit the game");  // a game that waits for the menu must go on to see the halt
          return;
      }
-@@ -1188,10 +1297,14 @@ bool menu_pointer_select() {
+@@ -1188,10 +1302,14 @@ bool menu_pointer_select() {
      return g_menu.select_at(x * pw / std::max(ww, 1), y * ph / std::max(wh, 1));
  }
 
@@ -1318,7 +1399,7 @@ index 419c9cc..4537c2d 100644
          if (e.type == SDL_KEYDOWN && !e.key.repeat && is_menu_key(e.key.keysym.scancode)) {
              open_menu((std::string("key ") + SDL_GetScancodeName(e.key.keysym.scancode)).c_str());
              return true;
-@@ -1208,6 +1321,7 @@ bool menu_event(const SDL_Event &e) {
+@@ -1208,6 +1326,7 @@ bool menu_event(const SDL_Event &e) {
          }
          return false;
      }
@@ -1326,7 +1407,7 @@ index 419c9cc..4537c2d 100644
      const auto side = [](int step) { menu_command(g_menu.side(), step); };
      const auto move = [](int step) {
          g_menu.move(step);
-@@ -1239,6 +1353,7 @@ bool menu_event(const SDL_Event &e) {
+@@ -1239,6 +1358,7 @@ bool menu_event(const SDL_Event &e) {
              break;
          // the program's keys keep working; those that need the game running close the menu first
          case SDL_SCANCODE_F2: if (!e.key.repeat) menu_command(Command::look, 1); break;
@@ -1334,7 +1415,7 @@ index 419c9cc..4537c2d 100644
          case SDL_SCANCODE_F5: if (!e.key.repeat) menu_command(Command::save, 1); break;
          case SDL_SCANCODE_F8: if (!e.key.repeat) menu_command(Command::load, 1); break;
          case SDL_SCANCODE_F9:
-@@ -1261,8 +1376,12 @@ bool menu_event(const SDL_Event &e) {
+@@ -1261,8 +1381,12 @@ bool menu_event(const SDL_Event &e) {
          case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(1); break;
          case SDL_CONTROLLER_BUTTON_DPAD_LEFT: side(-1); break;
          case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: side(1); break;
@@ -1349,7 +1430,7 @@ index 419c9cc..4537c2d 100644
          case SDL_CONTROLLER_BUTTON_GUIDE: close_menu("the Guide button"); break;
          case SDL_CONTROLLER_BUTTON_START: close_menu("Start"); break;
          default: break;
-@@ -1298,18 +1417,39 @@ bool menu_event(const SDL_Event &e) {
+@@ -1298,18 +1422,39 @@ bool menu_event(const SDL_Event &e) {
 
  void show_notice() {
      ps2::QuickNotice n;
@@ -1391,7 +1472,7 @@ index 419c9cc..4537c2d 100644
          if (g_beep_on && n.kind > 0) g_beep_request = n.kind;
          refresh_title();
      } else if (!g_notice_text.empty() && static_cast<Sint32>(SDL_GetTicks() - g_notice_until) >= 0) {
-@@ -1345,28 +1485,55 @@ struct EventTimer {
+@@ -1345,28 +1490,55 @@ struct EventTimer {
      }
  };
 
@@ -1449,7 +1530,7 @@ index 419c9cc..4537c2d 100644
              if (e.key.keysym.scancode == SDL_SCANCODE_F5) ps2::quick_request(ps2::QuickKey::save);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F8) ps2::quick_request(ps2::QuickKey::load);
              else if (e.key.keysym.scancode == SDL_SCANCODE_F9) ps2::quick_request(ps2::QuickKey::report);
-@@ -1403,6 +1570,12 @@ void poll() {
+@@ -1403,6 +1575,12 @@ void poll() {
      const auto after_events = ps2::hitch::on() ? ps2::hitch::Clock::now() : ps2::hitch::Clock::time_point{};
      for (int port = 0; port < ps2::pad_count(); ++port) poll_port(port);
      show_notice();
@@ -1462,7 +1543,7 @@ index 419c9cc..4537c2d 100644
      if (g_menu_redraw) menu_show_again();
      if (ps2::hitch::on() && ps2::hitch::ms_since(after_events) > ps2::hitch::threshold_ms() / 3)
          std::fprintf(stderr, "[hitch] reading the controllers and the notice took %.1f ms%s", ps2::hitch::ms_since(after_events), "\n");
-@@ -1410,12 +1583,12 @@ void poll() {
+@@ -1410,12 +1588,12 @@ void poll() {
 
  void show_pixels(const std::uint32_t *rgba, std::uint32_t w, std::uint32_t h) {
      static bool tex_wide = false;
@@ -1477,7 +1558,7 @@ index 419c9cc..4537c2d 100644
          SDL_RenderSetLogicalSize(g_renderer, static_cast<int>(w), static_cast<int>(w) * (tex_wide ? 9 : 3) / (tex_wide ? 16 : 4));
          g_tex_w = w;
          g_tex_h = h;
-@@ -1460,14 +1633,14 @@ bool no_limit() {
+@@ -1460,48 +1638,59 @@ bool no_limit() {
  // that takes its sound in large blocks (wireless headsets over WASAPI) then makes the frames uneven: seven of 20 ms, one of 30 ms, one
  // of 3 ms, about six times a second (measured with Urban Reign and a Corsair HS80), which shows as judder in every camera pan even
  // at a steady 50 fps. By default the clock paces the game instead, one frame every 1/50 or 1/60 s, and the sound only steers that
@@ -1492,9 +1573,29 @@ index 419c9cc..4537c2d 100644
 -constexpr double kSteerMs = 90.0;  // the sound the clock-paced game keeps waiting for the device: enough that a device taking large blocks does not dip it under the stretcher's gap guard (~45 ms with a 20 ms frame), which would stretch the sound for no reason
 +constexpr double kSteerMs = 100.0;  // the sound the clock-paced game keeps waiting for the device: enough that a device taking large blocks does not dip it under the stretcher's gap guard (~45 ms with a 20 ms frame), which would stretch the sound for no reason
 
- // Waits until the performance counter reaches `target`: sleeps while more than 2 ms are left, then spins, for a frame edge within
- // a few microseconds (SDL_Delay alone wakes up to a millisecond late, which is the unevenness this is meant to remove).
-@@ -1482,23 +1655,23 @@ void wait_until(std::uint64_t target) {
+-// Waits until the performance counter reaches `target`: sleeps while more than 2 ms are left, then spins, for a frame edge within
+-// a few microseconds (SDL_Delay alone wakes up to a millisecond late, which is the unevenness this is meant to remove).
++// Sleep through most of the interval, then yield until the clock edge.
+ void wait_until(std::uint64_t target) {
+     const std::uint64_t frequency = SDL_GetPerformanceFrequency();
+     for (;;) {
+         const std::uint64_t now = SDL_GetPerformanceCounter();
+         if (now >= target) return;
+         const double left_ms = static_cast<double>(target - now) * 1000.0 / static_cast<double>(frequency);
++#ifdef __linux__
++        // Sleep closer to the edge on Linux. After a late wake, reserve
++        // that much time for the scheduler, then ease back to short yields.
++        static thread_local double margin = .25;
++        if (left_ms > margin) {
++            const auto sleep = left_ms - margin;
++            std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(sleep));
++            const auto over = (SDL_GetPerformanceCounter() - now) * 1000.0 / frequency - sleep;
++            margin = std::clamp(std::max(margin - .01, over + .1), .25, 2.);
++        }
++#else
+         if (left_ms > 2.0) SDL_Delay(static_cast<Uint32>(left_ms - 1.5));
++#endif
+         else std::this_thread::yield();
      }
  }
 
@@ -1526,8 +1627,21 @@ index 419c9cc..4537c2d 100644
 +        if (now < g_last) wait_until(g_last);
          // a device that takes far less than the game makes (or none at all) must still hold the game: the old wait, as a ceiling
          const double hold = audio_seconds();
-         while (g_pipe->queued_ms() > 3.0 * kSteerMs && audio_seconds() - hold < 1.0) SDL_Delay(1);
-@@ -1525,8 +1698,14 @@ void pace() {
+-        while (g_pipe->queued_ms() > 3.0 * kSteerMs && audio_seconds() - hold < 1.0) SDL_Delay(1);
++        while (g_pipe->queued_ms() > 3.0 * kSteerMs && !g_menu_hold.load() && audio_seconds() - hold < 1.0) SDL_Delay(1);
+         const double waited = audio_seconds() - started;
+         g_pipe->note_wait(waited);
+         note_audio();
+@@ -1516,7 +1705,7 @@ void pace() {
+         // the frames (how much it slows down decides how much the sound is stretched) and does not count this wait as slowness.
+         g_pipe->frame(audio_seconds());
+         const double started = audio_seconds();
+-        while (g_pipe->full() && audio_seconds() - started < 1.0) SDL_Delay(1);  // at most a second: a stopped device must not hold the game
++        while (g_pipe->full() && !g_menu_hold.load() && audio_seconds() - started < 1.0) SDL_Delay(1);  // at most a second: a stopped device must not hold the game
+         const double waited = audio_seconds() - started;
+         g_pipe->note_wait(waited);
+         note_audio();
+@@ -1525,8 +1714,14 @@ void pace() {
          return;
      }
      const std::uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1543,19 +1657,43 @@ index 419c9cc..4537c2d 100644
      if (g_last && now - g_last < period) {
          SDL_Delay(static_cast<Uint32>((period - (now - g_last)) * 1000 / frequency));
          g_last += period;
-@@ -1667,9 +1846,9 @@ void on_vblank() {
+@@ -1661,17 +1856,31 @@ FrameLog &frame_log() {  // made on first use, so switches.txt can set PS2_FRAME
+     return log;
+ }
+
++void schedule_picture(std::uint32_t frame, bool threaded) {
++    if (!g_gpu_present) return;
++    presentation::Clock::time_point target{};
++    if (g_last && !books::opening && g_speed.load() == 1 && !no_limit() && !audio_paced()) {
++        const double seconds = (double(SDL_GetPerformanceCounter()) - g_last) / SDL_GetPerformanceFrequency();
++        const double period = ps2::g_options.pal ? .020 : 1001. / 60000.;
++        target = presentation::schedule.deadline(presentation::Clock::now(), seconds, period, threaded);
++    }
++    presentation::schedule.post(frame, target);
++}
++
+ void on_vblank() {
+     show_speed();
+-    poll();
++    schedule_picture(ps2::picture_frame(), false);
      present();
      pace();
++    // The guest samples the host on its next tick. Include input arriving
++    // during the render and pacing waits in that same sample.
++    poll();
      if (frame_log().file) frame_log().frame(0.0, 0.0, queued_ms());
 -    if (g_menu.is_open()) {  // the quick menu: this thread is the window's too, so it answers the window while the game waits
 +    if (g_menu_hold.load()) {  // the quick menu: this thread is the window's too, so it answers the window while the game waits
          const double since = audio_seconds();
 -        while (g_menu.is_open()) {
 +        while (g_menu_hold.load()) {
++            SDL_WaitEventTimeout(nullptr, 4);
              poll();
-             SDL_Delay(10);
+-            SDL_Delay(10);
          }
-@@ -1770,6 +1949,10 @@ bool g_beep_running = false;
+         if (g_pipe) g_pipe->note_wait(audio_seconds() - since);  // the wait is no slowness of the game: no stretched sound after it
+         g_last = 0;
+@@ -1770,6 +1979,10 @@ bool g_beep_running = false;
 
  // Adds the tone that was asked for to the game's sound (48000 Hz stereo), in place. Runs on the sound device's thread.
  void mix_beep(std::int16_t *samples, std::size_t frames) {
@@ -1566,7 +1704,7 @@ index 419c9cc..4537c2d 100644
      static const Tone *seq = nullptr;
      static std::size_t count = 0, index = 0;
      static int left = 0, total = 0;
-@@ -1805,7 +1988,30 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
+@@ -1805,7 +2018,30 @@ void mix_beep(std::int16_t *samples, std::size_t frames) {
  void queue_audio(const std::int16_t *samples, std::size_t frames) {
      const double now = audio_seconds();
      pushlog().add(0, static_cast<int>(frames), now);
@@ -1598,7 +1736,7 @@ index 419c9cc..4537c2d 100644
  }
 
  // The sound device asks for its next block (its own thread): the pipe hands over the game's sound, stretched when the game is slow,
-@@ -1817,7 +2023,7 @@ void audio_callback(void *, Uint8 *stream, int length) {
+@@ -1817,7 +2053,7 @@ void audio_callback(void *, Uint8 *stream, int length) {
          ps2::crash::enter_thread(ps2::crash::Thread::Sound);
      }
      ps2::crash::test_poll(ps2::crash::Thread::Sound);
@@ -1607,7 +1745,7 @@ index 419c9cc..4537c2d 100644
  }
 
  void write_audio_dumps() {
-@@ -1849,6 +2055,8 @@ void note_audio() {
+@@ -1849,6 +2085,8 @@ void note_audio() {
      seen = dry;
  }
 
@@ -1616,7 +1754,15 @@ index 419c9cc..4537c2d 100644
  // at the end of a window run: how much sound the game made, how it was played, and how much silence there was
  void finish_audio() {
      if (g_audio && g_pipe) {
-@@ -1912,8 +2120,14 @@ bool open_window(bool fullscreen) {
+@@ -1857,6 +2095,7 @@ void finish_audio() {
+         write_audio_dumps();
+         const ps2sound::PipeStats s = g_pipe->stats();
+         const double wall = s.first >= 0.0 ? s.last - s.first : 0.0;
++        if (s.paused) std::fprintf(stderr, "[audio] menu pause %.2f s\n", s.paused / 48000.0);
+         std::fprintf(stderr, "[audio] the device got %.2f s of sound in %.2f s; the queue ran dry %llu times (about %.2f s of silence in between), %llu samples dropped\n",
+                      static_cast<double>(s.pushed) / 48000.0, wall, static_cast<unsigned long long>(s.dry), static_cast<double>(s.silence) / 48000.0,
+                      static_cast<unsigned long long>(s.dropped));
+@@ -1912,8 +2151,14 @@ bool open_window(bool fullscreen) {
          if (SDL_RWops *file = SDL_RWFromFile(db.c_str(), "rb")) std::fprintf(stderr, "[pad] %d button layouts from %s\n", SDL_GameControllerAddMappingsFromRW(file, 1), db.c_str());
      }
      if (!script.empty()) load_pad_script(script);
@@ -1632,7 +1778,7 @@ index 419c9cc..4537c2d 100644
      if (const std::string word = ps2::os::env("PS2_LOOK"); !word.empty()) {
          for (int i = 0; i < keymap::kLookCount; ++i)
              if (word == keymap::look_word(i) || word == std::to_string(i)) g_look = i, g_look_forced = true;
-@@ -1921,8 +2135,11 @@ bool open_window(bool fullscreen) {
+@@ -1921,8 +2166,11 @@ bool open_window(bool fullscreen) {
      }
      load_keys();
      // Widescreen: the 'widescreen' line of keys.ini (the quick menu writes it) wins over --widescreen, so the player's last choice stays.
@@ -1646,7 +1792,7 @@ index 419c9cc..4537c2d 100644
      } else if (g_keys.widescreen >= 0) {
          ps2::g_options.widescreen = g_keys.widescreen != 0;
          std::fprintf(stderr, "[video] widescreen %s from %s\n", g_keys.widescreen ? "on" : "off", g_keys_path.c_str());
-@@ -1947,6 +2164,7 @@ bool open_window(bool fullscreen) {
+@@ -1947,6 +2195,7 @@ bool open_window(bool fullscreen) {
      if (!g_sharp_locked && g_keys.sharp_2d >= 0) ps2::os::set_env("PS2_SHARP_2D", std::to_string(g_keys.sharp_2d));
      g_sharp_now = ps2::os::env("PS2_SHARP_2D").empty() ? 1 : std::clamp(std::atoi(ps2::os::env("PS2_SHARP_2D").c_str()), 0, 2);
      g_sharp_next = g_sharp_locked ? g_sharp_now : (g_keys.sharp_2d >= 0 ? g_keys.sharp_2d : g_sharp_now);
@@ -1654,7 +1800,7 @@ index 419c9cc..4537c2d 100644
      Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0u);
  #ifdef __APPLE__
      if (!std::getenv("PS2_SDL_RENDERER")) flags |= SDL_WINDOW_METAL;
-@@ -1978,6 +2196,10 @@ bool open_window(bool fullscreen) {
+@@ -1978,6 +2227,10 @@ bool open_window(bool fullscreen) {
      static ps2sound::PipeConfig config;
      const std::string stretch = ps2::os::env("PS2_AUDIO_STRETCH"), stretch_max = ps2::os::env("PS2_AUDIO_STRETCH_MAX");
      config.stretch = stretch != "0";
@@ -1665,7 +1811,7 @@ index 419c9cc..4537c2d 100644
      if (const double limit = std::atof(stretch_max.c_str()); limit >= 1.5 && limit <= 20.0) config.max_ratio = limit;
      static ps2sound::SoundPipe pipe(config);
      g_pipe = &pipe;
-@@ -2012,7 +2234,7 @@ bool open_window(bool fullscreen) {
+@@ -2012,7 +2265,7 @@ bool open_window(bool fullscreen) {
          if (SDL_IsGameController(i)) open_pad(i);
      SDL_ShowCursor(SDL_DISABLE);  // no pointer over the game (the title bar and the window's edge still show it)
      g_notice_text = kStartNotice;
@@ -1674,7 +1820,7 @@ index 419c9cc..4537c2d 100644
                   g_keys.inputs[keymap::Menu].empty() ? "" : (" or " + keymap::input_name(g_keys.inputs[keymap::Menu][0])).c_str());
      g_notice_until = SDL_GetTicks() + 30000;
      refresh_title();
-@@ -2135,7 +2357,12 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2135,7 +2388,12 @@ int run_window(const std::function<int()> &emulate) {
      g_gpu_present = attach_gpu();
      std::fprintf(stderr, "[window] %s\n", g_gpu_present ? "presenting through WebGPU" : "presenting through SDL");
      if (!g_gpu_present && !create_renderer()) return 1;
@@ -1688,7 +1834,7 @@ index 419c9cc..4537c2d 100644
      if (!threads) {
          ps2::g_options.on_vblank = on_vblank;
          // The game runs on this thread, so while it waits for a live translation (15 to 35 s) it must still take the window's messages, or
-@@ -2143,13 +2370,23 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2143,13 +2401,15 @@ int run_window(const std::function<int()> &emulate) {
          ps2::g_options.keep_alive = [] { poll(); };
          const int result = emulate();
          finish_audio();
@@ -1701,19 +1847,45 @@ index 419c9cc..4537c2d 100644
      }
      ps2::g_options.on_vblank = [] {
          const auto t0 = WaitLog::Clock::now();
-+        // Leave a little render time past the simulation deadline for a
-+        // full scene. Held pictures and the intro keep their native timing.
-+        if (g_last && g_gpu_present && !books::opening && g_speed.load() == 1 && !no_limit() && !audio_paced()) {
-+            const auto freq = double(SDL_GetPerformanceFrequency());
-+            const auto remaining = (double(g_last) - SDL_GetPerformanceCounter()) / freq +
-+                                   (ps2::g_options.pal ? .020 : .016683333) + presentation::schedule.budget() * 1e-6;
-+            const auto delay = std::chrono::duration<double>(remaining);
-+            presentation::schedule.post(ps2::frames_run(), t0 + std::chrono::duration_cast<WaitLog::Clock::duration>(delay));
-+        }
++        schedule_picture(ps2::frames_run(), true);
          ps2::post_present();
          const auto t1 = WaitLog::Clock::now();
          pace();
-@@ -2217,13 +2454,15 @@ int run_window(const std::function<int()> &emulate) {
+@@ -2189,6 +2449,12 @@ int run_window(const std::function<int()> &emulate) {
+         ps2::wake_render_thread();
+     });
+     const std::function<void(const std::uint32_t *, std::uint32_t, std::uint32_t)> copy = show_pixels, none;
++    const auto wait_for_work = [] {
++        // During a modal pause SDL events are the only source of fresh input.
++        // Leave the event in the queue for poll(), including controller hotplug.
++        if (g_menu_hold.load()) SDL_WaitEventTimeout(nullptr, 4);
++        else ps2::wait_render_work(2);
++    };
+     while (!done.load()) {
+         if (ps2::hitch::on()) {  // PS2_HITCH_LOG=<ms>: the window's own event handling
+             const auto p0 = WaitLog::Clock::now();
+@@ -2200,30 +2466,32 @@ int run_window(const std::function<int()> &emulate) {
+         }
+         window_stage("drawing the pictures of the emulation (render_pending)");
+         if (!waits().on) {
+-            if (ps2::render_pending(g_gpu_present, g_gpu_present ? none : copy, show_speed, 8.0) == ps2::Rendered::idle) {
++            if (ps2::render_pending(g_gpu_present, g_gpu_present ? none : copy, show_speed, 4.0) == ps2::Rendered::idle) {
+                 window_stage("waiting for the emulation to post work (wait_render_work)");
+-                ps2::wait_render_work(4);
++                wait_for_work();
+             }
+             continue;
+         }
+         const auto t0 = WaitLog::Clock::now();
+-        const bool idle = ps2::render_pending(g_gpu_present, g_gpu_present ? none : copy, show_speed, 8.0) == ps2::Rendered::idle;
++        const bool idle = ps2::render_pending(g_gpu_present, g_gpu_present ? none : copy, show_speed, 4.0) == ps2::Rendered::idle;
+         const auto t1 = WaitLog::Clock::now();
+         if (idle) {
+             window_stage("waiting for the emulation to post work (wait_render_work)");
+-            ps2::wait_render_work(4);
++            wait_for_work();
+         }
+         waits().working.store(waits().working.load() + std::chrono::duration<double, std::milli>(t1 - t0).count());
          if (idle) waits().idle.store(waits().idle.load() + WaitLog::ms(t1));
      }
      emulation.join();

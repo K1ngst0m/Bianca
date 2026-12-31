@@ -130,6 +130,33 @@ static void deadlines() {
     assert(queue.take(11) == presentation::Clock::time_point{});
     assert(queue.take(12) == t + 17ms);
     assert(queue.take(13) == t + 33ms);
+
+    // A light and a heavy field must land on the same clock phase.
+    // Drawing on the game thread must not add a whole queued interval.
+    for (bool threaded : {false, true}) {
+        const auto target = t + 4ms + (threaded ? 20ms : 0ms);
+        for (auto cost : {250us, 3500us}) {
+            auto edge = queue.deadline(t + cost, std::chrono::duration<double>(cost).count(), .020, threaded);
+            assert(edge >= target - 1us && edge <= target + 1us);
+        }
+    }
+    // Unconsumed slots must not pace fast-forward, or inherit the
+    // renderer's old allowance on the first tick after restoring a save.
+    queue.post(14, t + 50ms);
+    queue.feedback(1200);
+    queue.post(18, queue.deadline(t, .080, .020, true));
+    assert(queue.take(18) == presentation::Clock::time_point{});
+    assert(queue.budget() == 4000);
+    queue.deadline(t, .014, .020, true);
+    queue.deadline(t, .050, .020, false);
+    assert(queue.budget() == 4000);
+    assert(queue.deadline(t, .014, .020, false) <= t);
+    assert(queue.budget() == 12000);
+    queue.deadline(t, .008, .020, false);
+    assert(queue.budget() == 12000);
+    queue.post(19, {});
+    assert(queue.deadline(t, .008, .020, false) <= t);
+    assert(queue.budget() == 8000);
 }
 
 int main() {
