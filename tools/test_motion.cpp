@@ -6,6 +6,7 @@
 #include "../pc/presentation.hpp"
 #include <cassert>
 #include <deque>
+#include <thread>
 
 using namespace ps2::gs;
 namespace m = ps2::gs::gpu::motion;
@@ -121,6 +122,23 @@ static void uploads() {
     }
 }
 
+static void presentationRate() {
+    presentation::PresentCounter counter;
+    // Same 60 clock ticks in each mode, different numbers of presents.
+    for (int step : {2, 1}) {
+        for (int field = 0; field < 60; ++field)
+            if (field % step == 0) counter.record();
+        assert(counter.sample(1.0) == 60.0 / step);
+    }
+    assert(counter.sample(1.0) == 0.0);
+    std::thread worker([&] {
+        for (int i = 0; i < 75; ++i) counter.record();
+    });
+    const double first = counter.sample(1.0);
+    worker.join();
+    assert(first + counter.sample(2.0) * 2.0 == 75.0);
+}
+
 static void deadlines() {
     using namespace std::chrono_literals;
     static_assert(presentation::nextTick(100, 149, 16, true) == 116);
@@ -185,6 +203,7 @@ static void deadlines() {
 
 int main() {
     uploads();
+    presentationRate();
     deadlines();
     dialogue(false);
     dialogue(true);

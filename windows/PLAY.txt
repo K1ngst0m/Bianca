@@ -130,6 +130,8 @@ for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
 fields on your current display. Widescreen and Wide layout are the defaults.
 WebGPU defaults to 60 FPS. Use --fps 30 for the original motion or lower GPU load.
 This only changes rendering. Movies and scene cuts keep their original cadence.
+The title bar counts frames sent to the window each second. Skipped frames
+do not count. The number can drop when a menu pauses the game.
 F1 > Picture > Aspect switches the scene between widescreen and 4:3 (--wide or --compat).
 F1 > Picture > Menu changes the menus without moving the camera. Wide layout keeps
 the opening menu at the top left and moves the HUD towards the sides.

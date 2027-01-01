@@ -29,6 +29,19 @@ constexpr std::uint64_t nextTick(std::uint64_t last, std::uint64_t now, std::uin
     return last + period;
 }
 
+// A field may be skipped or presented later on the submit worker. Only
+// the window thread samples the counter, once per title update.
+class PresentCounter {
+    std::atomic<std::uint64_t> frames{0};
+
+public:
+    void record() { frames.fetch_add(1, std::memory_order_relaxed); }
+    double sample(double seconds) {
+        return static_cast<double>(frames.exchange(0, std::memory_order_relaxed)) / seconds;
+    }
+};
+inline PresentCounter presents;
+
 struct Schedule {
     // Give slower scenes more time to reach the compositor. Increase the
     // allowance only after a late submit and retire it gradually on time.
