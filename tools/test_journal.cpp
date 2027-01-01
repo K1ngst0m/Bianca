@@ -91,7 +91,42 @@ static void pitch() {
     fx.reset();
     assert(!fx.busy());
 }
+// #31: before scrolling starts, switching to native rows must leave
+// the second line and its shadow exactly where the composed page put them.
+static void scrollTransition() {
+    using namespace typography;
+    DialoguePage page;
+    page.script = Script::latin;
+    page.top = 319;
+    page.body = TextDecoder::page("One\nTwo", page.script, [](unsigned) { return FontMetrics{16, 18}; });
+    for (float sx : {.75f, 1.f}) {
+        page.sx = sx;
+        page.origin = 256 - 222 * sx;
+        for (auto font : {ds, hd}) {
+            const float size = BodySize::scale(page.script, 1.f, sx);
+            const auto layout = page.layout(font, true, size);
+            assert(layout.lines == 2);
+            for (float shadow : {0.f, 2.f}) {
+                const float width = 24 * sx;
+                const float pen = page.origin + shadow * sx;
+                const float advance = layout.glyphs[3].advance * sx;
+                const float x = WindowLayout::centered(pen, width, advance);
+                journey::Letter native{x, page.top + 30 + rim::body_drop + shadow, width, 27, 0};
+                native.anchor = 256 - 224 * sx;
+                native.extent = 448 * sx;
+                auto composed = native;
+                composed.logical = 3;
+                composed.resize(&page, layout, true, size, shadow);
+                native.resize(&page, {}, true, size, shadow);
+                assert(std::abs(native.x - composed.x) < .001f);
+                assert(std::abs(native.y - composed.y) < .001f);
+            }
+        }
+    }
+}
+
 int main() {
+    scrollTransition();
     journey::Letter name{12,30,20,20,1};
     name.otherDx = 3;
     name.otherTabX = 36;

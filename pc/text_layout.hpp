@@ -313,7 +313,9 @@ struct DialoguePage {
         const float advance = g.advance * scale * sx;
         float x = origin + g.x * scale * sx;
         if (script == Script::latin) x = WindowLayout::centered(x, width, advance);
-        const float pitch = 30 + (scale - 1) * 15;
+        // Named Latin text switches to native rows when the next message arrives.
+        // Keep their pitch even when the glyphs shrink to match Party Chat.
+        const float pitch = named && script == Script::latin && scale < 1 ? 30.f : 30 + (scale - 1) * 15;
         // Use part of the tab inset to keep third-line descenders and
         // their shadows clear of the bottom rim at the largest size.
         const float drop = named ? rim::body_drop - 27 * std::max(0.f, scale - 1) : 0.f;

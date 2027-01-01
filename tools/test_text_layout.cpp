@@ -74,6 +74,19 @@ static void sizes() {
         assert((g.x + g.advance) * tight.scale <= 449);
     page.body = decode("one two\nthree four");
     assert(page.layout(ds, true, .85f).lines == 2);
+    // #31: appending a message switches to scrolling at the native 30-unit pitch.
+    // The second line must start at that same baseline before the scroll.
+    for (float sx : {.75f, 1.f}) {
+        auto fixed = page;
+        fixed.sx = sx;
+        for (auto font : {ds, hd}) {
+            const float scale = BodySize::scale(Script::latin, 1.f, sx);
+            const auto rows = fixed.layout(font, true, scale);
+            assert(rows.lines == 2);
+            const auto last = fixed.position(rows.glyphs.back(), 16, rows.scale);
+            assert(last.y == fixed.top + 30 + rim::body_drop);
+        }
+    }
     page.generatedBreaks = true;
     assert(page.layout(ds, true, .85f).lines == 1);
     assert(page.layout(ds, true, 1.f).lines == 2);

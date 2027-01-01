@@ -92,7 +92,11 @@ struct Letter {
             // Grow into the window insets evenly. Never squeeze the last
             // word more than the first, or break a joined Arabic run.
             const float horizontal = std::min(requested, battle ? 1.04f : 1.02f);
-            const float origin = anchor + (horizontal > 1.f ? extent / 2 : 0.f);
+            // Scrolling Latin rows must scale around the same text origin
+            // as the composed page, including the shadow's offset.
+            const bool latinBody = named && page && page->script == typography::Script::latin && !battle;
+            const float origin = latinBody ? page->origin + shadow * page->sx
+                                           : anchor + (horizontal > 1.f ? extent / 2 : 0.f);
             x = origin + (x - origin) * horizontal;
             w *= horizontal;
             const float vertical = std::min(requested, battle ? 1.1f : 1.15f);
