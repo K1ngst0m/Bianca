@@ -10,6 +10,7 @@ import unicodedata
 from PIL import Image, ImageDraw, ImageFont
 from han_codec import HAN
 import arabic
+import korean
 import bitmap_bank as dots
 import companion_fonts
 
@@ -259,10 +260,10 @@ SPANISH_COMMANDS = (
 
 
 def menu_labels():
-    for texts, label, es in zip(COMMANDS, arabic.COMMANDS, SPANISH_COMMANDS, strict=True):
-        yield (*texts, label, es)
+    for texts, *labels in zip(COMMANDS, arabic.COMMANDS, SPANISH_COMMANDS, korean.COMMANDS, strict=True):
+        yield (*texts, *labels)
     alphabet = "".join(map(chr, range(32, 127)))
-    yield (alphabet,) * 5
+    yield (alphabet,) * 6
     path = Path(__file__).resolve().parents[1] / "pc/words.hpp"
     for line in path.read_text(encoding="ascii").splitlines():
         if line.startswith("BIANCA_LABEL("):
@@ -270,7 +271,7 @@ def menu_labels():
             if len(row) != 4 or not all(0 < len(s) < 128 for s in row):
                 raise ValueError(line)
             key = line.split("(", 1)[1].split(",", 1)[0]
-            yield (*row[:3], arabic.SETTINGS[key], row[3])
+            yield (*row[:3], arabic.SETTINGS[key], row[3], korean.SETTINGS[key])
 
 
 def button_masks():
@@ -352,7 +353,7 @@ def command_glyphs():
         code = key & 65535
         char = "Lv" if code == 0x1004 else code.to_bytes(2, "big").decode("cp932")
         yield key, ink, advance, unicodedata.normalize("NFKC", char)
-    for language in (0, 1, 2, 4):
+    for language in (0, 1, 2, 4, 5):
         latin = language in (0, 4)
         font = face("NotoSans", "Medium") if latin else rounded if language == 1 else face("NotoSansCJK", "Regular")
         height = int(font.size * 1.12)
@@ -370,7 +371,7 @@ def command_glyphs():
                     if following.isalpha():
                         advance = font.getlength(char + following) - font.getlength(following)
                 advance = min(18, max(2, 16 * advance / height))
-                key = ((13 if language == 4 else 4 + language) << 16) | (128 * row + i)
+                key = ({4: 13, 5: 19}.get(language, 4 + language) << 16) | (128 * row + i)
                 mask = ink.resize((128, 128), Image.Resampling.LANCZOS)
                 yield key, mask, advance, char
                 if language == 0 and texts[3].isascii():
@@ -427,7 +428,9 @@ def build(output, font):
                     role = "number"
                 elif group in (12, 16):
                     role = "dialogue"
-                elif group in (4, 5, 6, 7, 13):
+                elif group in korean.CELLS and flag & 2:
+                    role = "syllable" if group == 17 else "compact"
+                elif group in (4, 5, 6, 7, 13, 19):
                     role = "command"
                 elif (group == 2 and flag & 2) or group == 15:
                     role = "narrow"
@@ -465,6 +468,8 @@ def build(output, font):
                 add(code + (style << 16), ink, step, flag, k)
         for key, ink, advance, label in command_glyphs():
             add(key, ink, advance, 0, label)
+        for key, ink, flag, label in korean.game_cells():
+            add(key, ink, 15.25, flag, label)
         chars, _, clusters = companion_fonts.repertoire()
         for code in sorted(chars):
             ch = clusters.get(code, chr(code))

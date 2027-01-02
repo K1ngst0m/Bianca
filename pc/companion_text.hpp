@@ -27,7 +27,7 @@ template<class Library> struct Translation {
         std::error_code ec;
         return !std::filesystem::is_symlink(file, ec) && !ec && std::filesystem::is_regular_file(file, ec);
     }
-    // Read the open-font table only on the two patches with different
+    // Read the open-font table only on the three patches with different
     // character encodings. Also use it for player-entered names without a pack.
     bool font(std::istream &in) {
         char magic[4];
@@ -193,7 +193,7 @@ template<class Library> struct Translation {
         }
         if (folder.empty())
             return;
-        auto pack = folder / (std::string("party-") + (locale == 1 ? "zh-" : "ar-") +
+        auto pack = folder / (std::string("party-") + (locale == 1 ? "zh-" : locale == 2 ? "ar-" : "ko-") +
                               (lib.japanese ? "ja.btext" : "en.btext"));
         if (!regular(pack))
             return;

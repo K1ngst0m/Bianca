@@ -137,6 +137,8 @@ Label value(C cmd, const Values &v) {
             return L::es;
         if (v.language == "Arabic")
             return L::ar;
+        if (v.language == "Korean")
+            return L::ko;
         return v.language;
     case C::encounters:
     case C::drops:

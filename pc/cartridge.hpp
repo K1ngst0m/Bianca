@@ -253,8 +253,8 @@ inline const Library *library() {
         if (!lib->official && !lib->pages.contains(266))
             std::fprintf(stderr, "[party] Reimport your DS game to add the sisters' cabin conversation.\n");
         const auto lang = ps2::os::env("DQ5_LANGUAGE");
-        if (lang == "zh" || lang == "ar") {
-            Translation<Library> text{*lib, lang == "zh" ? 1u : 2u};
+        if (lang == "zh" || lang == "ar" || lang == "ko") {
+            Translation<Library> text{*lib, lang == "zh" ? 1u : lang == "ar" ? 2u : 3u};
             text.load(ps2::os::path(ps2::os::env("BIANCA_COMPANION_FONT")),
                       ps2::os::path(ps2::os::env("BIANCA_COMPANION_TEXT")));
         }

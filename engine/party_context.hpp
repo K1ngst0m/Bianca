@@ -86,12 +86,13 @@ inline bool beginAt(Party &team, const Session &session, Stamp stamp, std::span<
         if (r.matches(story, field))
             active.push_back(r.name);
     auto lang = session.language();
-    if (lang != "en" && lang != "ja" && lang != "zh" && lang != "ar" && lang != "es")
+    if (lang != "en" && lang != "ja" && lang != "zh" && lang != "ar" && lang != "es" && lang != "ko")
         return false;
     auto language = lang == "ja"   ? Language::ja
                     : lang == "zh" ? Language::zh
                     : lang == "ar" ? Language::ar
                                    : lang == "es" ? Language::es
+                                   : lang == "ko" ? Language::ko
                                    : Language::en;
     return team.begin({v.map, active}, language, assets);
 }

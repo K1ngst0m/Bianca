@@ -126,6 +126,27 @@ static void breaks() {
     auto dsRow = ParagraphLayout::compose(latin, {Script::latin, ds, 116, 30}, true);
     assert(!hdRow.overflow && hdRow.lines == 2 && hdRow.glyphs[3].x == 0 && hdRow.glyphs[3].y == 30);
     assert(!dsRow.overflow && dsRow.lines == 1);
+    // Korean syllables share codes with Japanese marks. The spare kana cell
+    // 0x837e is the word space, and lines break only between words.
+    auto ko = TextDecoder::page("\x81\x43\x83\x7e\x81\x6d\x81\x47\x81\x44\n\x81\x40\x81\x40\x81\x50", Script::korean, m);
+    assert(ko.size() == 5 && ko[0].code == 0x8143 && ko[1].before == Break::word && ko[1].blanks == 1 &&
+           ko[4].before == Break::continuation && !ko[4].blanks);
+    {
+        const TextStyle face{Script::korean, hd, 448, 30};
+        auto row = TextDecoder::page("\x81\x43\x81\x47\n\x81\x40\x81\x40\x81\x50\x81\x50\x81\x50\n\x81\x40\x81\x40\x81\x50",
+                                     Script::korean, m);
+        auto joined = ParagraphLayout::compose(row, face, true);
+        assert(joined.lines == 2 && joined.glyphs[2].y == 0 &&
+               joined.glyphs[2].x == joined.glyphs[1].x + joined.glyphs[1].advance + face.space());
+        assert(ParagraphLayout::compose(row, face, false).lines == 3);
+        auto ended = TextDecoder::page("\x81\x47\x81\x44\n\x81\x40\x81\x40\x81\x50\x81\x50\x81\x50\n\x81\x40\x81\x40\x81\x50",
+                                       Script::korean, m);
+        assert(ParagraphLayout::compose(ended, face, true).lines == 3);
+        auto narrow = TextDecoder::page("\x81\x43\x81\x47\x83\x7e\x81\x50\x81\x50\x81\x50", Script::korean, m);
+        auto wrapped = ParagraphLayout::compose(narrow, {Script::korean, hd, narrow[0].advance.hd * 4, 30}, true);
+        assert(wrapped.lines == 2 && wrapped.glyphs[2].x == 0 && wrapped.glyphs[2].y == 30);
+    }
+
     auto jp = TextDecoder::page("\x96\xe9\x82\xb1\x8a\x4f\x81\x42", Script::japanese, m);
     auto kinsoku = ParagraphLayout::compose(jp, {Script::japanese, hd, 60, 30}, true);
     assert(kinsoku.glyphs[2].x == 0 && kinsoku.glyphs[3].x == 20 && !kinsoku.overflow);

@@ -32,6 +32,9 @@ struct Ui : GameFont {
         typography::Style style{};
     } cache;
 
+    bool blank(unsigned code) const {
+        return code == 32 || code == 0x8140 || (korean && code == typography::TextDecoder::koreanSpace);
+    }
     typography::FontMetrics dimensions(unsigned code) const {
         auto it = dialogueCells.find(code);
         if (it == dialogueCells.end()) return {};
@@ -50,6 +53,7 @@ struct Ui : GameFont {
         const auto font = style.load();
         const auto script = header.rtl         ? Script::arabic
                             : japanese         ? Script::japanese
+                            : korean           ? Script::korean
                             : !metrics.empty() ? Script::chinese
                                                : Script::latin;
         const float top = tab.top + (script == Script::latin ? 11 : 10);
@@ -95,7 +99,7 @@ struct Ui : GameFont {
         float width = 0, other = 0;
         for (unsigned k = 0; k < h.count; k++) {
             unsigned code = h.codes[k];
-            if (code == 32 || code == 0x8140) {
+            if (blank(code)) {
                 width += 7;
                 other += 7;
                 continue;
@@ -146,7 +150,7 @@ struct Ui : GameFont {
             run.first = c.x;
             run.firstDx = c.otherDx;
         }
-        while (run.index < h.count && (h.codes[run.index] == 32 || h.codes[run.index] == 0x8140)) ++run.index;
+        while (run.index < h.count && blank(h.codes[run.index])) ++run.index;
         c.tabSpan = tab.width * tab.sx * (h.rtl ? -1.f : 1.f);
         c.otherSpan = tab.other.width * tab.sx * (h.rtl ? -1.f : 1.f);
         if (run.index < h.count) {
@@ -322,7 +326,8 @@ struct Ui : GameFont {
     void begin(unsigned bp, unsigned psm, unsigned x, unsigned y, unsigned w, unsigned total) {
         if (bp != 0x3f6c || ink.empty()) return;
         used = cached = want = 0;
-        if (psm == 20 && !x && !y && (w == 20 || w == 24) && total == w * w) want = total / 2;
+        if (psm == 20 && !x && !y && (((w == 20 || w == 24) && total == w * w) || (korean && w == 16 && total == 320)))
+            want = total / 2;
     }
     void upload(const uint8_t *data, size_t bytes) {
         if (used >= want) return;

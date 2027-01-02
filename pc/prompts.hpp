@@ -99,10 +99,12 @@ inline void recognize(unsigned code, std::string_view before, std::string_view a
                   after.starts_with("\x81\x40\x82\x82\x82\x95") || after.starts_with("\xaf" "button") ||
                   after.starts_with("\xaf" "Button") || after.starts_with(" button") ||
                   before.ends_with("\xe4\x6f\xe4\x6d\xe4\xc5") || after.starts_with("\xe4\xc5\xe4\x6d") ||
-                  after.starts_with("\xe4\x6d") || before.ends_with("\xe4\x6f\xe4\xc5");
+                  after.starts_with("\xe4\x6d") || before.ends_with("\xe4\x6f\xe4\xc5") ||
+                  after.starts_with("\x83\xa8\x88\xbb") || after.starts_with("\x83\x7e\x83\xa8\x88\xbb");
     if (dialogue && code == 0x81a2) {
         if (before.ends_with("\x97\xce\x90\x46\x82\xcc\x81\x40") ||
-            before.ends_with("\x8e\xdf\x90\xfa\x8a\x8f")) {
+            before.ends_with("\x8e\xdf\x90\xfa\x8a\x8f") ||
+            before.ends_with("\x88\xdc\x84\x86\x89\xbe\x83\x7e")) {
             mark(inspect);
             button = true;
         }

@@ -222,3 +222,4 @@ BIANCA_LABEL(dsDisc, "DS English requires a Japanese or English disc.", "DS \u82
 BIANCA_LABEL(invertX, "Invert right stick X", "\u53f3\u6447\u6746\u6c34\u5e73\u53cd\u8f6c", "\u53f3\u30b9\u30c6\u30a3\u30c3\u30af\u5de6\u53f3\u53cd\u8ee2", "Invertir eje X derecho")
 BIANCA_LABEL(quickAction, "Quick interaction", "\u5feb\u6377\u4ea4\u4e92", "\u304b\u3093\u305f\u3093\u64cd\u4f5c", "Interacci\u00f3n r\u00e1pida")
 BIANCA_LABEL(actionHint, "While exploring, Confirm interacts and Triangle opens the menu.", "\u81ea\u7531\u63a2\u7d22\u65f6\u7528\u786e\u8ba4\u952e\u4ea4\u4e92\uff0c\u4e09\u89d2\u952e\u6253\u5f00\u83dc\u5355\u3002", "\u79fb\u52d5\u4e2d\u306f\u6c7a\u5b9a\u3067\u8a71\u3059\u30fb\u8abf\u3079\u308b\u3001\u4e09\u89d2\u3067\u30e1\u30cb\u30e5\u30fc\u3002", "Al explorar, confirma para actuar y pulsa tri\u00e1ngulo para el men\u00fa.")
+BIANCA_LABEL(ko, "Korean", "\u97e9\u8bed", "\u97d3\u56fd\u8a9e", "Coreano")
