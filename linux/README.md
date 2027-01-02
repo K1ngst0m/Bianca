@@ -41,7 +41,7 @@ For a frame comparison, use the [Japanese replay](../qa/README.md) at 1126668 (o
 
 ## Optional DS input
 
-A clean US or Japanese cartridge is optional. See [player instructions](../PLAY.md#optional-ds-content). Install libcurl development headers on the build host. The Linux launcher uses the system libcurl for optional art downloads only. The SDK, cgltf and stb_image source revisions are pinned in [deps.sh](../extras/deps.sh). The archive reader operates in memory.
+A clean US or Japanese cartridge is optional. So is the Japanese one with its Korean patch. See [player instructions](../PLAY.md#optional-ds-content). Install libcurl development headers on the build host. The Linux launcher uses the system libcurl for optional art downloads only. The SDK, cgltf and stb_image source revisions are pinned in [deps.sh](../extras/deps.sh). The archive reader operates in memory.
 
 ## Identify inputs
 

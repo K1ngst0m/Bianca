@@ -116,6 +116,8 @@ public:
             if (!fs::exists(dest))
                 return {};
             auto script = dest / (japanese ? "ja.bchat" : "en.bchat");
+            if (language == "ko" && (fs::exists(dest / "ko.bchat") || fs::exists(dest / "ko.bchat.sha256")))
+                script = dest / "ko.bchat";
             if (language == "es" && (fs::exists(dest / "es.bchat") || fs::exists(dest / "es.bchat.sha256")))
                 script = dest / "es.bchat";
             auto receipt = script;
@@ -140,7 +142,7 @@ public:
         }
     }
     void run(const File &source, const File &art, bool offline) {
-        Bytes en, ja, es, words, icons;
+        Bytes en, ja, es, ko, words, icons;
         if (!source.empty()) {
             std::cout << "Checking DS image" << std::endl;
             std::unique_ptr<Cartridge> cartridge;
@@ -154,19 +156,21 @@ public:
             Font font(bank);
             if (cartridge->us) {
                 words = englishStory(files);
-                en = library(files, font, false);
-                es = library(files, font, false, true);
+                en = library(files, font, Edition::english);
+                es = library(files, font, Edition::spanish);
                 // The US cartridge also includes a Japanese script. Keep the
                 // Japanese edition's own icons if that edition was imported first.
-                ja = library(files, font, true);
+                ja = library(files, font, Edition::japanese);
                 if (verified(dest / "ja.bchat")) {
                     auto old = readFile(dest / "ja.bchat", 64 << 20);
                     constexpr unsigned portraits = 96 * 48 * 48 * 4;
                     if (old.size() >= 32 + portraits && chars(part(old, 0, 8)) == "B5TALK02")
                         std::copy_n(old.begin() + 32, portraits, ja.begin() + 32);
                 }
-            } else
-                ja = library(files, font, true);
+            } else if (cartridge->korean)
+                ko = library(files, font, Edition::korean);
+            else
+                ja = library(files, font, Edition::japanese);
         }
         folder(dest);
         folder(cache);
@@ -194,10 +198,13 @@ public:
             publish(dest / "en.bchat", en);
         if (!es.empty())
             publish(dest / "es.bchat", es);
+        if (!ko.empty())
+            publish(dest / "ko.bchat", ko);
         flush();
         std::cout << "Verified companion art";
         if (!ja.empty()) std::cout << ", Japanese";
         if (!en.empty()) std::cout << ", English, Spanish";
+        if (!ko.empty()) std::cout << ", Korean";
         std::cout << std::endl;
     }
 };

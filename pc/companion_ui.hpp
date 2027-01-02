@@ -58,7 +58,7 @@ struct Panel {
         // Party Chat has a shorter line pitch than the main dialogue.
         // Keep the pen at the left edge of the bitmap, including accents.
         auto bitmapScale = [&](const Glyph &glyph) {
-            return !lib.japanese && !speech.page.rtl && glyph.code < 0x250
+            return !lib.japanese && !lib.korean && !speech.page.rtl && glyph.code < 0x250
                        ? typography::LatinBitmap::command : 1.f;
         };
         auto advance = [&](const Glyph &glyph) {
@@ -127,7 +127,7 @@ struct Panel {
         }
         const bool named = journey::speakerBox && !speech.page.name.empty();
         const int base = px(typography::BodySize::chat);
-        const bool latin = !lib.japanese && !speech.page.rtl;
+        const bool latin = !lib.japanese && !lib.korean && !speech.page.rtl;
         const int font = typography::FontSize::pixels(base, px(named || latin ? 38 : 34));
         // At 120% the inline credit needs more room above the three body
         // rows. Grow upwards so the last row still clears the page arrow.

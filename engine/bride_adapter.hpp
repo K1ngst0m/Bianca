@@ -119,7 +119,8 @@ struct BrideAdapter {
             std::fprintf(stderr, "[party] Debora field costume\n");
         }
     }
-    void words(uint8_t *ram, unsigned base, bool english) {
+    void words(uint8_t *ram, unsigned base, std::string_view language) {
+        const bool english = language == "en" || language == "es" || language == "it";
         Memory m{{ram, size}};
         if (base < 0x480000 || base > size - 16 || m.word(base) != 0x4144534d ||
             m.word(base + 12) != base + 16)
@@ -140,6 +141,11 @@ struct BrideAdapter {
                 for (size_t pos = 0; (pos = replacement.find(original, pos)) != std::string::npos;
                      pos += name.size())
                     replacement.replace(pos, original.size(), name);
+                // Both names have three cells on the Korean disc.
+                constexpr std::string_view flora = "\x84\xa9\x83\xa3\x81\x53";
+                for (size_t pos = 0; language == "ko" && (pos = replacement.find(flora, pos)) != std::string::npos;
+                     pos += flora.size())
+                    replacement.replace(pos, flora.size(), GuestActor::hangul);
                 if (english) {
                     // Keep the byte budgets of translated pages. Recover the
                     // extra byte from a following or preceding space.
@@ -253,7 +259,7 @@ struct BrideAdapter {
                 undo(ram);
             return;
         }
-        GuestActor::localize(ram, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
+        GuestActor::localize(ram, s.language());
         Wardrobe::apply(ram, lib);
         if (flags.test(M::spouseJoined) == true && m.word(record + 328) == 1 && m.word(record + 220) == 0) {
             // Transfer the actual cartridge recruit's initial level and attributes.
@@ -285,7 +291,7 @@ struct BrideAdapter {
                 room = v.map;
                 common = system;
                 loaded = scene;
-                words(ram, system, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
+                words(ram, system, s.language());
                 if (lib.pages.contains(40057)) {
                     if (FamilyEvents::install(ram, world ? std::string_view{"world"} : std::string_view{room},
                                               text, flags.test(M::spouseJoined) == true,
@@ -294,7 +300,7 @@ struct BrideAdapter {
                     else
                         loaded = 0;
                 } else if (!world)
-                    words(ram, scene, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
+                    words(ram, scene, s.language());
             }
             bianca::Field f;
             if (s.field(v.stamp, f))

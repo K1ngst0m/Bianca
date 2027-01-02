@@ -5,6 +5,7 @@
 #include <array>
 #include <set>
 #include "companion_text.hpp"
+#include "korean_text.hpp"
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -45,7 +46,7 @@ struct Glyph {
 };
 static_assert(sizeof(Glyph) == 3144);
 struct Library {
-    bool japanese{}, spanish{}, official{};
+    bool japanese{}, spanish{}, korean{}, official{};
     unsigned spanishCell(const Glyph &g) const {
         unsigned code = g.sjis;
         if (spanish) {
@@ -104,11 +105,12 @@ struct Library {
             return false;
         const std::string_view version(h.magic, 8);
         wardrobe = version == "B5TALK02";
-        if ((!wardrobe && version != "B5TALK01") || h.jp > 2 || h.count != 14444 || h.pages > 16000 ||
+        if ((!wardrobe && version != "B5TALK01") || h.jp > 3 || h.count != 14444 || h.pages > 16000 ||
             h.links > 50000 || h.letters > 9000 || h.width != 48)
             return false;
         japanese = h.jp == 1;
         spanish = h.jp == 2;
+        korean = h.jp == 3;
         glyphs.resize(h.letters + 16);
         faces.resize(96 * 48 * 48 * 4);
         rules.resize(h.count);
@@ -148,8 +150,10 @@ struct Library {
                 if (len && !rd(s->data(), len))
                     return false;
                 for (auto c : *s)
-                    if (c >= glyphs.size() || !c || (c >= 8 && c < 16))
+                    if (c >= glyphs.size() || !c || (c >= 8 && c < 16 && !(korean && korean::particle(c))))
                         return false;
+                if (korean && !korean::balanced(*s))
+                    return false;
             }
         }
         for (auto &r : rules) {
@@ -238,6 +242,8 @@ inline const Library *library() {
             std::error_code ec;
             if (ps2::os::env("DQ5_LANGUAGE") == "es" && std::filesystem::is_regular_file(folder / "es.bchat", ec))
                 path = folder / "es.bchat";
+            if (ps2::os::env("DQ5_LANGUAGE") == "ko" && std::filesystem::is_regular_file(folder / "ko.bchat", ec))
+                path = folder / "ko.bchat";
             if (!std::filesystem::is_regular_file(path, ec))
                 path = folder / (ja ? "en.bchat" : "ja.bchat");
             if (!std::filesystem::is_regular_file(path, ec))
@@ -249,17 +255,24 @@ inline const Library *library() {
             std::fprintf(stderr, "[party] Invalid companion library, keeping original game\n");
             return {};
         }
+        const auto lang = ps2::os::env("DQ5_LANGUAGE");
+        // Its story messages need the character table of the Korean disc.
+        if (lib->korean && lang != "ko") {
+            std::fprintf(stderr, "[party] The Korean script needs the Korean edition, keeping original game\n");
+            return {};
+        }
         lib->official = ps2::os::env("BIANCA_TRANSLATION") == "ds-en";
         if (!lib->official && !lib->pages.contains(266))
             std::fprintf(stderr, "[party] Reimport your DS game to add the sisters' cabin conversation.\n");
-        const auto lang = ps2::os::env("DQ5_LANGUAGE");
         if (lang == "zh" || lang == "ar" || lang == "ko") {
             Translation<Library> text{*lib, lang == "zh" ? 1u : lang == "ar" ? 2u : 3u};
             text.load(ps2::os::path(ps2::os::env("BIANCA_COMPANION_FONT")),
-                      ps2::os::path(ps2::os::env("BIANCA_COMPANION_TEXT")));
+                      // Text packs translate the other cartridges.
+                      ps2::os::path(lib->korean ? "" : ps2::os::env("BIANCA_COMPANION_TEXT")));
         }
         std::fprintf(stderr, "[party] %s, %zu rules, built-in responses, %zu custom links\n",
-                     lib->japanese ? "Japanese" : lib->spanish ? "Spanish" : "English", lib->rules.size(), lib->links.size());
+                     lib->japanese ? "Japanese" : lib->spanish ? "Spanish" : lib->korean ? "Korean" : "English",
+                     lib->rules.size(), lib->links.size());
         return lib;
     }();
     return data.get();

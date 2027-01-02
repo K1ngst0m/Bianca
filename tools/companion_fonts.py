@@ -26,6 +26,12 @@ def repertoire():
                     continue
                 if len(word) == 1 and not 0xe000 <= ord(word) <= 0xf8ff:
                     chars.add(ord(word))
+    # The Korean cartridge text uses more syllables than the PS2 patch.
+    for a in range(0xb0, 0xc9):
+        for b in range(0xa1, 0xff):
+            word = bytes((a, b)).decode("euc_kr", "ignore")
+            if word:
+                chars.add(ord(word))
     chars.difference_update({0xad, 0x61c, 0x2028, 0x2029, *range(0x202a, 0x202f)})
     # Preserve compact name cells in each PS2 patch, including cells which
     # stand for multiple connected letters. The extra bitmap is open-font ink.

@@ -14,7 +14,7 @@ A text pack translates selected DS conversations for the Chinese, Arabic or Kore
 | Arabic | `party-ar-en.btext` | `party-ar-ja.btext` |
 | Korean | `party-ko-en.btext` | `party-ko-ja.btext` |
 
-With a US cartridge, these editions use English as the source. A Japanese-only library uses Japanese. Remove the file to go back to cartridge text. Partial packs are fine. Untranslated pages stay in the source language. The game log reports a rejected pack under `[party]`.
+With a US cartridge, these editions use English as the source. A Japanese-only library uses Japanese. Remove the file to go back to cartridge text. The Korean-patched cartridge already speaks Korean and ignores packs. Partial packs are fine. Untranslated pages stay in the source language. The game log reports a rejected pack under `[party]`.
 
 ## Write your own
 

@@ -22,6 +22,8 @@ Open dq5.exe and choose both games, or drop your DS file on dq5.exe later.
 Use your own US or Japanese .nds or a .7z containing one game. The US version
 includes English, Spanish and Japanese. The Japanese version includes Japanese.
 Spanish PS2 players can use the US game for Spanish Party Chat and extra scenes.
+Korean PS2 players can use the Japanese game with its Korean patch for both in
+Korean.
 For translated dialogue and names on Japanese or English PS2 discs, import a US
 game. At the title, open Settings > Language & keys > Story text. Choose
 DS English or Disc text and restart. RecompLauncher uses its Translation

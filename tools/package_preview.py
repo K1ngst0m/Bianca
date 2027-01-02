@@ -18,13 +18,13 @@ FILES = """
 .gitignore CMakeLists.txt README.md BUILD.md PLAY.md dq5 linux/version linux/snapshots.hpp recomplauncher.json
 tools/test_launch.py tools/test_deck_launch.py linux/deck-launch.sh
 src/disc.cpp src/disc.hpp src/main.cpp
-extras/archive.hpp extras/container.hpp extras/dialogue.hpp extras/library.hpp extras/rig.hpp extras/fetch.hpp extras/dialogs.hpp extras/install.hpp
+extras/archive.hpp extras/container.hpp extras/dialogue.hpp extras/korean.hpp extras/library.hpp extras/rig.hpp extras/fetch.hpp extras/dialogs.hpp extras/install.hpp
 extras/codec.sh extras/deps.sh extras/decoders.c extras/import.cpp extras/import.sh
 docs/companion-text.md tools/companion_fonts.py tools/companion_text.py tools/test_companion_text.py
 tools/import_ds.py tools/build.py tools/dq5.py.in tools/mods.py tools/bindings.hpp tools/card_health.hpp tools/native_bind.cpp tools/options.inc tools/options.hpp tools/rewards.hpp
 tools/runtime.LICENSE tools/runtime.patch tools/sources.py tools/check_display.py tools/vector_programs.hpp
 tools/stage_runtime.py tools/scene_query.cpp
-tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_import_ds.py tools/test_textures.cpp tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_snapshots.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_scale.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp tools/test_text_layout.cpp docs/model-mods.md
+tools/model_pack.py tools/field_rig.py tools/test_model_pack.py tools/test_model_loader.cpp tools/test_companions.cpp tools/test_korean_cartridge.cpp tools/test_import_ds.py tools/test_textures.cpp tools/test_quickmenu.cpp tools/test_journal.cpp tools/test_snapshots.cpp tools/test_rates.cpp tools/test_prompts.cpp tools/test_motion.cpp tools/test_scale.cpp tools/test_movie_audio.cpp tools/test_audio_clock.cpp tools/test_figures.cpp tools/test_text_layout.cpp docs/model-mods.md
 config/keys.ini shaders/display.wgsl tools/crt.py
 qa/translation_coverage.cpp qa/ship-english.json qa/typography.py qa/typography_report.py qa/typography_sample.py tools/test_typography_sample.py qa/typography_metrics.py qa/silent.sh qa/null-alsa.conf qa/typography-screen.sh qa/typography-hold.patch
 tools/hd_ui.py tools/font_sources.py tools/ui-fonts.lock tools/bitmap_bank.py tools/ds_font.py tools/test_ds_font.py tools/han_codec.py tools/arabic.py tools/test_arabic.py tools/hangul_codec.py tools/korean.py tools/test_korean.py tools/ui-fonts.sh tools/ui-fonts.txt docs/hd-ui.md

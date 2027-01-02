@@ -1,5 +1,6 @@
 #pragma once
 #include "container.hpp"
+#include "korean.hpp"
 #include <set>
 #include <utility>
 
@@ -105,10 +106,37 @@ struct Page {
         }
         return {clean(tag), clean(body)};
     }
+    // The Korean patch names every speaker before a colon on the first row.
+    static Page korean(std::string source, bool story) {
+        if (source.starts_with("@a"))
+            source.erase(0, 2);
+        if (source.starts_with("@b"))
+            source.erase(0, 2);
+        replace(source, "%a000180", "%a000090");
+        for (auto &[from, to] : korean::names)
+            replace(source, from, to);
+        if (story)
+            for (auto &[from, to] : korean::words)
+                replace(source, from, to);
+        std::string tag;
+        const auto row = source.substr(0, source.find('\n'));
+        if (auto colon = row.find(':'); colon != std::string::npos && colon <= 48) {
+            tag = row.substr(0, colon);
+            source.erase(0, colon + 1);
+            if (tag == "*")
+                tag = "\uff0a";
+            while (tag.ends_with(' '))
+                tag.pop_back();
+        }
+        return {clean(tag), korean::compose(clean(source))};
+    }
 };
 
 using Script = std::map<uint32_t, Page>;
-inline Script script(const Blocks &messages, const Rules &rules, bool japanese, bool spanish = false) {
+enum class Edition { english, japanese, spanish, korean };
+inline Script script(const Blocks &messages, const Rules &rules, Edition edition) {
+    const bool japanese = edition == Edition::japanese, spanish = edition == Edition::spanish;
+    const bool korean = edition == Edition::korean;
     std::set<uint32_t> keys{
         184, 187, 201, 202, 203, 261, 264, 266, 267, 11426, 11428, 11429, 11430, 11432, 11434, 11435,
         11436, 11438, 11439, 11442, 11443, 11444, 11446, 11447, 11449,
@@ -129,11 +157,15 @@ inline Script script(const Blocks &messages, const Rules &rules, bool japanese, 
     keys.insert(field.begin(), field.end());
 
     std::set<uint32_t> starts(rules.heads.begin(), rules.heads.end());
+    // The field scenes also borrow the replies of the third bride.
+    std::set<uint32_t> story(rules.brides);
     for (auto first : starts) {
         keys.insert(first);
         for (auto i = first + 1; messages.contains(i) && !starts.contains(i); ++i) {
             require(i - first < 12, "Invalid topic boundary.");
             keys.insert(i);
+            if (rules.brides.contains(first))
+                story.insert(i);
         }
     }
     Script pages;
@@ -151,7 +183,8 @@ inline Script script(const Blocks &messages, const Rules &rules, bool japanese, 
         }
         if (field.contains(id))
             fieldText(s, japanese, spanish);
-        pages.emplace(id, Page::parse(std::move(s)));
+        pages.emplace(id, korean ? Page::korean(std::move(s), id < 500000 || story.contains(id))
+                                 : Page::parse(std::move(s)));
     }
     return pages;
 }

@@ -18,9 +18,11 @@ struct Artwork {
         float scale = 1;
     } pages[2];
     unsigned faces{}, items{};
+    bool korean = false;
     std::array<ds_overlay::Icon, 264> icons{};
     void install(std::vector<uint32_t> &words) {
         *this = {};
+        korean = os::env("DQ5_LANGUAGE") == "ko";
         if (os::env("BIANCA_DS_DISABLED") == "1") return;
         if (const auto *lib = companions::library()) {
             faces = unsigned(words.size());
@@ -52,7 +54,7 @@ struct Artwork {
     void cursor(uint64_t clip, float &x, float &end, float &y, float &bottom) const {
         const float width = end - x;
         if (items && journey::itemIcons && bottom - y == 16 && (width == 12 || width == 16))
-            ds_overlay::ItemColumns::list(clip, width / 16).cursor(x, end, y, bottom);
+            ds_overlay::ItemColumns::list(clip, width / 16, korean).cursor(x, end, y, bottom);
     }
     void glyph(unsigned bp, unsigned code, const Vertex &v, uint64_t clip, float &x, float &end, float &y, float &bottom) {
         const float h = bottom - y;
@@ -60,8 +62,11 @@ struct Artwork {
         const float w = end - x;
         const float scale = w < 13 ? .75f : 1.f;
         // The equipment E uses a different sprite size from an E in the name.
-        if (items && journey::itemIcons && code == 0x8264 && h == 20.125f && (w == 11.4375f || w == 15.3125f)) {
-            ds_overlay::ItemColumns::list(clip, scale).equipped(x, end, y, bottom, v.r < 64);
+        // The Korean disc has a cell of its own for it, in either size.
+        const bool mark = korean ? code == 'E'
+                                 : code == 0x8264 && h == 20.125f && (w == 11.4375f || w == 15.3125f);
+        if (items && journey::itemIcons && mark) {
+            ds_overlay::ItemColumns::list(clip, scale, korean).equipped(x, end, y, bottom, v.r < 64);
             return;
         }
         auto &page = pages[bp >> 12];
@@ -74,7 +79,7 @@ struct Artwork {
         }
         if (!items || !journey::itemIcons || width < 96 * scale || height < 40 || y < top || y + 16 > top + height)
             return;
-        const auto columns = ds_overlay::ItemColumns::list(clip, scale);
+        const auto columns = ds_overlay::ItemColumns::list(clip, scale, korean);
         const float anchor = x;
         columns.label(x, end, v.r < 64);
         if (v.r < 64) return;

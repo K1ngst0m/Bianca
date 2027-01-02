@@ -55,20 +55,22 @@ struct Icon {
     }
 };
 
-// The inventory and sell lists have 36 and 28 units before the name.
+// The inventory and sell lists have 36 and 28 units before the name. The
+// Korean disc writes a narrower blank there, so its names start 6 units
+// further to the left.
 // Keep price and right-edge anchors. The triangle's visible ink occupies
 // the middle of its 16-unit sprite (see window.wgsl).
 struct ItemColumns {
     float left, scale;
     unsigned gutter;
-    static ItemColumns list(std::uint64_t clip, float scale) {
+    static ItemColumns list(std::uint64_t clip, float scale, bool korean = false) {
         const unsigned left = clip & 2047, top = (clip >> 32) & 2047;
         const unsigned width = ((clip >> 16) & 2047) + 1 - left;
         const unsigned height = ((clip >> 48) & 2047) + 1 - top;
         const unsigned gutter = width == 192 * scale ? 36 : width == 288 * scale ? 28 : 0;
-        return {float(left), scale, height == 274 ? gutter : 0};
+        return {float(left), scale, height == 274 && gutter ? gutter - 6 * korean : 0};
     }
-    bool compact() const { return gutter == 28; }
+    bool compact() const { return gutter <= 28; }
     float iconLeft() const { return left + (compact() ? 16.f : 21.f) * scale; }
     static constexpr unsigned iconWidth = 19;
     // Make room for the icon by taking a few units out of the advances
@@ -115,7 +117,9 @@ inline char16_t normalize(unsigned c) {
     default: return char16_t(c);
     }
 }
-inline std::u16string key(std::string_view bytes) {
+// The renderer never sees a blank cell. Most discs use the common ones
+// above, the Korean disc has its own, which is a kana elsewhere.
+inline std::u16string key(std::string_view bytes, unsigned blank = 0) {
     std::u16string result;
     for (size_t i = 0; i < bytes.size(); ++i) {
         unsigned c = uint8_t(bytes[i]);
@@ -123,6 +127,7 @@ inline std::u16string key(std::string_view bytes) {
             if (++i >= bytes.size()) return {};
             c = c * 256 + uint8_t(bytes[i]);
         }
+        if (blank && c == blank) continue;
         if (auto id = normalize(c)) result += id;
     }
     return result;

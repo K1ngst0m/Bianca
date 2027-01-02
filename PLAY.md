@@ -40,7 +40,7 @@ While exploring, press **G** or choose **Settings → Quick saves → Journey lo
 
 ## Optional DS content
 
-You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. One PS2 disc is enough. Apply the Spanish patch to the original Japanese PS2 image before setup.
+You can keep playing with just the PS2 disc. To add Party Chat and extra scenes, select your US or Japanese DS game at first launch. Use a clean `.nds` file or a `.7z` archive containing one DS game. One PS2 disc is enough. The Korean PS2 disc can also use the Japanese DS game with its Korean patch. Apply the Spanish patch to the original Japanese PS2 image before setup.
 
 | Your PS2 disc | Japanese DS game | US DS game |
 | --- | --- | --- |
@@ -49,8 +49,11 @@ You can keep playing with just the PS2 disc. To add Party Chat and extra scenes,
 | Spanish v1.0.2 | Japanese additions | Spanish additions |
 | Italian v1.3 | Japanese additions | English additions |
 | Chinese, Arabic or Korean | Japanese additions | English additions |
+| Korean, with the Korean-patched DS game | Korean additions | |
 
 With no cartridge, the disc translation works on its own. The US cartridge lacks one Spanish reply, which uses English. Local text packs can translate the additions for Chinese, Arabic and Korean.
+
+**Korean.** Import the Korean-patched Japanese DS game to hear Party Chat and the extra scenes in Korean. Bianca checks for one known version of that patch. Names follow the spelling of the Korean PS2 disc, particles follow the names you enter, and a few words in the scenes change because the PS2 font lacks their syllables. No text pack is needed. Other editions keep their own additions.
 
 Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
 

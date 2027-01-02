@@ -12,6 +12,101 @@ static void milestoneOn(Story &s, Milestone id) {
     s.banks[i / 8] |= 1 << (i % 8);
 }
 
+// The Korean cartridge text uses the cells and particle codes of the PS2 patch.
+static void koreanText() {
+    Library lib;
+    lib.korean = true;
+    lib.glyphs.resize(16);
+    auto letters = [&](std::u32string_view text) {
+        Text out;
+        for (char32_t c : text) {
+            if (c < 16) {
+                out.push_back(uint16_t(c));
+                continue;
+            }
+            auto [it, fresh] = lib.unicode.try_emplace(c, uint16_t(lib.glyphs.size()));
+            if (fresh) {
+                Glyph g{};
+                g.code = c;
+                g.advance = 40;
+                g.sjis = uint16_t(c < 127 ? c : 0x889f + lib.glyphs.size());
+                lib.glyphs.push_back(g);
+            }
+            out.push_back(it->second);
+        }
+        return out;
+    };
+    // Topic: vowel, consonant and a direction after a final L.
+    const auto topic = U"\1\x08\ub294\x09\uc740\x0a!", road = U"\1\x08\ub85c\x09\uc73c\ub85c\x0a";
+    auto said = [&](std::u32string_view name, std::u32string_view line) {
+        companions::Group group(lib, {}, {}, {}, false);
+        group.names[1] = letters(name);
+        companions::Page p{{}, letters(line)};
+        assert(group.fill(p, 0));
+        return p.line;
+    };
+    assert(said(U"\ub9ac\ub3c4", topic) == letters(U"\ub9ac\ub3c4\ub294!"));
+    assert(said(U"\ub808\uc628", topic) == letters(U"\ub808\uc628\uc740!"));
+    assert(said(U"\uc544\ubca8", topic) == letters(U"\uc544\ubca8\uc740!"));
+    assert(said(U"\ub808\uc628", road) == letters(U"\ub808\uc628\uc73c\ub85c"));
+    assert(said(U"\uc544\ubca8", road) == letters(U"\uc544\ubca8\ub85c"));
+    assert(korean::balanced(letters(topic)) && !korean::balanced(letters(U"\x08\ub294\x09\uc740")) &&
+           !korean::balanced(letters(U"\x09\uc740\x0a")));
+
+    auto cells = [&](std::u32string_view text) {
+        std::string out;
+        for (auto g : letters(text)) {
+            const auto cell = lib.glyphs[g].sjis;
+            if (cell > 255)
+                out += char(cell >> 8);
+            out += char(cell);
+        }
+        return out;
+    };
+    FamilyText text{lib, false};
+    auto line = [&](std::u32string_view name, std::u32string_view body) {
+        lib.pages[1] = {letters(name), letters(body)};
+        return text(1);
+    };
+    const std::string hero = "@\x8e\xe5@", space = "\x83\x7e";
+    assert(line(U"\ub9ac", topic) == "@\x8f\x97@" + cells(U"\ub9ac") + "\x81\x75" + hero + "\xea\x80!");
+    assert(line(U"\uc0b0\ucd08", U"\uac00 \ub098\u2026").starts_with("@\x92\x6a@"));
+    assert(line(U"", U"\uac00 \ub098\u2026") == cells(U"\uac00") + space + cells(U"\ub098") + "\x81\x63");
+    assert(line(U"", U"\2\x08\uace0\x09\uc774\uace0\x0a") == "@\x8e\x71@\xea\x86" + cells(U"\uace0"));
+    assert(line(U"", road) == hero + "\xea\x85" + cells(U"\ub85c"));
+    assert(line(U"", U"\1\x08\uc600\x09\uc774\uc5c8\x0a\ub2e4") == hero + "\xea\x86\xea\x88" + cells(U"\ub2e4"));
+    // Battle rows drop the voice mark and use the one-byte space. A trail byte is no space.
+    lib.pages[2] = {letters(U"\uc790\ubbf8"), letters(U"\1\x08\uc57c\x09\uc544\x0a, \uac00 \ub098\u2026")};
+    assert(text.battle(2) == cells(U"\uc790\ubbf8") + "\x81\x75@W1@\xea\x84,\x7f" + cells(U"\uac00") + "\x7f" +
+                                 cells(U"\ub098") + "\x81\x63");
+    assert(companions::korean::battleLine("\x81\x83\x7e\x83\x7e") == "\x81\x83~\x7f");
+    // Words wrap before 20 cells. Rows below a speaker keep their indent.
+    std::u32string words;
+    for (int i = 0; i < 9; ++i)
+        words += U"\uac00\ub098\ub2e4 ";
+    words.pop_back();
+    auto wrapped = line(U"\ub9ac", words);
+    assert(wrapped.find("\n\x81\x40\x81\x40") != wrapped.npos && wrapped.find(space + "\n") == wrapped.npos);
+    wrapped = line(U"", words);
+    assert(wrapped.find('\n') != wrapped.npos && wrapped.find("\x81\x40") == wrapped.npos);
+    // Cartridge text never becomes a command. Unresolved names keep the disc text.
+    assert(line(U"", U"@%[]") == "????" && line(U"", U"\6").empty());
+
+    // Debora's fixed name follows the language, player-entered names stay.
+    using bianca::detail::GuestActor;
+    std::vector<uint8_t> ram(0x2000000);
+    auto *label = ram.data() + GuestActor::record + 58;
+    std::memcpy(label, GuestActor::name.data(), GuestActor::name.size());
+    for (auto [language, name] : {std::pair<std::string_view, std::string_view>{"ko", GuestActor::hangul},
+                                  {"en", GuestActor::latin}, {"ko", GuestActor::hangul}, {"ja", GuestActor::name}}) {
+        GuestActor::localize(ram.data(), language);
+        assert(!std::memcmp(label, name.data(), name.size()) && !label[name.size()]);
+    }
+    std::memcpy(label, "Deb", 4);
+    GuestActor::localize(ram.data(), "ko");
+    assert(!std::memcmp(label, "Deb", 4));
+}
+
 static void conversationTopics() {
     using namespace bianca::detail;
     std::vector<uint8_t> ram(0x2000000), bytes;
@@ -301,13 +396,13 @@ static void proposal() {
     assert(milestone(story, 504, true) == true);
     assert(story.spouse() == Route::debora);
     using Guest = bianca::detail::GuestActor;
-    Guest::localize(ram.data(), true);
+    Guest::localize(ram.data(), "en");
     assert(actor.chosen(ram.data()) && !std::memcmp(r + 58, "Debora", 7));
     r[64] = 'h';
-    Guest::localize(ram.data(), false);
+    Guest::localize(ram.data(), "ja");
     assert(!actor.chosen(ram.data()) && !std::memcmp(r + 58, "Deborah", 7));
     r[64] = 0;
-    Guest::localize(ram.data(), false);
+    Guest::localize(ram.data(), "ja");
     assert(actor.chosen(ram.data()) && !std::memcmp(r + 58, Guest::name.data(), Guest::name.size()));
     r[56] = 4;
     assert(!actor.chosen(ram.data()));
@@ -691,7 +786,7 @@ static void storyChoice() {
     }
     Adventure::set(p, Adventure::debora);
     std::memcpy(person + 58, "Custom", 7);
-    GuestActor::localize(p, false);
+    GuestActor::localize(p, "ja");
     assert(GuestActor::saved({ram}) && !std::memcmp(person + 58, "Custom", 7));
     Adventure::set(p, Adventure::unmarked);
     assert(!GuestActor::saved({ram}) && !GuestActor::needsExpansion(p));
@@ -1008,14 +1103,15 @@ static void iconBounds() {
     }
 }
 
-static void itemColumns() {
+static void itemColumns(bool korean) {
     for (const float scale : {.75f, 1.f}) {
         for (const unsigned width : {192u, 288u}) {
             const unsigned left = 100;
             const auto clip = left | (uint64_t(left + unsigned(width * scale) - 1) << 16) |
                               (uint64_t(54) << 32) | (uint64_t(327) << 48);
-            auto columns = ds_overlay::ItemColumns::list(clip, scale);
-            assert(columns.gutter == (width == 192 ? 36 : 28));
+            auto columns = ds_overlay::ItemColumns::list(clip, scale, korean);
+            assert(columns.gutter == (width == 192 ? 36 : 28) - (korean ? 6u : 0u));
+            assert(columns.compact() == (width == 288));
             float x = left + 16 * scale, right = x + 16 * scale, y = 102, bottom = 118;
             columns.cursor(x, right, y, bottom);
             // The visible triangle spans 3.6..12.7 of the sprite's 16 units.
@@ -1043,17 +1139,21 @@ static void itemColumns() {
             float price = left + 188 * scale, priceEnd = price + 15 * scale;
             columns.label(price, priceEnd, false);
             assert(price == left + 188 * scale && priceEnd == left + 203 * scale);
-            assert(!ds_overlay::ItemColumns::list(clip - (uint64_t(1) << 48), scale).gutter);
+            assert(!ds_overlay::ItemColumns::list(clip - (uint64_t(1) << 48), scale, korean).gutter);
         }
     }
 }
 
 int main() {
     iconBounds();
-    itemColumns();
+    itemColumns(false);
+    itemColumns(true);
     assert(ds_overlay::key("Cypress\xafStick") == ds_overlay::key("cypress stick"));
     assert(ds_overlay::key("\x82\x76\x82\x89") == ds_overlay::key("Wi"));
     assert(ds_overlay::key("\x82").empty());
+    // A space on the Korean disc is a kana in a Japanese name.
+    assert(ds_overlay::key("\x8b\x91\x83\x7e\x8a\x93", 0x837e) == ds_overlay::key("\x8b\x91\x8a\x93"));
+    assert(ds_overlay::key("\x8b\x91\x83\x7e\x8a\x93").size() == 3);
     localTranslation();
     ballroom();
     reactionKeys();
@@ -1062,6 +1162,7 @@ int main() {
     wardrobe();
     std::istringstream incomplete("B5TALK01");
     assert(!Library{}.load(incomplete));
+    koreanText();
     conversationTopics();
     neighborhood();
     realmChat();
