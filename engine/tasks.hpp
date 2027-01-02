@@ -19,11 +19,15 @@ class Window : public Input {
     unsigned address;
     // The native text area runs from +0x108 to +0x858. Use only the
     // single-column rows needed by Settings, including its Back command.
-    static constexpr unsigned maxRows = 15;
-    static_assert(0x108 + maxRows * 64 <= 0x858);
-    static void writeLine(unsigned a, const std::string &text) {
+    // The first 14 rows hold 64 bytes each and the next ones 40.
+    static constexpr unsigned maxRows = 16, longRows = 14;
+    static constexpr unsigned size(unsigned row) { return row < longRows ? 64 : 40; }
+    static constexpr unsigned offset(unsigned row) {
+        return row < longRows ? 0x108 + 64 * row : 0x108 + 64 * longRows + 40 * (row - longRows);
+    }
+    static void writeLine(unsigned a, const std::string &text, unsigned limit = 64) {
         // Drop an invalid line whole rather than splitting a double-byte glyph.
-        if (text.size() >= 64) {
+        if (text.size() >= limit) {
             st8(a, 0);
             return;
         }
@@ -44,8 +48,9 @@ class Window : public Input {
             st16(address + 0x874, value);
     }
     void line(unsigned index, const std::string &value) const {
+        static_assert(offset(maxRows) <= 0x858);
         if (address && index < maxRows)
-            writeLine(address + 0x108 + 64 * index, value);
+            writeLine(address + offset(index), value, size(index));
     }
     void title(const std::string &value) const {
         if (address)

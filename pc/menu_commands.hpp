@@ -87,6 +87,13 @@ static bool player_action(quickmenu::Command c, int step) {
         journey::portraits = !journey::portraits;
         preferences::save(preferences::portraits, journey::portraits);
         break;
+    case Command::textures:
+        if (!journey::texturePack)
+            break;
+        journey::textures = !journey::textures;
+        preferences::save(preferences::textures, journey::textures);
+        std::fprintf(stderr, "[menu] textures %d\n", int(journey::textures));
+        break;
     case Command::fps:
         journey::motion = !journey::motion;
         preferences::save(preferences::fps, journey::motion);

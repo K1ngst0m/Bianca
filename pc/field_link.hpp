@@ -13,6 +13,7 @@ enum class Command {
     save,
     load,
     look,
+    textures,
     crt,
     exp,
     gold,

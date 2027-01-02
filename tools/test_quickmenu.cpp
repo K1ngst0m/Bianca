@@ -107,7 +107,7 @@ static void panel_bounds(int w, int h) {
         }
     }
     assert(menu.choose() == C::none);
-    for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen,
+    for (C cmd : {C::look, C::crt, C::scale, C::textures, C::sharp_2d, C::overscan, C::widescreen,
                   C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style, C::font_size, C::speaker_box}) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);

@@ -3,6 +3,7 @@
 namespace preferences {
 enum Key {
     look,
+    textures,
     scale,
     sharp,
     crop,
@@ -29,13 +30,13 @@ enum Key {
     quickAction,
     count
 };
-constexpr int maximum[count] = {5, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
+constexpr int maximum[count] = {5, 1, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
                                 8, 1, 2, 1, 1, typography::count - 1, 1, typography::FontSize::count - 1, 1, 1, 1};
 inline std::array<int, count> initial, current;
 static std::string path() {
     return ps2::os::utf8(ps2::os::path(g_keys_path).parent_path() / "preferences.ini");
 }
-constexpr const char *keys[count] = {"filter", "scale",    "text",     "crop",     "fullscreen", "crt",
+constexpr const char *keys[count] = {"filter", "textures", "scale",    "text",     "crop",     "fullscreen", "crt",
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
                                      "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
                                      "portraits", "font-style", "speaker-box", "font-size",
@@ -115,6 +116,7 @@ static int crtValue() {
 }
 static void load(bool &fullscreen) {
     initial = {g_look,
+               1,
                g_scale_now,
                g_sharp_now,
                g_overscan,
@@ -187,6 +189,7 @@ static void load(bool &fullscreen) {
                  controls::english ? "ds-en" : "original", status.c_str(), current[invertX], current[quickAction]);
     journey::speakerBox = current[speakerBox] != 0;
     journey::portraits = current[portraits] != 0;
+    journey::textures = current[textures] != 0;
     g_retro = current[mode] != 0;
     g_look = current[look];
     g_overscan = current[crop];

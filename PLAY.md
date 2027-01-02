@@ -305,6 +305,20 @@ For direct launches, use `--models` for that file or `--model summer` for `mods/
 
 WebGPU replaces only complete matching field draws. Unrecognized outfits and invalid files keep the original. Check `[model]` in the game log for load errors and the first successful replacement.
 
+## HD textures
+
+Bianca can draw the replacement textures you already use with PCSX2. No textures are bundled. Use a pack made for the PS2 game (`SLPM-65555`), with its original file names and DDS or PNG images.
+
+Quit the game and do one of the following:
+
+- Copy the pack to `mods/textures` in the data folder. In RecompLauncher, choose **Open Mods Folder** and create `textures` there. Subfolders are fine.
+- Leave the pack where it is. Create a text file named `textures.txt` in `mods`, or beside a standalone player, and write the folder's full path on its first line.
+- For one launch, use `--textures DIR`.
+
+You can point to the `replacements` folder or to the game's folder above it. **F1 → Picture → HD textures** switches between the pack and the original while playing. It is on by default and shows **Unavailable** without a pack.
+
+Images load in the background, so a new area can show the original for a moment. HD textures need WebGPU and up to 256 MB of extra video memory. They look best at 2× scale or higher. HD game text and windows keep their own designs. Textures the pack does not include stay original. `[textures]` in the game log shows how many files were found.
+
 ## Resource mods
 
 In **Game Settings**, choose **Open Mods Folder**. Place replacements under `ja/DATA/`, `zh/DATA/`, `en/DATA/` or `ar/DATA/`. An existing `DATA/` applies only to your original edition when its language folder lacks a replacement set. Match the original path, case and byte count inside DATA.DAT. Enable **Local resource replacements** and press **Play**. Installation is manual. Bianca has no in-launcher mod store. From the command line use `--mods` or `--mod DIR` for a different folder containing `DATA/`.
