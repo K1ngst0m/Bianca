@@ -83,6 +83,7 @@ bool confirm_event(const SDL_Event &e) {
             std::string why;
             if (ps2::os::replace_file(confirm_path, value.data(), value.size(), &why)) {
                 prompts::south = key == confirm::bottom;
+                mapping::confirmChoice(prompts::south);
                 std::fprintf(stderr, "[controls] saved confirm: %s", value.c_str());
                 close_confirm();
                 return true;

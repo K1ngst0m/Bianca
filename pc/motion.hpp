@@ -50,17 +50,31 @@ struct Orbit {
     Camera last{}, now{};
     float m[4][3]{};
     bool active{};
-    // A still camera can still have moving actors. A projection change,
-    // however, invalidates even local matches between identical UVs.
+    // A continuous zoom scales both focal lengths together. An aspect
+    // switch or a cut must still invalidate the previous geometry.
     bool advance(const Camera &next) {
         last = now;
         now = next;
         active = false;
         if (!now.id) return !last.id;
-        if (last.id != now.id || last.cx != now.cx || last.cy != now.cy || last.fx != now.fx ||
-            last.fy != now.fy || last.w != now.w || last.slope != now.slope || last.offset != now.offset)
+        if (last.id != now.id || last.cx != now.cx || last.cy != now.cy ||
+            last.w != now.w || last.slope != now.slope || last.offset != now.offset)
             return false;
-        if (std::equal(now.view, now.view + 16, last.view)) return true;
+        const bool zoom = last.fx != now.fx || last.fy != now.fy;
+        if (zoom) {
+            const float x = last.fx / now.fx, y = last.fy / now.fy;
+            if (!(x > .90f && x < 1.11f && std::abs(x - y) < .00001f)) return false;
+        }
+        if (std::equal(now.view, now.view + 16, last.view)) {
+            if (zoom) {
+                // Only the projection changed. Reuse project() with the
+                // identity view so that even distant vertices get a match.
+                for (int i = 0; i < 4; ++i)
+                    for (int j = 0; j < 3; ++j) m[i][j] = float(i == j);
+                active = true;
+            }
+            return true;
+        }
         // Row vectors: current view -> world -> previous view. Combine
         // before applying it to the vertices to avoid world-space rounding.
         for (int j = 0; j < 3; ++j) {

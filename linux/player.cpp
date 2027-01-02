@@ -694,6 +694,9 @@ int main(int argc, char **argv) try {
     if (!session.model.empty())
         put("BIANCA_MODEL", data / "mods" / "models" / (session.model + ".bmodel"));
     put("PS2_KEYS", keys);
+    put("BIANCA_CONTROLS", originalKeys.empty() ? data / "controls.ini" : data / "layouts" / keys.filename());
+    if (originalKeys.empty()) put("BIANCA_LAYOUT_ROOT", data / "saves");
+    else unsetenv("BIANCA_LAYOUT_ROOT");
     snapshots::Library librarySaves;
     try {
         librarySaves = snapshots::open(data, ed.lang, profile, library.build);

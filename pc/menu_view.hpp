@@ -1,4 +1,5 @@
 #pragma once
+#include "control_menu.hpp"
 // The host supplies a drawing surface. Select and lay out one active panel.
 void compose_panel(int w, int h, unsigned page, bool book) {
     books::commands.sword.height = 0;
@@ -45,12 +46,7 @@ void compose_panel(int w, int h, unsigned page, bool book) {
         v.widescreen = ps2::widescreen_wanted();
         v.widescreen_built = ps2::g_options.widescreen_built;
         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
-        if (g_menu.on_keys_page()) {
-            for (int a = 0; a < keymap::kChangeableCount; ++a)
-                v.key_rows.push_back({keymap::action_label(a), keymap::keys_text(g_keys, a)});
-            v.key_note = g_key_note;
-        }
-        g_menu.draw(w, h, v, g_menu_picture);
+        mapping::draw(w,h,v,g_menu_picture);
     } else if (book) {
         books::commands.draw(w, h, g_menu_picture, ps2::widescreen_wanted() && ps2::gs::dq5_ui_wide(),
                              SDL_GetTicks(), g_retro && ps2::video_scale() == 1);

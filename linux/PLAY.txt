@@ -96,17 +96,17 @@ At the first main menu with a controller, press your preferred confirm button
 twice (A or B, Cross or Circle). Press the other button to choose again.
 To change it later, press Y or Triangle on the main menu. The same button
 leaves the picker without saving. All languages share this choice.
-You can also select Confirm button in Settings > Language & keys at the
-title or Plan > Settings in the field.
+You can also select Confirm button in Settings > Controls > Controller options.
 Invert right stick X reverses horizontal camera input on the controller.
 Quick interaction swaps your confirm button with Y or Triangle while exploring.
 Confirm talks or examines and Y or Triangle opens the menu. Both options start off.
 
 Move with WASD, arrows or the left stick. Confirm with Enter, E, Space or
 left click. Cancel with Esc, Backspace or right click. Tab is Start.
-R examines. F1 or Select + Start opens Plan > Settings when available.
+R examines. F1, Select + Start and Plan > Settings open the same menu.
+In the field, choose Sound for the original volume and stereo controls.
 Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
-In F1 > Picture, use Left or Right to choose HD (default) or DS Font.
+In F1 > Picture > Text and interface, use Left or Right to choose HD (default) or DS Font.
 DS Font uses bitmap lettering for Italian, English, Spanish, Japanese, Chinese,
 Arabic and Korean. Unmapped artwork and button symbols keep their own designs.
 No DS game is required for fonts. Use --font-style hd or --font-style ds
@@ -117,7 +117,7 @@ to fit. Fixed windows can limit enlargement to keep all lines visible.
 Speaker name box moves identified names above the dialogue. It defaults
 to Off and works independently of the font and Party Chat portraits.
 
-Select F1 > Picture > CRT and press Left or Right to switch filters.
+Select F1 > Picture > Display > CRT and press Left or Right to switch filters.
 Bianca remembers your choice. --crt starts with CRT-Hyllian. For
 --crt-preset use zfast-crt, crt-beans-fast-rgb, crt-beans-rgb or crt-guest-advanced.
 Hold F4 for faster battles. Streamed music stays at normal speed.
@@ -139,8 +139,8 @@ Use --fps 30 for the original motion or lower GPU load.
 This only changes rendering. Movies and scene cuts keep their original cadence.
 The title bar counts frames sent to the window each second. Skipped frames
 do not count. The number can drop when a menu pauses the game.
-F1 > Picture > Aspect switches the scene between widescreen and 4:3 (--wide or --compat).
-F1 > Picture > Menu changes the menus without moving the camera. Wide layout keeps
+F1 > Picture > Display > Aspect switches the scene between widescreen and 4:3 (--wide or --compat).
+F1 > Picture > Text and interface > Menu changes the menus without moving the camera. Wide layout keeps
 the opening menu at the top left and moves the HUD towards the sides.
 Use --ui-layout wide or --ui-layout compat. Movies, the world atlas and
 unrecognized scenes keep their proportions.
@@ -190,7 +190,9 @@ be verified, a second F8 within six seconds loads the snapshot keeping today's c
 Use --resume to load the latest snapshot. Add --keep-current-card to acknowledge
 a mismatch. Quick saves are not a substitute for an adventure log.
 
-Use --keys FILE with a copy of keys.ini. F1 edits the private profile copy.
+F1 > Controls changes the global layout. Use --keys FILE for a private layout.
+Hold Ctrl + Shift + F1 or Select + Start for two seconds to recover controls.
+Restore controls requires confirmation and leaves adventure logs untouched.
 Use --crt-template FILE with a trusted copy of display.wgsl and keep all five
 placeholders. --scan 0.72 and --mask 0.5 adjust Hyllian and custom templates.
 Open Mods Folder on the game page, put exact-size replacements at their original
@@ -213,7 +215,7 @@ Optional HD textures (WebGPU)
 Use a PCSX2 texture pack for SLPM-65555 (DDS or PNG). Put it in mods/textures
 under your data folder. To keep it elsewhere, write its full path on the first
 line of textures.txt in mods or beside this player. Use --textures DIR for one
-launch. F1 > Picture > HD textures switches it on and off while you play.
+launch. F1 > Picture > Display > HD textures switches it on and off while you play.
 No textures are included.
 
 This build includes sharper game text, windows and cursors. Chinese messages

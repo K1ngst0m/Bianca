@@ -31,7 +31,7 @@
     "label": "Verify the disc and prepare Bianca",
     "program": ["DQ5-v0.5.0-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"],
-    "done": ["{data}/game/ready-65", "{data}/game/library-65", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-68", "{data}/game/library-68", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {

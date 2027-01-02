@@ -4,7 +4,7 @@ The prebuilt players include the interface. Set **Aspect** and **UI layout** ind
 
 ## Font Style
 
-Open **F1 → Picture → Font Style** at the title screen or in the field. Press Left or Right to preview and save your choice. Choose Back or press Cancel to return in the field. RecompLauncher’s **Last used** follows your profile. A specific launcher choice or command-line option overrides it for one run.
+Open **F1 → Picture → Text and interface → Font Style** at the title screen or in the field. Press Left or Right to preview and save your choice. Choose Back or press Cancel to return in the field. RecompLauncher’s **Last used** follows your profile. A specific launcher choice or command-line option overrides it for one run.
 
 | Font Style | Command line | Appearance |
 | --- | --- | --- |

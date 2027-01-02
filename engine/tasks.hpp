@@ -8,6 +8,22 @@ using Adventure = detail::Adventure;
 inline void beginAdventure(Adventure::Mode mode) { Adventure::set(g_ram, mode); }
 inline bool expandedAdventure() { return detail::GuestActor::needsExpansion(g_ram); }
 
+enum class FieldMenu { other, commands, plan, mixer };
+inline FieldMenu fieldMenu() {
+    if (ld32(0x7058e8) != 0x9cdaf0 || ld16(0x7451fa) != 1)
+        return FieldMenu::other;
+    const auto depth = ld16(0x7451f8);
+    if (depth == 1)
+        return FieldMenu::commands;
+    if (ld16(0x7451fc) == 7) {
+        if (depth == 2)
+            return FieldMenu::plan;
+        if (depth == 3 && ld16(0x7451fe) == 40)
+            return FieldMenu::mixer;
+    }
+    return FieldMenu::other;
+}
+
 struct Input {
     unsigned edge() const { return ld32(0x9cdaf0 + 84); }
     unsigned repeat() const { return ld32(0x9cdaf0 + 88); }

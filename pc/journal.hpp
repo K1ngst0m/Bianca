@@ -26,6 +26,46 @@ namespace fs = std::filesystem;
 constexpr int manual = 5, lastSession = manual + 3, slots = lastSession + 1, width = 480, height = 270;
 inline std::atomic<bool> restoring{}, splice{};
 inline std::atomic<bool> playing{}, automatic{true}, hurry{}, talking{};
+inline constexpr int zoomStep = 5, zoomMin = -50, zoomMax = 100;
+static_assert(zoomMin > -100 && zoomMin % zoomStep == 0 && zoomMax % zoomStep == 0);
+inline std::atomic<int> cameraZoom{};
+// The saved setting is the return point. Advance on game ticks so uneven input polling cannot change the speed.
+struct LiveZoom {
+    float value = 0, target = 0;
+    void advance(float seconds, float axis, float wheel, bool reset, int preset) {
+        const auto limit = [](float v) { return std::clamp(v, float(zoomMin), float(zoomMax)); };
+        const float dt = std::clamp(seconds, 0.f, .05f);
+        if (reset) target = float(preset);
+        else if (axis != 0) target = limit(value + axis * 60.f * dt);
+        else if (wheel != 0) target = limit(target - wheel * zoomStep);
+        const float travel = 120.f * dt;
+        value += std::clamp(target - value, -travel, travel);
+    }
+};
+inline std::atomic<float> zoomAxis{}, zoomWheelSteps{};
+enum class LensRequest { none, preset, reset, stop };
+inline std::atomic<LensRequest> zoomRequest{};
+inline float liveZoom{}; // game thread only
+inline void setCameraZoom(int percent) {
+    cameraZoom = percent;
+    zoomRequest = LensRequest::preset;
+}
+inline void tickZoom() {
+    static LiveZoom lens;
+    const auto request = zoomRequest.exchange(LensRequest::none);
+    const float wheel = zoomWheelSteps.exchange(0);
+    if (request == LensRequest::preset)
+        lens.target = lens.value = float(cameraZoom);
+    else if (request == LensRequest::stop)
+        lens.target = lens.value;
+    else
+        lens.advance(1.f / 60.f, zoomAxis, wheel, request == LensRequest::reset, cameraZoom);
+    liveZoom = lens.value;
+}
+inline int nextZoom(int percent, int step) {
+    const int next = percent + step * zoomStep;
+    return next < zoomMin ? zoomMax : next > zoomMax ? zoomMin : next;
+}
 inline std::atomic<bool> portraits{false}, speakerBox{false}, battlePortraits{}, portraitFrame{}, itemIcons{};
 // Preserve the original 0/1 preference values for 30 and 60 Hz.
 inline constexpr int frameRates[]{30, 60, 90, 120, 144, 165, 240, 0};

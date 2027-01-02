@@ -1,12 +1,18 @@
 #pragma once
 
-// Scale X by 3/4 at the original load. Leave Y and camera memory untouched.
-extern "C" unsigned dq5_projection(unsigned camera, unsigned x) {
-    if (!ps2::g_options.widescreen || !camera || ps2::dq5_camera() != camera)
-        return x;
-    if (camera == 0x81a9a0)
-        return x == 0x3f89fbe7 ? 0x3f4ef9da : x;
-    return x == 0x3f800000 ? 0x3f400000 : x;
+// At this point X holds the camera factor and Y the vertical multiplier.
+// Sample once for both axes, leaving the original camera inputs intact.
+extern "C" void dq5_projection(unsigned camera, unsigned &x, unsigned &y) {
+    const float percent = journey::liveZoom;
+    const bool wide = ps2::g_options.widescreen && camera && ps2::dq5_camera() == camera;
+    if (wide) {
+        if (camera == 0x81a9a0 && x == 0x3f89fbe7) x = 0x3f4ef9da;
+        else if (x == 0x3f800000) x = 0x3f400000;
+    }
+    if (!percent || !camera || (!wide && ps2::dq5_camera(true) != camera)) return;
+    const float scale = 100.f / (100 + percent);
+    x = std::bit_cast<unsigned>(std::bit_cast<float>(x) * scale);
+    y = std::bit_cast<unsigned>(std::bit_cast<float>(y) * scale);
 }
 
 // Capture the finished projection on the game thread. On the render

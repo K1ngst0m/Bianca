@@ -290,7 +290,9 @@ def button_masks():
     caps.update(enumerate(["A", "B", "X", "Y", "LB", "RB"], 256))
     font = face("NotoSans", "Medium")
     # Alternative PlayStation assignments and the title shortcut.
-    for code in (262, 263, 264):
+    caps.update(enumerate(["L1", "R1", "Back", "Guide", "Start", "LS", "RS", "Up", "Dn", "Lt", "Rt",
+                           "LX-", "LX+", "LY-", "LY+", "RX-", "RX+", "RY-", "RY+", "LT", "RT"], 266))
+    for code in (262, 263, 264, 265):
         ink = Image.new("L", (512, 512))
         draw = ImageDraw.Draw(ink)
         if code == 262:
@@ -298,6 +300,8 @@ def button_masks():
             draw.line((80, 432, 432, 80), fill=255, width=52)
         elif code == 263:
             draw.ellipse((40, 40, 472, 472), outline=255, width=47)
+        elif code == 265:
+            draw.rectangle((66, 66, 446, 446), outline=255, width=46)
         else:
             draw.polygon([(256, 32), (501, 454), (11, 454)], outline=255, width=43)
         yield (10 << 16) | code, ink.resize((128, 128), Image.Resampling.LANCZOS), 16

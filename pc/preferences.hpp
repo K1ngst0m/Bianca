@@ -31,10 +31,11 @@ enum Key {
     itemIcons,
     battlePortraits,
     portraitFrame,
+    cameraZoom,
     count
 };
 constexpr int maximum[count] = {5, 1, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
-                                8, 1, 2, journey::rateCount - 1, 1, typography::count - 1, 1, typography::FontSize::count - 1, 1, 1, 1, 1, 1, 1};
+                                8, 1, 2, journey::rateCount - 1, 1, typography::count - 1, 1, typography::FontSize::count - 1, 1, 1, 1, 1, 1, 1, journey::zoomMax};
 inline std::array<int, count> initial, current;
 static std::string path() {
     return ps2::os::utf8(ps2::os::path(g_keys_path).parent_path() / "preferences.ini");
@@ -43,7 +44,7 @@ constexpr const char *keys[count] = {"filter", "textures", "scale",    "text",  
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
                                      "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
                                      "portraits", "font-style", "speaker-box", "font-size",
-                                     "translation", "invert-x", "quick-action", "item-icons", "battle-portraits", "portrait-frame"};
+                                     "translation", "invert-x", "quick-action", "item-icons", "battle-portraits", "portrait-frame", "zoom-out"};
 // One writer owns preferences.ini.tmp. Only whole snapshots cross the
 // thread boundary, so consecutive edits can share one durable write.
 struct Writer {
@@ -155,7 +156,9 @@ static void load(bool &fullscreen) {
                     stale = true;
                     break;
                 }
-                if (n < 0 || n > maximum[i] || (!n && (i == scale || (i >= exp && i <= speed))) ||
+                if (i == cameraZoom && n % journey::zoomStep) break;
+                if (n < (i == cameraZoom ? journey::zoomMin : 0) || n > maximum[i] ||
+                    (!n && (i == scale || (i >= exp && i <= speed))) ||
                     (i == reveal && n != 1 && n != 2 && n != 4 && n != 8))
                     break;
                 current[i] = n;
@@ -174,6 +177,7 @@ static void load(bool &fullscreen) {
     journey::motion = current[fps];
     journey::itemIcons = current[itemIcons] != 0;
     journey::battlePortraits = current[battlePortraits] != 0;
+    journey::setCameraZoom(current[cameraZoom]);
     journey::portraitFrame = current[portraitFrame] != 0;
     std::fprintf(stderr, "[preferences] fps %s item-icons %d battle-portraits %d portrait-frame %d\n",
                  journey::rateName(current[fps]).c_str(), current[itemIcons], current[battlePortraits], current[portraitFrame]);
@@ -219,6 +223,7 @@ static void load(bool &fullscreen) {
     journey::rate = current[reveal];
     journey::playing = books::enabled();
     apply_video_options();
+    mapping::load();
     std::fprintf(stderr,
                  "[preferences] scale %d crop %d sharp %d CRT %d wide %d layout %d dialogue %d auto %d boosts %d %d %d "
                  "%d %d %d\n",

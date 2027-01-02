@@ -415,6 +415,8 @@ def main():
             if not keys.exists():
                 keys.write_bytes(data)
         env["PS2_KEYS"] = str(keys)
+        env["BIANCA_CONTROLS"] = str(parent / ("layouts/" + keys.stem + ".ini" if a.keys else "controls.ini"))
+        env["BIANCA_LAYOUT_ROOT"] = "" if a.keys else str(parent)
         event("keys", file=str(keys))
     env["PS2_WINDOW_TITLE"] = f"Dragon Quest V [{lang.upper()}]"
     configure(a, profile, env)

@@ -431,6 +431,25 @@ int main(int argc, char **argv) {
     assert(!orbit.advance(view));
     assert(!orbit.active);
     assert(orbit.advance(view) && !orbit.active); // still view, actors may move
+    // With an unchanged view, a smooth zoom still needs a midpoint.
+    auto zoom = orbit;
+    auto closer = view;
+    closer.fx *= 1.0625f;
+    closer.fy *= 1.0625f;
+    assert(zoom.advance(closer) && zoom.active);
+    auto corner = point(170, 85);
+    Vertex prior{};
+    assert(zoom.project(corner, prior));
+    assert(prior.x == 160 * 16 && prior.y == 80 * 16);
+    m::between(corner, prior, true);
+    assert(corner.x == 165 * 16 && corner.y == 82 * 16 + 8);
+    assert(zoom.advance(view) && zoom.active);
+    closer.fx = view.fx;
+    assert(!zoom.advance(closer) && !zoom.active);
+    closer.fx *= 2;
+    closer.fy *= 2;
+    assert(!zoom.advance(closer) && !zoom.active);
+
     camera[12] = 1;
     view.read(1, camera);
     assert(orbit.advance(view));

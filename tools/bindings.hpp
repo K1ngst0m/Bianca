@@ -250,18 +250,24 @@ inline void bindGame(const Path &gen, const Path &rewardsHeader, const string &d
 extern "C" unsigned dq5_shop_cursor(unsigned char *, unsigned, unsigned);)",
              {{"L_004E10D4:", R"(L_004E10D4:
     if (dq5_tactics(0x4E10D4)) { c.r[17].d[0] = 6; c.r[2].d[0] = 1; })"},
+              {"L_004E10F0:", R"(L_004E10F0:
+    if (c.r[17].d[0] == 6 && dq5_tactics(0x4E10F0)) goto L_004E11F0;)"},
               {"L_004E11B0:", "L_004E11B0:\n    dq5_tactics(0x4E11B0);"},
               {"L_004E2B94:", R"(L_004E2B94:
     if (c.r[2].w[0] < 6) c.r[2].d[0] = dq5_shop_cursor(PS2_RAM, c.r[18].w[0], c.r[2].w[0]);)"}});
-    tactics("unit_0019.cpp", {"4E69C8", "4E6A04"}, "goto L_004E6C48;");
     const Path unit = gen / "unit_0085.cpp";
     auto code = fresh(unit);
     const string match = "L_00694398:\n    c.f[0] = ld32((c.r[16].w[0] + 352u));";
     auto at = code.find(match);
-    if (at == string::npos || code.find(match, at + 1) != string::npos)
+    const string multiply = "    c.f[0] = fp::ee::mul(c.fcr31, c.f[2], c.f[0]);";
+    const auto projectionMul = code.find(multiply, at);
+    const auto endProjection = code.find("L_006943E0:", at);
+    if (at == string::npos || code.find(match, at + 1) != string::npos ||
+        endProjection == string::npos || projectionMul >= endProjection ||
+        code.substr(at, projectionMul - at).find("c.f[1] = c.r[2].w[0];") == string::npos)
         throw runtime_error("Projection binding mismatch");
-    code.insert(at + match.size(), "\n    c.f[0] = dq5_projection(c.r[16].w[0], c.f[0]);");
-    stage(unit, "extern \"C\" unsigned dq5_projection(unsigned, unsigned);\n" + code);
+    code.insert(projectionMul, "    dq5_projection(c.r[16].w[0], c.f[0], c.f[1]);\n");
+    stage(unit, "extern \"C\" void dq5_projection(unsigned, unsigned &, unsigned &);\n" + code);
     if (fs::exists(gen / "rewards.hpp"))
         throw runtime_error("Previously bound game");
     writeText(gen / "rewards.hpp", readText(rewardsHeader) +

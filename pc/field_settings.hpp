@@ -1,91 +1,19 @@
 #pragma once
 
 void field_options() {
-    using namespace field;
-    static bool was_open = false;
-    bool open = active.load();
-    if (!open && !was_open)
+    const auto request = field::request.exchange(field::Request::none);
+    if (request == field::Request::none || g_menu.is_open() || books::view().page != books::game)
         return;
-    const bool opening = open && !was_open;
-    if (opening) {
-        reload_keys_if_changed();
-        g_language.open();
+    open_menu("Settings");
+    if (request == field::Request::fromSound) {
+        const auto rows = mapping::items(mapping::root, false);
+        for (int i = 0; i < int(rows.size()); ++i)
+            if (rows[i].kind == mapping::setting && rows[i].id == int(quickmenu::Command::sound)) {
+                mapping::editor.current().row = i;
+                menu_paint();
+                break;
+            }
     }
-    was_open = open;
-    C choice;
-    int step;
-    {
-        std::lock_guard guard(lock);
-        choice = command;
-        step = argument;
-        command = C::none;
-    }
-    if (choice == C::key_edit && open && step >= 0 && step < keymap::kChangeableCount)
-        g_menu.start_capture(step);
-    else if (choice != C::none)
-        menu_command(choice, step);
-    if (!open) {
-        g_menu.stop_capture();
-        return;
-    }
-    Values v;
-    v.text = controls::text;
-    v.english = controls::english;
-    v.look = g_look;
-    v.scale = int(ps2::video_scale());
-    v.sharp = g_sharp_next;
-    v.locked = g_sharp_locked;
-    v.crop = g_overscan;
-    v.wide = ps2::widescreen_wanted();
-    v.layout = ps2::gs::dq5_ui_wide();
-    v.full = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
-    if (g_gpu_present && crt_available())
-        v.crt = !g_dq5_crt ? 0 : g_crt_custom ? 6 : int(g_crt_preset) + 1;
-    for (unsigned i = 0; i < std::size(v.boosts); ++i)
-        v.boosts[i] = dq5_boost(i, 0);
-    if (!g_language.items.empty()) {
-        auto &row = g_language.items[g_language.selected];
-        v.language = row.id == "ko" ? 6 : row.id == "it" ? 5 : row.id == "es" ? 4 : row.id == "ar" ? 3 : row.id == "en" ? 2 : row.id == "zh" ? 1 : 0;
-        quickmenu::Values info;
-        g_language.describe(info);
-        using State = quickmenu::Values::LanguageState;
-        switch (info.language_state) {
-        case State::locked:
-            v.status = Values::fixed;
-            break;
-        case State::pending:
-            v.status = Values::next;
-            break;
-        case State::saved:
-            v.status = Values::saved;
-            break;
-        case State::current:
-            v.status = Values::installed;
-            break;
-        case State::importable:
-            v.status = Values::missing;
-            break;
-        case State::importing:
-            v.status = Values::importing;
-            break;
-        case State::failed:
-            v.status = Values::failed;
-            break;
-        default:
-            break;
-        }
-    }
-    v.confirm_button = confirm::symbol();
-    v.capture = g_menu.capturing();
-    static std::vector<Values::Binding> bindings;
-    if (opening || choice == C::key_defaults || values.capture != v.capture) {
-        bindings.clear();
-        for (int i = 0; i < keymap::kChangeableCount; ++i)
-            bindings.push_back({keymap::action_label(i), keymap::keys_text(g_keys, i)});
-    }
-    v.bindings = bindings;
-    std::lock_guard guard(lock);
-    values = std::move(v);
 }
 
 // Redraw just the moving cursor. The running title presents the result on
@@ -105,7 +33,8 @@ bool animate_settings(Uint32 now) {
     if (g_gpu_present)
         return ps2::gs::gpu::overlay_rows(rows, p.width, first, end - first);
 #endif
-    if (!g_menu_texture) return false;
+    if (!g_menu_texture)
+        return false;
     SDL_Rect rect{0, first, p.width, end - first};
     return SDL_UpdateTexture(g_menu_texture, &rect, rows, p.width * 4) == 0;
 }
@@ -132,8 +61,7 @@ void title_update() {
     // A fresh boot may not yet have presented a single picture. Pausing
     // there would leave the recovery prompt behind an unmapped window.
     if (confirm::alert && !g_menu.is_open() && book.page != books::repair &&
-        (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) &&
-        (!books::opening || ps2::frames_run() >= 120))
+        (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) && (!books::opening || ps2::frames_run() >= 120))
         open_menu("Quick save warning");
     if (book.page == books::repair && !g_menu.is_open())
         open_menu("DS content missing");

@@ -52,9 +52,9 @@ You can keep playing with just the PS2 disc. To add Party Chat and extra scenes,
 
 With no cartridge, the disc translation works on its own. The US cartridge lacks one Spanish reply, which uses English. Local text packs can translate the additions for Chinese, Arabic and Korean.
 
-Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
+Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Portraits and icons → Party Chat portraits**.
 
-**Item icons and portraits.** Import your DS game again if you imported it before runtime 63. In **Picture** at the title screen, choose **DS item icons** or **Battle portraits**. In the field, open **Picture → Next** for the same choices. Both default to off and work independently of Party Chat portraits. Battle portraits have no border by default. Turn on **Portrait frame** in the same menu to add a silver border and dark background to each battle portrait. The game matches the item names on inventory, shop, equipment and sorting lists. Unmatched rows and missing artwork keep the original display. The importer stores the artwork locally in the companions folder.
+**Item icons and portraits.** Import your DS game again if you imported it before runtime 63. In **Picture** at the title screen, choose **DS item icons** or **Battle portraits**. In the field, open **Picture → Portraits and icons** for the same choices. Both default to off and work independently of Party Chat portraits. Battle portraits have no border by default. Turn on **Portrait frame** in the same menu to add a silver border and dark background to each battle portrait. The game matches the item names on inventory, shop, equipment and sorting lists. Unmatched rows and missing artwork keep the original display. The importer stores the artwork locally in the companions folder.
 
 **Opening voyage.** In Remaster, return to the deluxe cabin after the sisters board and before going ashore. You can speak to each sister. If you imported DS content with v0.4.2 or earlier, repeat the import once to add the cabin dialogue. DS English can also use the full English script from an existing US import. Keep your current adventure log.
 
@@ -158,14 +158,14 @@ Select an adventure log directly. Bianca handles the memory card slot for you.
 
 The first time you reach the main menu with a controller, press your preferred confirm button twice. Choose A or B on Xbox and Steam Deck, or Cross or Circle on PlayStation. Press the other button to start over. The choice applies across languages. Keyboard and mouse bindings stay the same.
 
-Two controller options are off by default. Find them under **Settings → Language & keys** at the title or **Plan → Settings** in the field.
+Two controller options are off by default. Find them under **Settings → Controls → Controller options**.
 
 - **Invert right stick X** reverses horizontal camera input. Vertical input and keyboard and mouse controls stay the same.
 - **Quick interaction** lets you talk, examine or pick up objects with your chosen confirm button while exploring. Press Y or Triangle to open the menu. Dialogue, menus and battles keep their usual controls.
 
-**Picked the wrong button?** Press Y or Triangle on the main menu. You can also use **Settings → Language & keys → Confirm button** at the title or **Plan → Settings → Confirm button** in the field. Press Y or Triangle to leave without saving. [Button hints](docs/hd-ui.md) follow your choice.
+**Picked the wrong button?** Press Y or Triangle on the main menu. You can also use **Settings → Controls → Controller options → Confirm button**. Press Y or Triangle to leave without saving. [Button hints](docs/hd-ui.md) follow your choice.
 
-Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or Select + Start takes you to the same window when the field menu is available. Enter confirms, Esc goes back, and Left or Right changes a value. The table shows the original controller layout. The title screen has its own Settings command.
+Press **F1** or **Select + Start** to open Settings, including during a battle or a scripted scene. Select **Controls**. In the field, **Plan → Settings** opens the same menu directly. Choose **Sound** for the original volume and stereo controls. Use the arrows or D-pad to navigate, confirm to enter a window, and cancel to go back one level. These are the default bindings.
 
 | In game | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -177,12 +177,21 @@ Press F11 to toggle full screen. In the field, open **Plan → Settings**. F1 or
 | Select | M | Back |
 | L1 and R1 | Z and C | Left and right bumpers |
 | Toggle the selected CRT filter | F3 | — |
+| Zoom in / out | Hold = / − or scroll up / down | Hold Select and tilt the right stick up / down |
+| Return to saved zoom | 0 | Select + press the right stick |
 | Speed up battles | Hold F4 | Hold R3 with `--r3-speed` |
 | Open field settings | F1 | Hold Select and press Start |
 
-Use **F1 → Controls** to edit bindings. Bianca copies the [default layout](config/keys.ini) into each new profile. To import a layout, use `--keys my.ini`. Bianca edits a private copy and remembers changes to it. Omit the option to use the profile's usual layout. Physical controller testing is still pending.
+### Change controls
 
-F3 and F4 are reserved. Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. Sound effects keep their pitch when you speed up the game. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
+Under **Controls**, select Game controls, Zoom controls, Adventure, Shortcuts or Menu controls. Choose an action to see its keyboard, mouse and controller inputs. Select an existing symbol to replace it or **+** to add another. Press Delete or the top face button to remove one entry. Clear binding removes all inputs for the action.
+
+- Press a key, click a button, scroll, tilt a stick or squeeze a trigger. For a combination, hold a keyboard modifier, controller button or trigger before the second input. Release a button by itself to assign it alone. Esc or Guide cancels recording. Use Left Shift + Esc to assign Esc.
+- An occupied input opens a choice to swap the two assignments, replace the old one or go back. Shortcuts with a held modifier take priority. Menu directions and confirm/cancel follow their game controls until edited separately. Select **Follow game controls** to link them again.
+- If you cannot navigate, hold **Ctrl + Shift + F1** or **Select + Start** for two seconds. The recovery window uses fixed arrow keys or D-pad directions, Enter or either bottom/right face button, and Esc to go back. Choose Restore controls, then select Confirm. This does not change your adventure.
+- Layouts are shared across languages and saves. The installed player stores `controls.ini` in its data directory. Source builds use the player directory or the root supplied to `--profile`. The first launch imports existing bindings and zoom options. If several customized layouts differ, choose one. The originals remain available under **Controls → Import layout**. Use `--keys FILE` for an independent editable copy of a layout.
+
+Battle speed targets 2×, including command selection and results. Streamed music plays at normal speed. Sound effects keep their pitch when you speed up the game. Releasing the button, leaving battle or losing window focus ends the temporary speed boost. Enabling R3 reserves the first controller's stick button and its keyboard binding for speed. Headless replays ignore this shortcut.
 
 ## Quick saves and dialogue
 
@@ -275,9 +284,9 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
-- **F1 → Picture → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Italian, Japanese, Chinese, Arabic and Korean. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
-- **F1 → Picture → Font Size** adjusts either font to 85%, 100% (default), 110% or 120%. The field menu shows the same choices as multipliers. Dialogue and Party Chat wrap to fit, and the dialogue log uses the current size. Fixed rows and long pages can limit enlargement. Use `--font-size 110` to override the saved size for one launch.
-- **Speaker name box** is off by default. In field settings, find it on the second Picture page. Turn it on to move an identified speaker’s name above the dialogue, including Party Chat. It works with either font and with portraits on or off.
+- **F1 → Picture → Text and interface → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Italian, Japanese, Chinese, Arabic and Korean. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
+- **F1 → Picture → Text and interface → Font Size** adjusts either font to 85%, 100% (default), 110% or 120%. Dialogue and Party Chat wrap to fit, and the dialogue log uses the current size. Fixed rows and long pages can limit enlargement. Use `--font-size 110` to override the saved size for one launch.
+- **Speaker name box** is off by default. Find it under **Picture → Text and interface**. Turn it on to move an identified speaker’s name above the dialogue, including Party Chat. It works with either font and with portraits on or off.
 - The profile saves each setting separately. Use `--font-style hd` or `--font-style ds` to override the font for one launch. RecompLauncher’s **Last used** follows the profile.
 - **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Higher choices are `90`, `120`, `144`, `165`, `240` and `unlimited`. Unlimited removes presentation waits for interpolated scenes. Actual throughput depends on GPU memory, rendering time, the compositor and your display. Increase the frame rate at native resolution first, then raise the scale if there is headroom. Game speed, combat and music are independent of this setting.
 - **Steam Deck Game Mode** limits interpolation to the refresh rate reported by the display, including when you choose Unlimited. Below 60 Hz it uses the original 30 FPS cadence. Your saved frame rate stays the same.
@@ -285,14 +294,18 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.
 - **CRT** defaults to off. The default filter is [CRT-Hyllian Fast](https://github.com/libretro/slang-shaders/blob/3f4b8a3570d77de3f954effe053f62e855350885/crt/shaders/hyllian/crt-hyllian-fast.slang). Start with `--crt` and press F3 to toggle it. Adjust scanlines and mask with `--scan 0.72 --mask 0.5`. Both accept values from 0 to 1.
-- **F1 → Picture → Aspect** switches between Widescreen (default, `--wide`) and Compatibility 4:3 (`--compat`). Movies, the world atlas and unsupported scenes stay at 4:3.
+- **F1 → Picture → Camera → Zoom** saves your preferred view from −50% to +100% in 5% steps. Off is the original view.
+- **Live zoom** works during exploration, scripted 3D scenes and battles. Hold **=** to zoom in or **−** to zoom out, or use the mouse wheel. On a controller, hold **Select** and tilt the right stick vertically. Tilt farther to move faster. Release to keep the view for as long as you like. Press **0** or **Select + R3** to return to your saved view. Live changes do not overwrite it. Keypad +, − and 0 also work. Menus and movies keep their size.
+
+- **F1 → Controls → Zoom controls** changes bindings, swaps zoom directions, enables or disables live zoom and adjusts speed from 25% to 200%.
+- **F1 → Picture → Display → Aspect** switches between Widescreen (default, `--wide`) and Compatibility 4:3 (`--compat`). Movies, the world atlas and unsupported scenes stay at 4:3.
 - **[HD game text](docs/hd-ui.md)** is on by default. Chinese dialogue uses rounded lettering and proportional spacing. Status numbers keep their columns.
-- **F1 → Picture → Menu** changes the HUD without changing the camera. Wide layout (default) keeps the opening commands at the top left while choosing a book or naming a hero. During play it keeps individual battle cards at their original spacing, anchors menus to the sides and centers dialogue and battle messages at their original width. Compatibility layout keeps the HUD centered. Unrecognized panels use their original positions.
+- **F1 → Picture → Text and interface → Menu** changes the HUD without changing the camera. Wide layout (default) keeps the opening commands at the top left while choosing a book or naming a hero. During play it keeps individual battle cards at their original spacing, anchors menus to the sides and centers dialogue and battle messages at their original width. Compatibility layout keeps the HUD centered. Unrecognized panels use their original positions.
 - Change either setting while playing with Left or Right. The layout is remembered per profile. To override it at launch, use `--ui-layout wide` or `--ui-layout compat`. In RecompLauncher, choose **Last used** to follow F1.
 
 ### CRT presets
 
-Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. Bianca remembers your preset and whether CRT is on.
+Choose **CRT filter** on the RecompLauncher game page to remember a selection. During play, open **F1 → Picture → Display → CRT** and use Left or Right to compare presets on the paused picture. **F3** turns the selected filter off and back on, including in the menu. Bianca remembers your preset and whether CRT is on.
 
 | Filter | Start with |
 | --- | --- |
@@ -328,7 +341,7 @@ Quit the game and do one of the following:
 - Leave the pack where it is. Create a text file named `textures.txt` in `mods`, or beside a standalone player, and write the folder's full path on its first line.
 - For one launch, use `--textures DIR`.
 
-You can point to the `replacements` folder or to the game's folder above it. **F1 → Picture → HD textures** switches between the pack and the original while playing. It is on by default and shows **Unavailable** without a pack.
+You can point to the `replacements` folder or to the game's folder above it. **F1 → Picture → Display → HD textures** switches between the pack and the original while playing. It is on by default and shows **Unavailable** without a pack.
 
 Images load in the background, so a new area can show the original for a moment. HD textures need WebGPU and up to 256 MB of extra video memory. They look best at 2× scale or higher. HD game text and windows keep their own designs. Textures the pack does not include stay original. `[textures]` in the game log shows how many files were found.
 

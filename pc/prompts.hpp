@@ -55,9 +55,17 @@ PROMPT_KEY(157, "PageDown", "PgD")
 
 inline std::atomic<bool> south{};
 inline std::atomic<Device> current{Device::keyboard};
-inline std::atomic<unsigned> keys[count]{};
+inline std::atomic<unsigned> keys[count]{}, mapped[count]{};
 inline unsigned cap(Action action) {
     auto device = current.load(std::memory_order_relaxed);
+    if (device != Device::keyboard && mapped[action]) {
+        unsigned glyph = mapped[action];
+        if (device == Device::xbox || glyph >= 268) return glyph;
+        if (glyph == 256) return 262;
+        if (glyph == 257) return 263;
+        if (glyph == 259) return 264;
+        return glyph == 258 ? 265 : glyph + 6;
+    }
     if (device != Device::keyboard && action <= circle && south.load(std::memory_order_relaxed)) {
         const auto physical = action == circle ? cross : circle;
         return (device == Device::playstation ? 262 : 256) + physical;

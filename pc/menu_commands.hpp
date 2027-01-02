@@ -71,13 +71,13 @@ static bool player_action(quickmenu::Command c, int step) {
         }
         break;
     case Command::invert_x:
-        controls::invertX = !controls::invertX;
-        preferences::save(preferences::invertX, controls::invertX);
+    case Command::quick_action: {
+        auto n=mapping::layout;
+        if(c==Command::invert_x)n.flip=!n.flip;
+        else n.quick=!n.quick;
+        if(!mapping::save(n))mapping::editor.notice=books::labels::keyError;
         break;
-    case Command::quick_action:
-        controls::quickAction = !controls::quickAction;
-        preferences::save(preferences::quickAction, controls::quickAction);
-        break;
+    }
     case Command::speaker_box:
         journey::speakerBox = !journey::speakerBox;
         preferences::save(preferences::speakerBox, journey::speakerBox);
@@ -94,6 +94,10 @@ static bool player_action(quickmenu::Command c, int step) {
     case Command::battle_portraits:
         journey::battlePortraits = !journey::battlePortraits;
         preferences::save(preferences::battlePortraits, journey::battlePortraits);
+        break;
+    case Command::camera_zoom:
+        journey::setCameraZoom(journey::nextZoom(journey::cameraZoom, step));
+        preferences::save(preferences::cameraZoom, journey::cameraZoom);
         break;
     case Command::portrait_frame:
         journey::portraitFrame = !journey::portraitFrame;

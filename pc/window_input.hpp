@@ -1,5 +1,5 @@
 #pragma once
-
+#include "control_input.hpp"
 bool handle_input(const SDL_Event &e) {
     if ((e.type == SDL_KEYUP && e.key.keysym.scancode == SDL_SCANCODE_F4) ||
         (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST))
@@ -25,8 +25,8 @@ bool handle_input(const SDL_Event &e) {
     if (books::view().page == books::repair) {
         if (g_menu.is_open() &&
             ((e.type == SDL_KEYDOWN && !e.key.repeat &&
-              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE ||
-               e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_KP_ENTER)) ||
+              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE || e.key.keysym.sym == SDLK_SPACE ||
+               e.key.keysym.sym == SDLK_KP_ENTER)) ||
              (e.type == SDL_CONTROLLERBUTTONDOWN &&
               (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B)) ||
              (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
@@ -39,7 +39,8 @@ bool handle_input(const SDL_Event &e) {
     if (confirm::alert) {
         if (g_menu.is_open() && SDL_TICKS_PASSED(SDL_GetTicks(), g_menu_opened_ticks + 500) &&
             ((e.type == SDL_KEYDOWN && !e.key.repeat &&
-              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER || e.key.keysym.sym == SDLK_SPACE)) ||
+              (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER ||
+               e.key.keysym.sym == SDLK_SPACE)) ||
              (e.type == SDL_CONTROLLERBUTTONDOWN &&
               (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B)) ||
              (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
@@ -49,11 +50,12 @@ bool handle_input(const SDL_Event &e) {
         return e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_CONTROLLERBUTTONDOWN ||
                e.type == SDL_CONTROLLERBUTTONUP || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP;
     }
-    if (confirm_event(e) || menu_event(e))
+    if (confirm::picker.open && confirm_event(e))
+        return true;
+    if (mapping::event(e))
         return true;
     if (!g_menu.is_open() && books::view().page == books::home &&
-        (e.type == SDL_MOUSEMOTION ||
-         (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
+        (e.type == SDL_MOUSEMOTION || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT))) {
         int x = 0, y = 0, w = 0, h = 0, pw = 0, ph = 0;
         SDL_GetMouseState(&x, &y);
         SDL_GetWindowSize(g_window, &w, &h);

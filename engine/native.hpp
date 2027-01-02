@@ -48,6 +48,9 @@ struct Game {
     auto mapPrefix() const { return m.bytes.subspan(0x7b7840, 19); }
     auto loadingPrefix() const { return m.bytes.subspan(0x8271cc, 19); }
     unsigned fieldMask() const { return m.word(0x7b7804); }
+    bool commandOpen() const {
+        return (m.half(0x7451f8) && m.half(0x7451fa)==1) || scene()==Scene::battle;
+    }
     bool canWalk() const { return !m.half(0x7451f8) && (fieldMask() & 3) == 3; }
     bool exploring() const {
         const auto camera = active();

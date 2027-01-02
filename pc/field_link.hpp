@@ -57,14 +57,16 @@ enum class Command {
     quick_action,
     item_icons,
     battle_portraits,
-    portrait_frame
+    portrait_frame,
+    camera_zoom,
+    zoom_controls
 };
 
 }
 
 namespace controls {
 // Only the game thread inspects live game state. SDL samples its verdict.
-inline std::atomic<bool> exploring{}, quickAction{}, invertX{};
+inline std::atomic<bool> commandOpen{}, canMix{}, exploring{}, quickAction{}, invertX{};
 enum class Text { available, needDisc, needImport, external };
 inline Text text = Text::needImport;
 inline bool english = false;
@@ -93,25 +95,8 @@ struct Interaction {
 } // namespace controls
 
 namespace field {
-using C = quickmenu::Command;
-// The window owns SDL and the user's configuration. Only the game thread
-// reads or changes the field task, including the text and cursor buffers.
+// The game thread owns the original mixer. SDL owns the shared settings window.
+enum class Request { none, settings, fromSound };
+inline std::atomic<Request> request{};
 inline std::atomic<bool> shortcut{}, active{};
-struct Values {
-    std::string confirm_button;
-    controls::Text text = controls::Text::needImport;
-    bool english = false;
-    int look = 0, scale = 1, sharp = 1, crop = 0, crt = -1, language = 0;
-    bool wide = false, layout = false, full = false, capture = false, locked = false;
-    enum Selection { unavailable, fixed, next, saved, installed, missing, importing, failed } status = unavailable;
-    unsigned boosts[6]{1, 1, 1, rates::normal, rates::normal, rates::normal};
-    struct Binding {
-        std::string button, keys;
-    };
-    std::vector<Binding> bindings;
-};
-inline Values values;
-inline std::mutex lock;
-inline C command = C::none;
-inline int argument = 0;
 } // namespace field

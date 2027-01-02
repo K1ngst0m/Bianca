@@ -120,11 +120,29 @@ static void panel_bounds(int w, int h) {
         }
     }
     assert(menu.choose() == C::none);
-    for (C cmd : {C::look, C::crt, C::scale, C::textures, C::sharp_2d, C::overscan, C::widescreen,
+    for (C cmd : {C::look, C::crt, C::scale, C::textures, C::sharp_2d, C::overscan, C::camera_zoom, C::widescreen,
                   C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style, C::font_size, C::speaker_box, C::item_icons,
                   C::battle_portraits, C::portrait_frame}) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);
+        if (cmd == C::camera_zoom) {
+            assert(!journey::cameraZoom);
+            auto off = picture.rgba;
+            for (int percent = journey::zoomStep; percent <= journey::zoomMax; percent += journey::zoomStep) {
+                journey::cameraZoom = journey::nextZoom(journey::cameraZoom, 1);
+                assert(journey::cameraZoom == percent);
+                assert(bounds() == expected && off != picture.rgba);
+            }
+            assert(journey::nextZoom(0, -1) == -journey::zoomStep);
+            assert(journey::nextZoom(journey::zoomMin, -1) == journey::zoomMax);
+            for (int percent = journey::zoomMin; percent < 0; percent += journey::zoomStep) {
+                journey::cameraZoom = journey::nextZoom(journey::cameraZoom, 1);
+                assert(journey::cameraZoom == percent);
+                assert(bounds() == expected && off != picture.rgba);
+            }
+            journey::cameraZoom = journey::nextZoom(journey::cameraZoom, 1);
+            assert(!journey::cameraZoom && bounds() == expected && off == picture.rgba);
+        }
         if (cmd == C::scale) {
             auto previous = picture.rgba;
             for (int scale : {2, 3, 4, 1}) {
@@ -218,6 +236,9 @@ static void panel_bounds(int w, int h) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);
     }
+    menu.move(1);
+    assert(menu.side() == C::none && menu.choose() == C::zoom_controls);
+    assert(bounds() == expected);
     assert(menu.back());
     menu.move(1);
     menu.choose();
@@ -530,7 +551,47 @@ static void name_contour() {
     }
 }
 
+static void live_zoom() {
+    journey::setCameraZoom(15);
+    journey::tickZoom();
+    journey::zoomAxis = -1;
+    for (int i = 0; i < 30; ++i) journey::tickZoom();
+    assert(journey::liveZoom == -15);
+    journey::zoomAxis = 0;
+    for (int i = 0; i < 600; ++i) journey::tickZoom();
+    assert(journey::liveZoom == -15);
+    journey::zoomRequest = journey::LensRequest::reset;
+    for (int i = 0; i < 15; ++i) journey::tickZoom();
+    assert(journey::liveZoom == 15);
+    journey::setCameraZoom(0);
+    journey::tickZoom();
+    journey::LiveZoom z;
+    auto hold = [&](int hz, float axis) {
+        for (int i = 0; i < hz; ++i) z.advance(1.f / hz, axis, 0, false, 0);
+    };
+    for (int hz : {30, 60, 144, 240}) {
+        z = {};
+        hold(hz, -.5f);
+        assert(std::abs(z.value + 30.f) < .001f);
+        const float near = z.value;
+        for (int i = 0; i < 10; ++i) hold(hz, 0);
+        assert(z.value == near);
+        hold(hz, -1);
+        assert(z.value == journey::zoomMin);
+        for (int i = 0; i < 3; ++i) hold(hz, 1);
+        assert(z.value == journey::zoomMax);
+        z.advance(.01f, 0, 0, true, 15);
+        hold(hz, 0);
+        assert(z.value == 15);
+        z.advance(.01f, 0, 1, false, 15);
+        assert(z.value < 15 && z.value > 10);
+        hold(hz, 0);
+        assert(z.value == 10);
+    }
+}
+
 int main() {
+    live_zoom();
     field_controls();
     name_contour();
     management_catalog();

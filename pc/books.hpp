@@ -490,6 +490,8 @@ void reset() {
     request = 0;
 }
 void tick() {
+    journey::tickZoom();
+    controls::commandOpen = game_view().commandOpen();
     if (view().page == repair)
         return;
     auto f = frame_count();
