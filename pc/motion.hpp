@@ -75,6 +75,10 @@ struct Orbit {
             }
             m[3][j] = float(shift);
         }
+        // A teleport can preserve orientation and projection. Reject large
+        // jumps even if the camera object itself was reused.
+        for (float d : m[3])
+            if (!(std::abs(d) < 256.f)) return false;
         active = true;
         return true;
     }
@@ -102,80 +106,103 @@ struct Orbit {
 inline Camera pending;
 inline Orbit orbit;
 
+inline U mix(U key, U x) {
+    return (key ^ x) * 16777619u;
+}
+inline U position(U key, const Vertex &v) {
+    return mix(mix(mix(key, v.x), v.y), v.z);
+}
+inline bool same(const Vertex &a, const Vertex &b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
+inline U bucket(U h) {
+    return (h ^ (h >> 16)) & 16383;
+}
+
 struct Shape {
-    U key, next;
+    U key, count, nextExact, nextCell;
     Vertex p[3];
 };
 struct Pose {
-    std::array<U, 16384> heads{};
+    std::array<U, 16384> exact{}, cells{};
     std::vector<Shape> shapes;
     void clear() {
-        heads.fill(0);
+        exact.fill(0);
+        cells.fill(0);
         shapes.clear();
     }
-    void add(U key, const Vertex *p, int n) {
-        auto &head = heads[key % heads.size()];
-        shapes.push_back({key, head, {p[0], p[1], p[n - 1]}});
-        head = static_cast<U>(shapes.size());
+    static U fingerprint(U key, const Vertex *p, int n) {
+        for (int i = 0; i < n; ++i) key = position(key, p[i]);
+        return bucket(key);
     }
-    const Vertex *search(U key, const Vertex *p, int n, int &cost, bool &truncated) const {
+    // GS screen positions are unsigned 12.4 fixed point. Index vertex zero
+    // since the per-vertex acceptance bound applies to it as well.
+    static constexpr int cell = 32 * 16;
+    static U grid(U key, int x, int y) {
+        return bucket(mix(mix(key, x), y));
+    }
+    void add(U key, const Vertex *p, int n) {
+        auto &a = exact[fingerprint(key, p, n)];
+        auto &b = cells[grid(key, p->x / cell, p->y / cell)];
+        shapes.push_back({key, U(n), a, b, {p[0], p[1], p[n - 1]}});
+        a = b = U(shapes.size());
+    }
+    struct Choices {
         const Vertex *best = nullptr;
-        // UVs are shared by copies of the same enemy. Never pair a newly
-        // visible limb with one on the adjacent actor. Allow faster pans
-        // on large surfaces, but reject discontinuities across a face.
-        const int span = std::max(std::abs(int(p[1].x) - int(p[0].x)), std::abs(int(p[1].y) - int(p[0].y)));
-        const int limit = n == 2 ? 160 : std::min(512, 256 + span / 4);
-        const int bound = n * limit * limit;
-        int budget = 64;
-        U i = heads[key % heads.size()];
-        for (; i && budget--; i = shapes[i - 1].next) {
-            const auto &s = shapes[i - 1];
-            if (s.key != key) continue;
-            int d = 0, dx = 0, dy = 0;
-            for (int j = 0; j < n; ++j) {
-                const int x = int(p[j].x) - int(s.p[j].x), y = int(p[j].y) - int(s.p[j].y);
-                const auto z = p[j].z, w = s.p[j].z;
-                if (j == 0) {
-                    dx = x;
-                    dy = y;
-                }
-                if (x < -limit || x > limit || y < -limit || y > limit ||
-                    std::abs(x - dx) + std::abs(y - dy) > 96 + span / 3 ||
-                    std::max(z, w) - std::min(z, w) > std::max(z, w) / 6) {
-                    d = cost;
-                    break;
-                }
-                // Mirrored limbs can share UVs and even overlap in the image.
-                const int depth =
-                    n == 3 ? int(4096.f * float(std::max(z, w) - std::min(z, w)) / float(std::max(1u, std::max(z, w)))) : 0;
-                d += x * x + y * y + depth * depth;
+        int first = 1 << 29, second = 1 << 29;
+        void consider(const Vertex *p, int n, int score) {
+            if (best && std::equal(p, p + n, best, same)) {
+                first = std::min(first, score);
+                return;
             }
-            if (d < cost && d < bound) {
-                if (!d) {
-                    cost = 0;
-                    return s.p;
-                }
-                best = s.p;
-                cost = d;
-            }
+            if (score < first) {
+                second = first;
+                first = score;
+                best = p;
+            } else second = std::min(second, score);
         }
-        truncated = i != 0;
-        return best;
+        const Vertex *reliable() const {
+            return second - first > first / 8 ? best : nullptr;
+        }
+    };
+    void search(U key, const Vertex *p, int n, Choices &choices) const {
+        const int span = std::max(std::abs(int(p[1].x) - int(p[0].x)), std::abs(int(p[1].y) - int(p[0].y)));
+        const int limit = n == 2 ? 160 : std::min(cell, 256 + span / 4);
+        const int x = int(p->x), y = int(p->y);
+        for (int cy = std::max(0, y - limit) / cell; cy <= (y + limit) / cell; ++cy)
+            for (int cx = std::max(0, x - limit) / cell; cx <= (x + limit) / cell; ++cx)
+                for (U i = cells[grid(key, cx, cy)]; i; i = shapes[i - 1].nextCell) {
+                    const auto &s = shapes[i - 1];
+                    if (s.key != key || s.count != U(n) || int(s.p->x) / cell != cx || int(s.p->y) / cell != cy)
+                        continue;
+                    int score = 0;
+                    const int dx = x - int(s.p->x), dy = y - int(s.p->y);
+                    for (int j = 0; j < n; ++j) {
+                        const int u = int(p[j].x) - int(s.p[j].x), v = int(p[j].y) - int(s.p[j].y);
+                        const U z = std::max(p[j].z, s.p[j].z), dz = z - std::min(p[j].z, s.p[j].z);
+                        const int shear = std::abs(u - dx) + std::abs(v - dy);
+                        if (std::abs(u) > limit || std::abs(v) > limit || shear > 96 + span / 3 || dz > z / 6)
+                            break;
+                        const int depth = n == 3 ? int(4096.f * dz / std::max(1u, z)) : 0;
+                        score += u * u + v * v + depth * depth + shear * shear / 4;
+                        if (score >= n * limit * limit) break;
+                        if (j == n - 1) choices.consider(s.p, n, score);
+                    }
+                }
     }
     const Vertex *match(U key, const Vertex *p, int n, const Vertex *projected) const {
-        // Score the complete face both ways. A moving actor can remain
-        // centred on screen as the scenery scrolls past.
-        int cost = 3 * 512 * 512;
-        bool truncated = false;
-        const Vertex *best = projected ? search(key, projected, n, cost, truncated) : nullptr;
-        // A forest can have hundreds of identical UVs. With only a partial
-        // candidate list, trust a match within one pixel of the reprojected
-        // face, otherwise use the camera instead of borrowing another tree.
-        if (truncated) return cost <= n * 16 * 16 ? best : nullptr;
-        if (cost) {
-            if (const auto *local = search(key, p, n, cost, truncated)) return local;
+        for (U i = exact[fingerprint(key, p, n)]; i; i = shapes[i - 1].nextExact) {
+            const auto &s = shapes[i - 1];
+            if (s.key == key && s.count == U(n) && std::equal(p, p + n, s.p, same)) return s.p;
         }
-        return best;
+        Choices choices;
+        if (projected) {
+            search(key, projected, n, choices);
+            // Within a pixel of the camera prediction, prefer the scenery.
+            if (choices.first <= n * 16 * 16) return choices.reliable();
+        }
+        search(key, p, n, choices);
+        return choices.reliable();
     }
 };
 // Integer phase in units of 1/rate of a 30 Hz pose. Each slot is sampled
@@ -232,22 +259,38 @@ struct Page {
 // Adjacent triangles may use different materials at the same corner.
 // Use a single projected position for the whole strip, including newly
 // exposed faces that lack a corresponding triangle in the previous pose.
-struct Corner {
-    U x, y, z, generation, mx, my, mz;
+struct Endpoint {
+    U x, y, z;
+    float q, currentQ;
 };
-inline std::array<std::array<Corner, 32768>, maxLayers - 1> corners{};
-
-// Neighbouring faces in a strip usually belong to the same moving part.
-// Track its drift relative to the camera, not the absolute screen velocity.
-struct Neighbour {
-    U generation, material;
-    Vertex here, there;
-    bool nearby(const Vertex &v, U tex, U pose) const {
-        return generation == pose && material == tex && std::abs(int(v.x) - int(here.x)) < 384 &&
-               std::abs(int(v.y) - int(here.y)) < 384 && std::max(v.z, here.z) - std::min(v.z, here.z) < v.z / 24;
+struct Corners {
+    struct Entry {
+        U x, y, z, next;
+        Endpoint prior;
+    };
+    std::array<U, 16384> heads{};
+    std::vector<Entry> entries;
+    void clear() {
+        heads.fill(0);
+        entries.clear();
+    }
+    // Resolve once per corner per page. Copy the endpoint so growing the
+    // vector cannot invalidate a neighbour, even on the first frame.
+    Endpoint resolve(const Vertex &v, const Vertex &prior, bool perspective) {
+        U &head = heads[bucket(position(0, v))];
+        for (U i = head; i; i = entries[i - 1].next) {
+            const auto &c = entries[i - 1];
+            if (c.x == v.x && c.y == v.y && c.z == v.z) return c.prior;
+        }
+        // Share the perspective weight too. A second material may use
+        // affine UVs or a different Q at the same screen-space corner.
+        Endpoint endpoint{prior.x, prior.y, prior.z, prior.q, perspective ? v.q : 0.f};
+        entries.push_back({v.x, v.y, v.z, head, endpoint});
+        head = U(entries.size());
+        return endpoint;
     }
 };
-inline Neighbour neighbour{};
+inline Corners corners;
 inline Pose poses[2];
 inline Page pages[2];
 inline U page = ~0u, serial = 0;
@@ -262,9 +305,8 @@ inline void reset() {
     serial = 0;
     pending = {};
     orbit = {};
-    for (auto &table : corners) table.fill({});
+    corners.clear();
     cadence = {};
-    neighbour = {};
     presented = ~0u;
     for (auto &p : pages)
         p = {};
@@ -272,9 +314,6 @@ inline void reset() {
         p.clear();
 }
 
-inline U mix(U key, U x) {
-    return (key ^ x) * 16777619u;
-}
 // Field meshes store UVs on a 1/4096 lattice. Quantize on that grid
 // after undoing perspective. Coarser bins split half-step coordinates
 // according to rounding error on alternate frames.
@@ -304,20 +343,26 @@ inline U identity(const Vertex *p, int n, const U *setup, U tag, bool fst) {
     }
     return key ^ (key >> 16);
 }
-inline void between(Vertex &v, const Vertex &old, bool perspective, float t = .5f) {
+inline void interpolateCorner(Vertex &v, const Endpoint &old, bool perspective, float t) {
     // t is the weight of the earlier pose before perspective division.
-    if (perspective && v.q > 0 && old.q > 0 && std::isfinite(v.q + old.q)) {
-        const float divisor = t * v.q + (1 - t) * old.q;
-        t = t * v.q / divisor;
-        const float scale = old.q / divisor;
-        v.s *= scale;
-        v.t *= scale;
-        v.q *= scale;
+    if (old.currentQ > 0 && old.q > 0 && std::isfinite(old.currentQ + old.q)) {
+        const float divisor = t * old.currentQ + (1 - t) * old.q;
+        t = t * old.currentQ / divisor;
+        if (perspective) {
+            const float scale = old.q / divisor;
+            v.s *= scale;
+            v.t *= scale;
+            v.q *= scale;
+        }
     }
     const auto lerp = [t](U now, U prev) { return U(float(now) + (float(prev) - float(now)) * t + .5f); };
     v.x = lerp(v.x, old.x);
     v.y = lerp(v.y, old.y);
     if (v.z != old.z) v.z = U(double(v.z) + (double(old.z) - v.z) * t);
+}
+
+inline void between(Vertex &v, const Vertex &old, bool perspective, float t = .5f) {
+    interpolateCorner(v, {old.x, old.y, old.z, old.q, perspective ? v.q : 0.f}, perspective, t);
 }
 
 template<class Emit>
@@ -328,10 +373,8 @@ inline bool samples(Emit emit, U *out, const U *rec, const U *setup, const Verte
     if (kind == 1 && !(setup[0] & 2u) && rec[2] == 0 && rec[3] == (511u | (447u << 16)) && v[1].z == 1) {
         if (page == bp) reset();
         page = bp;
-        if (!orbit.advance(pending)) {
-            poses[serial & 1].clear();
-            neighbour = {};
-        }
+        corners.clear();
+        if (!orbit.advance(pending)) poses[serial & 1].clear();
         auto &p = pages[bp >> 12];
         p = {++serial};
         const auto hz = requestedRate();
@@ -364,23 +407,14 @@ inline bool samples(Emit emit, U *out, const U *rec, const U *setup, const Verte
         else
             ++stats.triangles;
         if (fixed) ++stats.projected;
-        if (fixed && old) {
-            neighbour = {serial, setup[15], projected[2], old[2]};
-        } else if (fixed && neighbour.nearby(projected[0], setup[15], serial)) {
-            // A newly visible triangle has no UV match. Keep it with the
-            // surrounding limb rather than moving it with the scenery.
-            int dx = int(neighbour.there.x) - int(neighbour.here.x);
-            int dy = int(neighbour.there.y) - int(neighbour.here.y);
-            if (std::abs(dx) + std::abs(dy) > 4) {
-                for (auto &a : projected) {
-                    a.x = std::clamp(int(a.x) + dx, 0, 65535);
-                    a.y = std::clamp(int(a.y) + dy, 0, 65535);
-                }
-            }
-        }
         previous = old ? old : (fixed ? projected : nullptr);
         if (previous) ++stats.matched;
     }
+    const bool perspective = !fst && ((setup[0] & 2u) || (rec[1] >> 16));
+    Endpoint endpoints[3];
+    if (!kind)
+        for (int i = 0; i < 3; ++i)
+            endpoints[i] = corners.resolve(v[i], previous ? previous[i] : v[i], perspective);
     const auto interpolate = [&](U layer, float weight) {
         std::memcpy(out, rec, 28 * sizeof(U));
         // A name above the dialogue scissor is already in its final position.
@@ -391,17 +425,9 @@ inline bool samples(Emit emit, U *out, const U *rec, const U *setup, const Verte
             Vertex p[] = {v[0], v[1], v[2]};
             bool changed = false;
             for (int i = 0; i < 3; ++i) {
-                U hash = mix(mix(v[i].x, v[i].y), v[i].z);
-                auto &table = corners[layer - 1];
-                auto &c = table[(hash ^ (hash >> 16)) % table.size()];
-                if (previous) between(p[i], previous[i], !fst && ((setup[0] & 2u) || (rec[1] >> 16)), weight);
-                if (c.generation == serial && c.x == v[i].x && c.y == v[i].y && c.z == v[i].z) {
-                    p[i].x = c.mx;
-                    p[i].y = c.my;
-                    p[i].z = c.mz;
-                } else {
-                    c = {v[i].x, v[i].y, v[i].z, serial, p[i].x, p[i].y, p[i].z};
-                }
+                const auto &e = endpoints[i];
+                if (v[i].x != e.x || v[i].y != e.y || v[i].z != e.z)
+                    interpolateCorner(p[i], e, perspective, weight);
                 changed |= p[i].x != v[i].x || p[i].y != v[i].y;
             }
             if (changed) {

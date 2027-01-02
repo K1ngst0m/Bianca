@@ -6,6 +6,7 @@
 #include "../pc/presentation.hpp"
 #include <cassert>
 #include <deque>
+#include <fstream>
 #include <thread>
 
 using namespace ps2::gs;
@@ -288,7 +289,78 @@ static void refreshRates() {
     m::reset();
 }
 
-int main() {
+static void repeatedFaces() {
+    Vertex face[] = {point(32, 32), point(38, 32), point(32, 40)};
+    Vertex left[] = {point(31, 32), point(37, 32), point(31, 40)};
+    Vertex right[] = {point(33, 32), point(39, 32), point(33, 40)};
+    for (bool reverse : {false, true}) {
+        m::Pose pose;
+        if (!reverse) pose.add(7, face, 3);
+        for (int i = 0; i < 256; ++i) pose.add(7, right, 3);
+        if (reverse) pose.add(7, face, 3);
+        assert(pose.match(7, face, 3, nullptr)->x == face->x);
+        pose.clear();
+        // Search across the cell boundary, including the oldest candidate.
+        pose.add(7, left, 3);
+        for (int i = 0; i < 128; ++i) {
+            auto copy = std::to_array(right);
+            for (auto &p : copy) p.x += i + 32;
+            pose.add(7, copy.data(), 3);
+        }
+        assert(pose.match(7, face, 3, nullptr)->x == left->x);
+        pose.clear();
+        pose.add(7, reverse ? right : left, 3);
+        pose.add(7, reverse ? left : right, 3);
+        assert(!pose.match(7, face, 3, nullptr));
+        assert(pose.match(7, face, 3, right)->x == right->x);
+        assert(!pose.match(7, face, 2, nullptr));
+    }
+
+    m::Corners cache;
+    Vertex other = face[0];
+    do {
+        ++other.z;
+    } while (m::bucket(m::position(0, other)) != m::bucket(m::position(0, face[0])));
+    cache.resolve(face[0], left[0], true);
+    cache.resolve(other, right[0], true);
+    assert(cache.resolve(face[0], right[0], true).x == left[0].x);
+    assert(cache.resolve(other, left[0], true).x == right[0].x);
+    // Mixed perspective and affine materials still share one trajectory.
+    auto textured = face[1], affine = face[1];
+    textured.q = 2;
+    auto old = cache.resolve(textured, left[1], true);
+    auto seam = cache.resolve(affine, right[1], false);
+    m::interpolateCorner(textured, old, true, .5f);
+    m::interpolateCorner(affine, seam, false, .5f);
+    assert(m::same(textured, affine) && affine.q == 1);
+    cache.clear();
+    assert(cache.resolve(face[0], right[0], true).x == right[0].x);
+}
+
+// Optional v63 trace replay. Supply the raw Shape arrays from poses 89 and 90.
+static void foliageTrace(const char *odd, const char *even) {
+    struct Recorded {
+        U key, next;
+        Vertex p[3];
+    } face;
+    static_assert(sizeof(face) == 128);
+    std::ifstream last(odd, std::ios::binary), current(even, std::ios::binary);
+    m::Pose pose;
+    while (last.read(reinterpret_cast<char *>(&face), sizeof(face))) pose.add(face.key, face.p, 3);
+    unsigned checked = 0;
+    for (int i = 0; current.read(reinterpret_cast<char *>(&face), sizeof(face)); ++i) {
+        if (i != 649 && i != 650 && i != 655 && i != 656) continue;
+        const auto *match = pose.match(face.key, face.p, 3, nullptr);
+        assert(match && std::equal(face.p, face.p + 3, match, m::same));
+        ++checked;
+    }
+    assert(checked == 4);
+}
+
+int main(int argc, char **argv) {
+    assert(argc == 1 || argc == 3);
+    if (argc == 3) foliageTrace(argv[1], argv[2]);
+    repeatedFaces();
     restoredProjection();
     refreshRates();
     uploads();
@@ -339,7 +411,7 @@ int main() {
     // was drawn first. None of the visible neighbours may pull it aside.
     pose.add(42, wall, 3);
     for (int i = 0; i < 96; ++i) pose.add(42, step, 3);
-    assert(!pose.match(42, actor, 3, wall));
+    assert(pose.match(42, actor, 3, wall)->x == wall[0].x);
     assert(pose.match(42, actor, 3, actor)->x == step[0].x);
     pose.add(42, wall, 3);
     assert(pose.match(42, actor, 3, wall)->x == wall[0].x);
@@ -370,6 +442,9 @@ int main() {
     assert(current.x == 80 * 16);
     current.z = 10;
     assert(!orbit.project(current, old)); // unrelated depth pass
+    camera[12] = 1024;
+    view.read(1, camera);
+    assert(!orbit.advance(view) && !orbit.active); // teleport, same camera ID
     camera[12] = 0;
     view.read(2, camera);
     assert(!orbit.advance(view));
