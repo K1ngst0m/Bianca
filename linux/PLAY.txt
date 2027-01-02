@@ -4,7 +4,7 @@ A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.
 Use a PC with a Vulkan driver. The offline build kit targets Ubuntu 22.04 or newer.
 In RecompLauncher, import the extracted folder under Bring Your Games.
-Choose your Japanese, Chinese, Arabic, Spanish v1.0.2 or English v1.2 DQ PS2 disc.
+Choose your Japanese, Chinese, Arabic, Spanish v1.0.2, Italian v1.3 or English v1.2 DQ PS2 disc.
 Setup verifies your ISO or DVD CHD and builds native code offline.
 Allow 5 GB per language plus room for mods. Use Play to start the game.
 
@@ -60,7 +60,7 @@ Add each language once with Game Settings > Change > Set Up or repeat
 Standalone commands
   ./dq5 --list-languages
   ./dq5 --language en
-Choose ja (Japanese), zh (Chinese), en (English), ar (Arabic) or es (Spanish). Use F1 > Language,
+Choose ja (Japanese), zh (Chinese), en (English), ar (Arabic), es (Spanish) or it (Italian). Use F1 > Language,
 Left/Right and Enter to remember the next language or Esc to cancel.
 Save normally before you quit. Restart to switch. Each uses a separate card.
 
@@ -70,7 +70,7 @@ Confirm the name warning first. Without a desktop dialog, add --accept-name-loss
 Quit and back up both profiles first. This copies the entire card once. It never
 syncs progress or snapshots. Save to a new slot. Names may be unreadable or
 truncated. Use --kana with Japanese installed to fill missing kana
-in English or Spanish. Turn off mods first. Allow room for one extra ISO.
+in English, Spanish or Italian. Turn off mods first. Allow room for one extra ISO.
 
 Open F1 > Boosts, then use Left or Right. EXP and Gold apply to battle
 rewards. Game speed affects all scenes, up to what your PC can sustain. F4/R3
@@ -107,7 +107,7 @@ left click. Cancel with Esc, Backspace or right click. Tab is Start.
 R examines. F1 or Select + Start opens Plan > Settings when available.
 Use Left or Right to adjust a value. F11 toggles full screen. F3 toggles CRT.
 In F1 > Picture, use Left or Right to choose HD (default) or DS Font.
-DS Font uses bitmap lettering for English, Spanish, Japanese, Chinese
+DS Font uses bitmap lettering for Italian, English, Spanish, Japanese, Chinese
 and Arabic. Unmapped artwork and button symbols keep their own designs.
 No DS game is required for fonts. Use --font-style hd or --font-style ds
 to override the saved font. In RecompLauncher, Last used follows the profile.
@@ -125,7 +125,17 @@ Sound effects keep their pitch. Add --r3-speed to use R3 for fast battles.
 A Vulkan presentation surface is required for Retro or CRT. Look
 for "presenting through WebGPU" in logs/run0.log. 240i simulates alternating
 fields on your current display. Widescreen and Wide layout are the defaults.
-WebGPU defaults to 60 FPS. Use --fps 30 for the original motion or lower GPU load.
+Picture settings include DS item icons and Battle portraits, both off by default.
+Portrait frame adds a silver border to battle portraits. It defaults to off.
+Import the cartridge again for item icons. In the field use Picture > Next.
+For Italian, apply Bottega Pixel v1.3 to the original Japanese ISO before setup.
+Select + R1 at 2x or 3x overrides both EXP and gold boosts until reset to 1x.
+
+WebGPU defaults to 60 FPS. Higher rates include 90, 120, 144, 165, 240 and unlimited.
+Steam Deck Game Mode limits interpolation to the display refresh rate, even
+with Unlimited selected. Below 60 Hz it uses 30 FPS. It keeps your saved
+frame rate for other displays.
+Use --fps 30 for the original motion or lower GPU load.
 This only changes rendering. Movies and scene cuts keep their original cadence.
 The title bar counts frames sent to the window each second. Skipped frames
 do not count. The number can drop when a menu pauses the game.

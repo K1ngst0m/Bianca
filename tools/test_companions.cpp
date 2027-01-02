@@ -2,6 +2,7 @@
 // All fixtures are synthetic. No disc, cartridge, card or graphics device needed.
 #include "../pc/companion_game.hpp"
 #include <cassert>
+#include <cmath>
 #include <sstream>
 
 using namespace companions;
@@ -968,7 +969,91 @@ static void localTranslation() {
     assert(lib.spanishCell(g) == '$');
 }
 
+static void iconBounds() {
+    using ds_overlay::Icon;
+    std::array<std::uint32_t, 1024> cell{};
+    cell.fill(0x00ffffff);
+    assert(!Icon::measure(cell.data()).width);
+    // Synthetic masks with known extents and opaque pixel counts.
+    const auto mask = [&](unsigned w, unsigned h, unsigned ink, unsigned offset = 0) {
+        cell.fill(0x00ffffff);
+        for (unsigned i = 0; i + 1 < ink; ++i)
+            cell[offset + i / w * 32 + i % w] = 0xff000000;
+        cell[offset + (h - 1) * 32 + w - 1] = 0xff000000;
+        return Icon::measure(cell.data());
+    };
+    const auto padded = mask(16, 16, 160, 169), full = mask(32, 32, 640);
+    assert(padded.offset == 169 && padded.width == 16 && padded.height == 16);
+    assert(!full.offset && full.width == 32 && full.height == 32);
+    const auto shirt = mask(28, 28, 495), seed = mask(23, 15, 223), map = mask(30, 29, 435);
+    const auto thin = mask(21, 21, 133), wide = mask(30, 13, 298);
+    for (float scale : {.75f, 1.f}) {
+        const unsigned space = unsigned(ds_overlay::ItemColumns::iconWidth * scale + .5f);
+        for (unsigned height : {12u, 14u, 15u}) {
+            auto a = padded.fit(scale, space, height), b = full.fit(scale, space, height);
+            assert(a.h == height && a.h == b.h && a.w == b.w);
+            const auto area = [&](const Icon &icon, unsigned ink) {
+                const auto size = icon.fit(scale, space, height);
+                assert(size.w <= space && size.h <= 18);
+                return float(ink * size.w * size.h) / (icon.width * icon.height);
+            };
+            // Equal heights used to give the seed nearly twice the map's area.
+            const float target = area(shirt, 495);
+            const float tolerance = height == 14 ? .08f : .16f;
+            assert(std::abs(area(seed, 223) / target - 1) < tolerance);
+            assert(std::abs(area(map, 435) / target - 1) < tolerance);
+            assert(thin.fit(scale, space, height).h <= 18);
+            assert(wide.fit(scale, 6, height).w == 6);
+        }
+    }
+}
+
+static void itemColumns() {
+    for (const float scale : {.75f, 1.f}) {
+        for (const unsigned width : {192u, 288u}) {
+            const unsigned left = 100;
+            const auto clip = left | (uint64_t(left + unsigned(width * scale) - 1) << 16) |
+                              (uint64_t(54) << 32) | (uint64_t(327) << 48);
+            auto columns = ds_overlay::ItemColumns::list(clip, scale);
+            assert(columns.gutter == (width == 192 ? 36 : 28));
+            float x = left + 16 * scale, right = x + 16 * scale, y = 102, bottom = 118;
+            columns.cursor(x, right, y, bottom);
+            // The visible triangle spans 3.6..12.7 of the sprite's 16 units.
+            const float tip = x + (right - x) * 12.7f / 16;
+            assert(x + (right - x) * 3.6f / 16 > left + 5 * scale);
+            assert(y + bottom == 220);
+            const float glyphWidth = scale == 1.f ? 15.3125f : 11.4375f;
+            constexpr float glyphHeight = 20.125f;
+            float mark = left + 8 * scale, end = mark + glyphWidth;
+            float top = 100, base = top + glyphHeight;
+            float sx = mark + 1.5f * scale, sr = end + 1.5f * scale;
+            float sy = top + 1.5f, sb = base + 1.5f;
+            columns.equipped(mark, end, top, base, false);
+            columns.equipped(sx, sr, sy, sb, true);
+            assert(std::abs((end - mark) / glyphWidth - (base - top) / glyphHeight) < .0001f);
+            assert(std::abs(top + base - (200 + glyphHeight)) < .0001f);
+            assert(sx - mark == 1.5f * scale && sr - end == 1.5f * scale);
+            assert(sy - top == 1.5f && sb - base == 1.5f);
+            assert(tip < mark);
+            assert(mark + (end - mark) * .55f < columns.iconLeft());
+            float label = left + columns.gutter * scale, last = label + 15 * scale;
+            columns.label(label, last, false);
+            assert(columns.iconLeft() + columns.iconWidth * scale < label);
+            assert(last - label == 15 * scale);
+            float price = left + 188 * scale, priceEnd = price + 15 * scale;
+            columns.label(price, priceEnd, false);
+            assert(price == left + 188 * scale && priceEnd == left + 203 * scale);
+            assert(!ds_overlay::ItemColumns::list(clip - (uint64_t(1) << 48), scale).gutter);
+        }
+    }
+}
+
 int main() {
+    iconBounds();
+    itemColumns();
+    assert(ds_overlay::key("Cypress\xafStick") == ds_overlay::key("cypress stick"));
+    assert(ds_overlay::key("\x82\x76\x82\x89") == ds_overlay::key("Wi"));
+    assert(ds_overlay::key("\x82").empty());
     localTranslation();
     ballroom();
     reactionKeys();

@@ -14,6 +14,19 @@ static void field_controls() {
     controls::Interaction input;
     auto poll = [&](std::uint16_t held, bool field) { return input.map(held, field, confirm, triangle); };
     assert(!controls::invertX && !controls::quickAction);
+    assert(!journey::itemIcons && !journey::battlePortraits && !journey::portraitFrame);
+    // Both choices of the south/east confirm button, including a held
+    // input across a transition to a dialogue, menu or battle.
+    for (auto action : {confirm, cancel}) {
+        controls::Interaction pad;
+        auto other = action == confirm ? cancel : confirm;
+        assert(pad.map(action, true, action, triangle) == triangle);
+        assert(pad.map(action, false, action, triangle) == 0);
+        assert(pad.map(0, false, action, triangle) == 0);
+        assert(pad.map(action, false, action, triangle) == action);
+        assert(pad.map(other, true, action, triangle) == other);
+        assert(pad.map(triangle, true, action, triangle) == action);
+    }
     assert(poll(confirm, true) == triangle);
     assert(poll(confirm, false) == 0);
     assert(poll(confirm | cancel, false) == cancel);
@@ -108,7 +121,8 @@ static void panel_bounds(int w, int h) {
     }
     assert(menu.choose() == C::none);
     for (C cmd : {C::look, C::crt, C::scale, C::sharp_2d, C::overscan, C::widescreen,
-                  C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style, C::font_size, C::speaker_box}) {
+                  C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits, C::font_style, C::font_size, C::speaker_box, C::item_icons,
+                  C::battle_portraits, C::portrait_frame}) {
         assert(menu.side() == cmd && menu.choose() == cmd);
         assert(bounds() == expected);
         if (cmd == C::scale) {
@@ -125,6 +139,15 @@ static void panel_bounds(int w, int h) {
             auto previous = picture.rgba;
             v.wide_ui = false;
             assert(bounds() == expected && previous != picture.rgba);
+        }
+        if (cmd == C::item_icons || cmd == C::battle_portraits || cmd == C::portrait_frame) {
+            auto &option = cmd == C::item_icons ? journey::itemIcons
+                           : cmd == C::battle_portraits ? journey::battlePortraits : journey::portraitFrame;
+            auto off = picture.rgba;
+            option = true;
+            assert(bounds() == expected && off != picture.rgba && !journey::portraits);
+            option = false;
+            assert(bounds() == expected && off == picture.rgba);
         }
         if (cmd == C::portraits) {
             assert(!journey::portraits);

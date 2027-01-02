@@ -134,11 +134,11 @@ def verify_upgrade(previous, base, tree, stamp):
     if any(p != ready and p.name[6:].isdigit() for p in game.glob("ready-*")):
         raise ValueError("previous build still advertises readiness")
     primary = (game/"primary").read_text().strip()
-    if primary not in ("ja", "zh", "en", "ar", "es") or library.read_text().strip() != primary:
+    if primary not in ("ja", "zh", "en", "ar", "es", "it") or library.read_text().strip() != primary:
         raise ValueError("inconsistent language library")
     listing = subprocess.check_output([tree/"AppRun", "--list-languages"], env=env, text=True)
     slots = {primary: game}
-    for code in ("ja", "zh", "en", "ar", "es"):
+    for code in ("ja", "zh", "en", "ar", "es", "it"):
         if code != primary and (game/code/"disc.iso").is_file():
             slots[code] = game / code
         row, = [line for line in listing.splitlines() if line.startswith(code + " ")]
@@ -183,7 +183,7 @@ def verify_launcher(manifest):
         raise ValueError("Setup and Play must share one portable profile")
     # RecompLauncher skips child directories named 'mods' during backup.
     # Keep the existing first slot and name each mod-card root separately.
-    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en", "ar", "es")]
+    roots = ["{data}/saves"] + ["{data}/saves/" + lang + "/mods" for lang in ("ja", "zh", "en", "ar", "es", "it")]
     if manifest["saves"] != roots:
         raise ValueError("Backup must cover regular and mod cards in stable order")
     for folder in ("saves", "mods"):
@@ -207,7 +207,7 @@ def verify_launcher(manifest):
             raise ValueError("Unexpected rate setting: " + key)
     if [c["args"] for c in settings.get("translation", {}).get("choices", [])] != [[], ["--translation", "ds-en"]]:
         raise ValueError("Unexpected translation options")
-    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"], ["--language", "ar"], ["--language", "es"]]
+    languages = [[], ["--language", "ja"], ["--language", "zh"], ["--language", "en"], ["--language", "ar"], ["--language", "es"], ["--language", "it"]]
     if ([c["args"] for c in settings["language"]["choices"]] != languages or
             [c["args"] for c in settings["kana"]["choices"]] != [[], ["--kana"]]):
         raise ValueError("Unexpected language settings")

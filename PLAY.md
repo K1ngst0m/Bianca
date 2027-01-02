@@ -2,6 +2,8 @@
 
 [Home](README.md) · [Build from source](BUILD.md)
 
+The development build (runtime 63) adds Italian v1.3, DS item icons, battle portraits, continuous menu audio and frame rates above 60 FPS. These changes require a [new build](BUILD.md). The v0.4.4 downloads predate them.
+
 ## What you need
 
 Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
@@ -45,11 +47,14 @@ You can keep playing with just the PS2 disc. To add Party Chat and extra scenes,
 | Japanese | Japanese | Japanese or DS English |
 | English v1.2 DQ | Japanese additions | English additions or DS English |
 | Spanish v1.0.2 | Japanese additions | Spanish additions |
+| Italian v1.3 | Japanese additions | English additions |
 | Chinese or Arabic | Japanese additions | English additions |
 
 With no cartridge, the disc translation works on its own. The US cartridge lacks one Spanish reply, which uses English. Local text packs can translate the additions for Chinese and Arabic.
 
 Choose **New adventure → Classic** for the original story or **Remaster** for DS content. The choice stays with that adventure. While walking, press **T** or click the **left stick** to hear from your party. Hold it for a moment to pick someone, including a companion in the wagon where it can follow. Picking a speaker does not change the formation. Dim entries cannot answer right now. Try again after speaking to someone. Portraits are off by default. Turn them on in **Picture → Party Chat portraits** at the title screen or **Picture → Portraits** in the field.
+
+**Item icons and portraits.** Import your DS game again if you imported it before runtime 63. In **Picture** at the title screen, choose **DS item icons** or **Battle portraits**. In the field, open **Picture → Next** for the same choices. Both default to off and work independently of Party Chat portraits. Battle portraits have no border by default. Turn on **Portrait frame** in the same menu to add a silver border and dark background to each battle portrait. The game matches the item names on inventory, shop, equipment and sorting lists. Unmatched rows and missing artwork keep the original display. The importer stores the artwork locally in the companions folder.
 
 **Opening voyage.** In Remaster, return to the deluxe cabin after the sisters board and before going ashore. You can speak to each sister. If you imported DS content with v0.4.2 or earlier, repeat the import once to add the cabin dialogue. DS English can also use the full English script from an existing US import. Keep your current adventure log.
 
@@ -110,9 +115,15 @@ Keep the same data folder when upgrading. Quit, back it up and run `./dq5 --prep
 ./dq5 --language en
 ```
 
-- Use `ja` for Japanese, `zh` for Chinese, `en` for English, `ar` for Arabic or `es` for Spanish. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
+- Use `ja` for Japanese, `zh` for Chinese, `en` for English, `ar` for Arabic, `es` for Spanish or `it` for Italian. Starting with `./dq5` remembers the last choice. Switching installed languages needs no disc prompt or compilation.
 - In **F1 → Language**, use Left or Right, then Enter to choose the next launch. Esc cancels before confirmation. Save at a church and quit normally. Your running session stays open until you quit. On Windows, confirming a missing language prompts for its disc next time you double-click `dq5.exe`.
 - In RecompLauncher, choose **Language → Last used (F1)** or pin a language in Game Settings. A pinned language takes precedence over F1.
+
+### Italian v1.3
+
+Apply [Bottega Pixel v1.3](https://www.bottegapixel.it/dragon-quest-v/) to your original Japanese ISO following the patch README. Prepare the resulting disc (2,550,650,880 bytes, CRC32 `76e495be`) and select `it`. The disc supplies the Italian story, menus and battle text. Bianca’s extra settings use English.
+
+While walking, hold Select and press L1 to toggle random encounters or R1 to cycle the patch’s combined EXP and gold multiplier. At 2× or 3× the patch takes priority over both Bianca reward settings. Return it to 1× to resume your separate settings. Turn encounters back on in the patch to use Bianca’s encounter rate. The patch resets its shortcuts to the defaults at cold boot.
 
 ### Bring a card across once
 
@@ -125,7 +136,7 @@ Every language has its own card, mods and quick saves. Always keep a backup. To 
 
 Import is experimental. Confirm the warning about missing characters before copying. For unattended imports only, add `--accept-name-loss`. It copies all adventure logs once and refuses a destination with a card or backups. No quick saves are copied. The two cards progress independently. Load normally and save to a new slot. Names and locations can be missing or truncated. Keep snapshots with the disc and profile that made them.
 
-Optional **Japanese names in English or Spanish** (`--kana`) uses your installed Japanese disc to fill missing kana in the selected font. It keeps the selected card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
+Optional **Japanese names in English, Spanish or Italian** (`--kana`) uses your installed Japanese disc to fill missing kana in the selected font. It keeps the selected card, uses separate snapshots and needs room for one extra ISO. Disable mods first. Chinese place names can still display incorrectly. Turn it off to use the original font.
 
 ### Local language packs
 
@@ -189,7 +200,8 @@ Rebuild the [HD menu fonts](docs/hd-ui.md) with `bash tools/ui-fonts.sh .local/r
 - **Autosave** starts on. After changing areas or leaving a battle, Bianca waits for the field to settle and rotates through three separate slots. Turn it off in **Quick saves** or **Boosts**. F5 and F8 still use their own snapshots.
 - **Quick saves carry over across updates** for the same disc and profile. Loading a record never rolls back the adventure logs on your card. If it has changed, choose the same slot again within six seconds to confirm.
 - **Dialogue speed** under **Boosts** changes letter reveal independently of game speed. Choose 1×, 2×, 4× or Instant. Scripted pauses and page turns remain. The log keeps up to 32 completed message pages in memory. Use Left and Right to browse. Loading a snapshot clears the log.
-- **Picture** switches HD, 240p, 240i and 30/60 FPS while playing. Custom shader templates keep their original display mode. Picture, boosts, dialogue speed and autosave choices are saved in `preferences.ini` beside your bindings. Changing a launch setting replaces its saved override. Language and resource changes still take effect on the next launch.
+- **Menu audio** keeps the soundtrack and ambient sounds playing while Party Chat, Journey Log or a quick-save browser pauses the adventure.
+- **Picture** switches HD, 240p, 240i and frame rate while playing. Custom shader templates keep their original display mode. Picture, boosts, dialogue speed and autosave choices are saved in `preferences.ini` beside your bindings. Changing a launch setting replaces its saved override. Language and resource changes still take effect on the next launch.
 
 ## Boosts
 
@@ -263,11 +275,12 @@ To restore a backup, quit the game and run `./dq5 --list-backups`. Copy the full
 
 ## Display
 
-- **F1 → Picture → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Japanese, Chinese and Arabic. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
+- **F1 → Picture → Font Style** switches between **HD** (default) and **DS Font**. DS Font uses bitmap lettering for English, Spanish, Italian, Japanese, Chinese and Arabic. See [the font guide](docs/hd-ui.md) for examples of what changes. No DS game is required for fonts.
 - **F1 → Picture → Font Size** adjusts either font to 85%, 100% (default), 110% or 120%. The field menu shows the same choices as multipliers. Dialogue and Party Chat wrap to fit, and the dialogue log uses the current size. Fixed rows and long pages can limit enlargement. Use `--font-size 110` to override the saved size for one launch.
-- **Speaker name box** is off by default. Turn it on to move an identified speaker’s name above the dialogue, including Party Chat. It works with either font and with portraits on or off.
+- **Speaker name box** is off by default. In field settings, find it on the second Picture page. Turn it on to move an identified speaker’s name above the dialogue, including Party Chat. It works with either font and with portraits on or off.
 - The profile saves each setting separately. Use `--font-style hd` or `--font-style ds` to override the font for one launch. RecompLauncher’s **Last used** follows the profile.
-- **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Game speed, combat and music are independent of this setting.
+- **Frame rate** defaults to 60 FPS (59.94 Hz) on WebGPU. The renderer draws intermediate poses for moving characters, cameras and UI. Cuts, movies and unmatched geometry keep their original cadence. Choose `--fps 30` for the original cadence or lower GPU load. Higher choices are `90`, `120`, `144`, `165`, `240` and `unlimited`. Unlimited removes presentation waits for interpolated scenes. Actual throughput depends on GPU memory, rendering time, the compositor and your display. Increase the frame rate at native resolution first, then raise the scale if there is headroom. Game speed, combat and music are independent of this setting.
+- **Steam Deck Game Mode** limits interpolation to the refresh rate reported by the display, including when you choose Unlimited. Below 60 Hz it uses the original 30 FPS cadence. Your saved frame rate stays the same.
 - The title bar shows how many frames the game sends to the window each second. Skipped frames don’t count. The number can drop when a menu pauses the game.
 - **Native** uses the runtime menu's scale, initially 1×. **HD** uses 2× internal resolution. Choose `--mode native` or `--mode hd`.
 - **Retro** uses a virtual 320×240 raster. `--mode 240p` filters pairs of rows into 222 active lines. `--mode 240i` alternates fields on the desktop display. Both keep your monitor's current signal.

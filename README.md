@@ -31,6 +31,8 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
   </tr>
 </table>
 
+The development build also supports **DS item icons** and **Battle portraits**. Import your own DS game, then turn on either option in Picture settings. Both are off by default. Enable **Portrait frame** to give battle portraits a silver border.
+
 ## Supported languages
 
 | Language | Required PS2 disc |
@@ -40,6 +42,8 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 | Chinese | Chinese patch |
 | Arabic | Arabic patch |
 | Spanish | [Spanish patch v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) |
+
+The development build adds [Bottega Pixel Italian v1.3](https://www.bottegapixel.it/dragon-quest-v/). See [Italian setup](PLAY.md#italian-v13).
 
 Add each disc once. Choose a language in Settings or RecompLauncher for your next launch. Each language has its own saves.
 
@@ -51,7 +55,7 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 - Quick-save with **F6**. Browse five manual saves and three autosaves with **F7**.
 - Switch between **HD** and **DS Font** lettering in [Picture settings](PLAY.md#display). No DS game required.
 - Set text speed separately and revisit dialogue with **F10**.
-- Play at 60 FPS or choose the original 30 FPS.
+- Play at 60 FPS or choose the original 30 FPS. The development build also offers 90, 120, 144, 165, 240 and Unlimited.
 - Play in 2× HD, Retro 240p or 240i.
 - Choose from five CRT filters in Settings. Toggle with **F3**.
 - Switch between widescreen and 4:3. Adjust the HUD separately.

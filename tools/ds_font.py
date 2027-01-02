@@ -193,14 +193,16 @@ def points(ch, small):
         width, dots=points('!' if ch=='¡' else '?',small)
         return width,tuple((width-1-x,(7 if small else 9)-y) for x,y in dots)
     base,*marks=unicodedata.normalize('NFD',ch)
-    if marks and base in 'aeiounuAEIOUNU' and marks[0] in ('\u0301','\u0303','\u0308'):
+    if marks and base in 'aeiounuAEIOUNU' and marks[0] in ('\u0300','\u0301','\u0302','\u0303','\u0308'):
         width, dots=points(base,small)
         center=width//2
         if base=='i':
             width,center=2,0
             dots=tuple((x,y) for x,y in dots if y>= (2 if small else 3))
         top=min(y for x,y in dots)-2
-        accent={'\u0301':[(center,top),(center+1,top-1)],
+        accent={'\u0300':[(max(0,center-1),top-1),(max(1,center),top)],
+                '\u0302':[(center-1,top),(center,top-1),(center+1,top)],
+                '\u0301':[(center,top),(center+1,top-1)],
                 '\u0308':[(center-1,top),(center+1,top)],
                 '\u0303':[(0,top),(1,top-1),(2,top),(3,top-1)]}[marks[0]]
         return max(width,max(x for x,y in accent)+1),dots+tuple(accent)

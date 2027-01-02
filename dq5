@@ -10,7 +10,7 @@ usage() {
         '  ./dq5 import-ds CARTRIDGE.nds      Install optional DS content [--art=DIR] [--offline]' \
         '  ./dq5 import-debora FOLDER          Install both local GLB field rigs' \
         '  ./dq5 list                         Show registered editions' \
-        '  ./dq5 [--language ja|zh|en|ar|es] [--translation original|ds-en] [--mode hd|240p|240i] [--wide] [--crt] [--fps 60|30] [--font-style hd|ds] [--font-size 85|100|110|120]' \
+        '  ./dq5 [--language ja|zh|en|ar|es|it] [--translation original|ds-en] [--mode hd|240p|240i] [--wide] [--crt] [--fps 60|30|90|120|144|165|240|unlimited] [--font-style hd|ds] [--font-size 85|100|110|120]' \
         '  ./dq5 [--exp 1..8] [--gold 1..8] [--game-speed 1..8]' \
         '  ./dq5 [--encounter-rate N] [--drop-rate N] [--recruit-rate N]  N = 0|0.25|0.5|1|2|4|8|16|max' \
         '  F1 boosts and CRT presets   F3 CRT   hold F4 battle speed   F5 save   F8 load'
@@ -45,7 +45,7 @@ case ${1:-} in
         exec bash "$root/extras/import.sh" "$@" ;;
     list)
         found=0
-        for lang in ja zh en ar es; do
+        for lang in ja zh en ar es it; do
             record="$root/.local/run/$lang.path"
             if [[ -f $record ]]; then
                 found=1

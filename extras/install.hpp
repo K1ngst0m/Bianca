@@ -140,7 +140,7 @@ public:
         }
     }
     void run(const File &source, const File &art, bool offline) {
-        Bytes en, ja, es, words;
+        Bytes en, ja, es, words, icons;
         if (!source.empty()) {
             std::cout << "Checking DS image" << std::endl;
             std::unique_ptr<Cartridge> cartridge;
@@ -150,6 +150,7 @@ public:
                 throw std::invalid_argument(e.what());
             }
             Files files(*cartridge);
+            icons = files.itemIcons();
             Font font(bank);
             if (cartridge->us) {
                 words = englishStory(files);
@@ -183,6 +184,8 @@ public:
         }
         for (size_t i = 0; i < meshes.size(); ++i)
             publish(dest / models[i].output, meshes[i]);
+        if (!icons.empty())
+            publish(dest / "items.bicons", icons);
         if (!words.empty())
             publish(dest / "en.bwords", words);
         if (!ja.empty())

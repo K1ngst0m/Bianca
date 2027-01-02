@@ -13,7 +13,11 @@ enum class Break { none, word, continuation, hard };
 // Latin bitmap capitals occupy nine of fourteen rows. Use more of the
 // existing line pitch without moving the row centre or the shadow.
 struct LatinBitmap {
-    static constexpr float dialogue = 1.2f, battle = 1.25f, command = 1.125f;
+    static constexpr float dialogue = 1.2f, command = 1.125f;
+    // Eleven rows of ink including descenders, plus a shadow, must fit
+    // the fixed 21-unit battle line. Leave a clear gap between stems too.
+    static constexpr float battle = 21.6f / 20.25f;
+    static constexpr float tracking = .85f;
     static constexpr float space(float em) { return em * 4 / 14; }
     static void scale(float factor, float &x, float &y, float &w, float &h) {
         x -= w * (factor - 1) * .5f;

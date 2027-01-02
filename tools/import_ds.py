@@ -89,17 +89,28 @@ def messages(files, lang):
             for key, text in unpack(block)}
 
 
-def icon(block, index):
+def icon(block, index, side=48):
     # Icon rows are tiled. Entry 9999 is the common RGB555 palette.
     palette = read("<256H", block[9999])
     pixels = block[index]
     out = bytearray()
-    for y in range(48):
-        for x in range(48):
-            i = pixels[(y // 8 * 6 + x // 8) * 64 + (y % 8) * 8 + x % 8]
+    for y in range(side):
+        for x in range(side):
+            i = pixels[(y // 8 * (side // 8) + x // 8) * 64 + (y % 8) * 8 + x % 8]
             out.extend(((palette[i] >> bit & 31) * 255 // 31 for bit in (0, 5, 10)))
             out.append(255 if i else 0)
     return out
+
+
+def item_icons(files):
+    # The 16-bit MPT word offset wraps at tile 256 in this dense bank.
+    bank = files["data/G2D/ICON/item32.mpt"]
+    count, table, length, size = read("<4I", bank, 16)
+    if count != 337 or size != 336 * 1024 + 512 or table + length + size != len(bank):
+        raise ValueError("Invalid icon bank")
+    tiles = {i: bank[table + length + i * 1024:table + length + (i + 1) * 1024] for i in range(336)}
+    tiles[9999] = bank[-512:]
+    return b"B5ICON01" + b"".join(icon(tiles, i, 32) for i in range(264))
 
 
 def inflate(src):
@@ -408,8 +419,13 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as folder:
         tmp = Path(folder) / "import"
+        files = inventory(data)
         with tmp.open("wb") as out:
-            write(out, inventory(data), lang, args.font, args.jp_iso)
+            write(out, files, lang, args.font, args.jp_iso)
+        if args.install:
+            icons = Path(folder) / "items.bicons"
+            icons.write_bytes(item_icons(files))
+            icons.replace(args.install / icons.name)
         tmp.replace(args.output)
     print("Installed", args.output)
 

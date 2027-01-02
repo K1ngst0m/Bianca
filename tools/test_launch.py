@@ -123,7 +123,7 @@ class SessionPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             source, target = Path(temp) / "boot", Path(temp) / "entries"
             source.write_bytes(elf)
-            for lang in ("ar", "ja", "en", "zh"):
+            for lang in ("ar", "ja", "en", "zh", "es", "it"):
                 subprocess.run([self.binder, "entries", source, target, lang], check=True)
                 expected = ["480100"]
                 if lang == "ar":
@@ -146,6 +146,11 @@ class SessionPlanTests(unittest.TestCase):
             self.assertNotEqual(extract("ar", "bad").returncode, 0)
             if sys.platform == "win32":
                 return  # Avoid creating a large, non-sparse test file.
+            with source.open("wb") as disc:
+                disc.seek(0x4cffc000 + 0xbf8600 - 0xb30000)
+                disc.write(bytes(range(256)) * 4)
+            extract("it", "it").check_returncode()
+            self.assertEqual((root / "it/bf8600_text.bin").read_bytes(), bytes(range(256)) * 4)
             windows = {0xb9e000: bytes(range(256)) * 32, 0xbf9000: b"x" * 0x7000}
             with source.open("wb") as disc:
                 for address, data in windows.items():

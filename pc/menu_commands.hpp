@@ -87,10 +87,22 @@ static bool player_action(quickmenu::Command c, int step) {
         journey::portraits = !journey::portraits;
         preferences::save(preferences::portraits, journey::portraits);
         break;
+    case Command::item_icons:
+        journey::itemIcons = !journey::itemIcons;
+        preferences::save(preferences::itemIcons, journey::itemIcons);
+        break;
+    case Command::battle_portraits:
+        journey::battlePortraits = !journey::battlePortraits;
+        preferences::save(preferences::battlePortraits, journey::battlePortraits);
+        break;
+    case Command::portrait_frame:
+        journey::portraitFrame = !journey::portraitFrame;
+        preferences::save(preferences::portraitFrame, journey::portraitFrame);
+        break;
     case Command::fps:
-        journey::motion = !journey::motion;
+        journey::motion = (journey::motion + step + journey::rateCount) % journey::rateCount;
         preferences::save(preferences::fps, journey::motion);
-        std::fprintf(stderr, "[menu] live motion %d\n", journey::motion ? 60 : 30);
+        std::fprintf(stderr, "[menu] live motion %s\n", journey::rateName(journey::motion).c_str());
         break;
     case Command::exp:
     case Command::gold:

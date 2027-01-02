@@ -331,6 +331,10 @@ class EncounterReader {
 
   public:
     explicit EncounterReader(Memory mem) : m(mem) {}
+    std::optional<uint16_t> partyRecord(unsigned slot) const {
+        auto active = member(slot);
+        return active ? active->record : std::nullopt;
+    }
     Bytes catalog() const {
         unsigned p = m.word(service + 4);
         if (p < 0x480010 || p > m.bytes.size() - EventBattles::bytes + 16 || (p & 1) ||

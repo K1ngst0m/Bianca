@@ -11,7 +11,7 @@ struct Word {
     const char *en, *zh, *ja, *es, *ar;
     const char *text() const {
         static const auto lang = os::env("BIANCA_TRANSLATION") == "ds-en" ? "en" : os::env("DQ5_LANGUAGE");
-        return lang == "es" ? es : lang == "ar" ? ar : lang == "en" ? en : lang == "zh" ? zh : ja;
+        return lang == "es" ? es : lang == "ar" ? ar : (lang == "en" || lang == "it") ? en : lang == "zh" ? zh : ja;
     }
 };
 namespace label {
@@ -33,7 +33,7 @@ static string keyName(const string &s, unsigned limit) {
     }
     return out;
 }
-enum class Page { root, picture, boost, keys, confirm, records };
+enum class Page { root, picture, artwork, boost, keys, confirm, records };
 struct Session {
     Page page = Page::root, parent = Page::root;
     int origin = 0, offset = 0;
@@ -59,6 +59,9 @@ struct Session {
         if (page == Page::confirm) {
             page = parent;
             select(origin);
+        } else if (page == Page::artwork) {
+            page = Page::picture;
+            select(13);
         } else {
             select(page == Page::picture ? 3 : page == Page::boost ? 4 : page == Page::records ? 8 : 6);
             page = Page::root;
@@ -160,16 +163,23 @@ struct Session {
                 ask(C::key_defaults, row);
             else
                 previous();
+        } else if (step && page == Page::artwork) {
+            constexpr C options[]{C::speaker_box, C::item_icons, C::battle_portraits, C::portrait_frame};
+            if (row < int(std::size(options))) send(options[row], step);
+            else if (ok) previous();
         } else if (step && (page == Page::picture || page == Page::boost)) {
             constexpr C picture[]{C::look,       C::crt,       C::scale,      C::sharp_2d,    C::overscan,
                                   C::widescreen, C::ui_layout, C::fullscreen, C::screen_mode, C::fps, C::portraits,
-                                  C::font_style, C::font_size, C::speaker_box};
-            static_assert(std::size(picture) == 14);
+                                  C::font_style, C::font_size};
+            static_assert(std::size(picture) == 13);
             constexpr C boost[]{C::exp,   C::gold,     C::speed,  C::encounters,
                                 C::drops, C::recruits, C::reveal, C::auto_save};
             if (page == Page::picture && row < int(std::size(picture)))
                 send(picture[row], step);
-            else if (page == Page::boost && row < int(std::size(boost)))
+            else if (page == Page::picture && row == 13 && ok) {
+                page = Page::artwork;
+                select(0);
+            } else if (page == Page::boost && row < int(std::size(boost)))
                 send(boost[row], step);
             else if (ok)
                 previous();
@@ -185,7 +195,7 @@ struct Session {
         const auto &v = values;
         int rows = 0;
         const Word *heading = &settings;
-        static const bool english = os::env("BIANCA_TRANSLATION") == "ds-en" || os::env("DQ5_LANGUAGE") == "en" || os::env("DQ5_LANGUAGE") == "es";
+        static const bool english = os::env("BIANCA_TRANSLATION") == "ds-en" || os::env("DQ5_LANGUAGE") == "en" || os::env("DQ5_LANGUAGE") == "es" || os::env("DQ5_LANGUAGE") == "it";
         static const bool arabic = os::env("DQ5_LANGUAGE") == "ar";
         auto line = [&](string name, string value = {}) {
             string text = english || arabic ? "  " : "\x81\x40";
@@ -208,7 +218,7 @@ struct Session {
             rows = 3; // The first three strings have just been drawn by the disc.
             line(picture.text());
             line(boosts.text());
-            string name = (v.language == 4 ? es : v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
+            string name = v.language == 5 ? "Italiano" : (v.language == 4 ? es : v.language == 3 ? ar : v.language == 2 ? en : v.language == 1 ? cn : jp).text();
             if (v.status == Values::unavailable || v.status == Values::failed)
                 name = missing.text();
             if (v.status == Values::fixed)
@@ -260,11 +270,20 @@ struct Session {
                                     : journey::mode == 2 ? "240i"
                                     : journey::mode == 1 ? "240p"
                                                          : "HD");
-            line(frameRate.text(), journey::motion == 0 ? "30" : "60");
+            line(frameRate.text(), journey::rateName(journey::motion));
             line(chatPortraits.text(), yesno(journey::portraits));
             line(fontStyle.text(), typography::labels[typography::style]);
             line(fontSize.text(), typography::FontSize::multipliers[typography::FontSize::index]);
+            line(next.text());
+            line(back.text());
+            break;
+        }
+        case Page::artwork: {
+            heading = &picture;
             line(speakerBox.text(), yesno(journey::speakerBox));
+            line(itemIcons.text(), yesno(journey::itemIcons));
+            line(battlePortraits.text(), yesno(journey::battlePortraits));
+            line(portraitFrame.text(), yesno(journey::portraitFrame));
             line(back.text());
             break;
         }

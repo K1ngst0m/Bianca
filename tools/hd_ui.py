@@ -186,7 +186,7 @@ def cell(label, code, lang, group):
     else:
         weight = "Medium" if lang == "en" and group == 32 else "Regular"
         family = "NotoSansCJK"
-        if label.isascii() or (lang == "en" and label in SPANISH.values()):
+        if label.isascii() or (lang == "en" and label in (*SPANISH.values(), *ITALIAN.values())):
             family = "NotoSansMono" if lang == "en" and group == 48 else "NotoSans"
         ink = Image.new("L", (800, 540))
         ImageDraw.Draw(ink).text(
@@ -248,6 +248,9 @@ COMMANDS = (
 SPANISH = dict(zip([*range(0xb1, 0xbf), 0xc0, 0xc1],
                     "\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc\u00bf\u00a1"
                     "\u00c1\u00c9\u00cd\u00d3\u00da\u00d1\u00dc", strict=True))
+# The Italian v1.3 disc uses different cells from the Spanish patch.
+ITALIAN = dict(zip([*range(0x82da, 0x82ec), 0x82ed, 0x82f0, 0x82f1],
+                   "ú♪àèéìòùÀÈÉÌÒÙ¡¿ñíáóê", strict=True))
 SPANISH_COMMANDS = (
     "Continuar aventura", "Elegir partida", "Nueva aventura", "Gestionar partidas",
     "Ajustes", "Salir del juego", "Cargando...", "Guardando...", "Borrar una aventura",
@@ -325,7 +328,8 @@ def english_dialogue():
     # with the pen centred on its advance, not its ink bounding box.
     font = face("NotoSans", "Medium")
     side = round(font.size * 1.125)
-    for code, text in [*characters("en"), *((0x10000 + k, v) for k, v in SPANISH.items())]:
+    for code, text in [*characters("en"), *((0x10000 + k, v) for k, v in SPANISH.items()),
+                       *((0x20000 + k, v) for k, v in ITALIAN.items())]:
         char = text if code > 65535 else glyph("en", code, text, 32)
         if len(char) != 1 or not (code > 65535 or char.isascii() or char in "\u2018\u2019\u201c\u201d\u2026") or not char.strip():
             continue
@@ -334,12 +338,16 @@ def english_dialogue():
             (side / 2, side / 2 + font.size * 0.28), char, font=font, anchor="ms", fill=255
         )
         advance = font.getlength(char) * 16 / font.size
-        key = ((16 if code > 65535 else 12) << 16) | (code & 65535)
+        key = ((19 if code >= 0x20000 else 16 if code > 65535 else 12) << 16) | (code & 65535)
         yield key, mask.resize((128, 128), Image.Resampling.LANCZOS), advance, char
 
 
 def command_glyphs():
     yield from english_dialogue()
+    for code, char in ITALIAN.items():
+        for style, group in ((17, 32), (18, 48)):
+            ink = menu_cell(char, True) if group == 48 else cell(char, code, "en", group)
+            yield (style << 16) | code, ink, 15.25, char
     for code, char in SPANISH.items():
         for style, group in ((14, 32), (15, 48)):
             ink = menu_cell(char, True) if group == 48 else cell(char, code, "en", group)
@@ -425,11 +433,11 @@ def build(output, font):
                     label, role = forms[code], "arabic"
                 elif group == 9:
                     role = "number"
-                elif group in (12, 16):
+                elif group in (12, 16, 19):
                     role = "dialogue"
                 elif group in (4, 5, 6, 7, 13):
                     role = "command"
-                elif (group == 2 and flag & 2) or group == 15:
+                elif (group == 2 and flag & 2) or group in (15, 18):
                     role = "narrow"
                 elif not flag & 2 and group != 9:
                     role = "crop"

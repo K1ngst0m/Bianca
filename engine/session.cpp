@@ -116,7 +116,7 @@ struct Session::Impl {
         if (lang == "ja")
             caps |= windows | cast | inventory | Capability::enemies | geometry | roster | audio |
                     presentation | timeOfDay | globalEvents;
-        if ((lang == "en" || lang == "es"))
+        if ((lang == "en" || lang == "es" || lang == "it"))
             caps |= timeOfDay;
         if (request.major != api_major || request.minor > api_minor || (request.required & ~caps))
             throw std::invalid_argument("Unsupported session version or capabilities");

@@ -53,7 +53,10 @@ enum class Command {
     font_size,
     translation,
     invert_x,
-    quick_action
+    quick_action,
+    item_icons,
+    battle_portraits,
+    portrait_frame
 };
 
 }

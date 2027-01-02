@@ -248,7 +248,7 @@ struct Labels {
             if (jp && key == 1010350) caption = "Heal";
             if (jp && key == 1010352) caption = "Lineup";
             if (jp && key == 1010353) caption = "Orders";
-            if (jp && key == 1010354) caption = "Tidy";
+            if (key == 1010354) caption = jp ? "Tidy" : "Tidy Items";
             if (jp && key == 1010355) caption = "Sort";
             if (jp && key == 1010423) caption = "Focus on HP";
             if (jp && key == 1010284) caption = "Str";

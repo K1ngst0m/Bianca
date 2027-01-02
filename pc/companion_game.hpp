@@ -1,6 +1,10 @@
 #pragma once
 #include "cartridge.hpp"
 #include "menu.hpp"
+#include "ds_overlay.hpp"
+#include "../engine/native.hpp"
+#include "../engine/encounter.hpp"
+#include "../engine/encounter_reader.hpp"
 #include "../engine/field.hpp"
 #include "../engine/story.hpp"
 #include "../engine/line.hpp"
@@ -268,6 +272,60 @@ struct Group {
         return !p.line.empty();
     }
 };
+// Read the current item table, including its translated or expanded copy.
+// Only the names change when switching scripts. Never modify inventory data.
+inline void observeItems(detail::Game game) {
+    using namespace ds_overlay;
+    static std::array<std::string, std::size(story::articles)> last{};
+    bool changed = !labels();
+    for (unsigned i = 1; i < last.size(); ++i) {
+        auto label = detail::ItemTable::label(game.m, i);
+        if (last[i] != label) {
+            changed = true;
+            last[i] = label;
+        }
+    }
+    if (!changed) return;
+    auto index = std::make_shared<Names>();
+    for (unsigned i = 1; i < last.size(); ++i) {
+        auto id = story::articles[i];
+        if (!id) continue;
+        auto label = key(last[i]);
+        if (label.size() < 2) continue;
+        auto [entry, fresh] = index->emplace(std::move(label), id);
+        if (!fresh && entry->second != id) entry->second = 0;
+    }
+    std::lock_guard guard(namesMutex);
+    names = std::move(index);
+}
+
+inline void observeBattle(const Session &s, detail::Game game, bool debora) {
+    const auto &view = s.view();
+    const auto *lib = library();
+    Story story;
+    Supplies team;
+    if (!lib || view.scene != Scene::battle || !s.story(view.stamp, story) || !story.era() ||
+        !s.supplies(view.stamp, team)) {
+        ds_overlay::party = 0;
+        return;
+    }
+    Group group(*lib, view, team, story, debora);
+    const auto era = unsigned(*story.era());
+    const detail::EncounterReader battle(game.m);
+    unsigned faces = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        // Order pointers change on wagon swaps. Fallen members still have
+        // a status panel even though they cannot speak in Party Chat.
+        const auto record = battle.partyRecord(i);
+        if (!record) continue;
+        const auto *member = team.member(*record);
+        if (!member) continue;
+        unsigned icon = member->character ? group.face(group.speaker(member->character), era) : (era ? 2 : 1);
+        if (icon && icon < 96) faces |= (icon | (member->stats.hp ? 0 : 128)) << (i * 8);
+    }
+    ds_overlay::party = faces;
+}
+
 struct Director {
     std::string area;
     Scene scene{Scene::unknown};
@@ -450,7 +508,7 @@ struct Director {
         }
         accept(chosen);
         if (v.scene == Scene::battle) {
-            bride.battle(lib, memory, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
+            bride.battle(lib, memory, FamilyText{lib, (s.language() == "en" || s.language() == "es" || s.language() == "it")});
             return;
         }
         if (v.scene != Scene::field && v.scene != Scene::world)
@@ -473,7 +531,7 @@ struct Director {
         if (!v.message.state)
             lastLine = 0;
         if (area == "snf3a") {
-            const bool english = s.language() == "en" || s.language() == "es";
+            const bool english = s.language() == "en" || s.language() == "es" || s.language() == "it";
             detail::Household::cabin(memory, v.owner == Owner::movement, guestColors, [&](unsigned id) {
                 // Older US imports already contain these pages in the full
                 // English script, even though the chat subset omitted them.
@@ -495,7 +553,7 @@ struct Director {
         if (inHall || area == "saout") {
             if (inHall && story.test(Milestone::suitorMeeting) == false &&
                 story.test(Milestone::adulthood) == true)
-                bianca::detail::FamilyEvents::invitation(memory, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
+                bianca::detail::FamilyEvents::invitation(memory, FamilyText{lib, (s.language() == "en" || s.language() == "es" || s.language() == "it")});
             Field hall;
             bool eligible = !inHall ? story.test(Milestone::secondGeneration) == false
                                     : story.test(Milestone::spouseChosen) == false && s.field(stamp, hall) &&
@@ -503,10 +561,10 @@ struct Director {
             bianca::detail::GuestEvents::stage(
                 memory, !inHall, eligible,
                 [&](bool boat) {
-                    auto lines = sceneText(lib, boat, (s.language() == "en" || s.language() == "es"));
+                    auto lines = sceneText(lib, boat, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
                     if (!boat && lib.pages.contains(11496) && lib.pages.contains(11497) &&
                         lib.pages.contains(11498)) {
-                        FamilyText text{lib, (s.language() == "en" || s.language() == "es")};
+                        FamilyText text{lib, (s.language() == "en" || s.language() == "es" || s.language() == "it")};
                         for (unsigned id : {11496u, 11497u, 11498u})
                             lines.emplace(id, text(id));
                     }
@@ -516,7 +574,7 @@ struct Director {
         }
         if (area == "mhm1f2" && !bride.chosen(memory))
             bianca::detail::Household::visit(memory, story, v.party, v.owner == Owner::movement, guestColors,
-                                             FamilyText{lib, (s.language() == "en" || s.language() == "es")});
+                                             FamilyText{lib, (s.language() == "en" || s.language() == "es" || s.language() == "it")});
         if (v.scene == Scene::field && !bride.chosen(memory) && lib.pages.contains(9873)) {
             const bool family = story.test(Milestone::floraRoute) == true;
             const bool finale = family && story.test(Milestone::endingJourney) == true;
@@ -524,9 +582,9 @@ struct Director {
                 (neighbors && (area == "cdf4"    ? family
                                : area == "mimf1" ? finale
                                                  : story.test(Milestone::spouseChosen) == false)))
-                detail::Household::news(memory, area, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
+                detail::Household::news(memory, area, FamilyText{lib, (s.language() == "en" || s.language() == "es" || s.language() == "it")});
         }
-        bride.update(lib, s, story, memory, familyColors, FamilyText{lib, (s.language() == "en" || s.language() == "es")});
+        bride.update(lib, s, story, memory, familyColors, FamilyText{lib, (s.language() == "en" || s.language() == "es" || s.language() == "it")});
         if ((!ask && !pick) || v.owner != Owner::movement || ready)
             return;
         Field field;

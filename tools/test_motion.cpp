@@ -31,7 +31,7 @@ static void draw(U bp, U x) {
     rec[3] = 511u | (447u << 16);
     Vertex clear[] = {point(0, 0, 1), point(512, 448, 1)};
     assert(m::sample(sample, rec, setup, clear, 0, 0, 2, false, false));
-    assert(sample[2] == 2048 && sample[3] == rec[3] + 2048);
+    assert(sample[2] == 2048 + 512 * (m::layers - 2) && sample[3] == rec[3] + sample[2]);
     Vertex p[] = {point(x, 0), point(x + 7, 0), point(x, 10)};
     rec[1] = 0;
     rec[2] = x;
@@ -201,7 +201,96 @@ static void deadlines() {
     assert(queue.budget() == 8000);
 }
 
+static void restoredProjection() {
+    presentation::RestoredView view;
+    view.restore(.7f, .9f, true);
+    view.draw(0);                         // Prepared before the new projection.
+    assert(view.hold(4096));
+    view.view(.525f, .9f);
+    assert(view.hold(4096));
+    view.draw(4096);                      // New back page, old front page.
+    assert(view.hold(0));
+    view.view(.525f, .9f);
+    assert(!view.hold(4096));
+    assert(!view.hold(0));
+
+    view.restore(.525f, .9f, false);
+    view.view(.525f, .9f);
+    view.draw(0);
+    assert(view.hold(0));
+    view.view(.7f, .9f);
+    view.draw(0);
+    assert(!view.hold(0));
+    view.restore(.525f, .9f, true);
+    assert(!view.hold(0));                // Same aspect.
+    view.restore(0, 0, true);
+    assert(!view.hold(0));                // No active camera.
+    view.restore(.755f, 1.001f, true);
+    assert(view.hold(0));                 // Battle projection.
+    for (int i = 0; i < 8; ++i) view.view(0, 0);
+    assert(!view.hold(0));                // No permanent hold on a cut.
+}
+
+static void refreshRates() {
+    assert(journey::rateIndex("") == 1 && journey::rateIndex("30") == 0);
+    assert(journey::rateIndex("unlimited") == 7);
+    journey::motion = journey::rateIndex("unlimited");
+    assert(!m::requestedRate() && !m::frameLatency(0));
+    journey::gamescopeHz = 90;
+    assert(m::requestedRate() == 90 && m::frameLatency(0) == 4 && m::frameLatency(2) == 2);
+    journey::motion = journey::rateIndex("120");
+    assert(m::requestedRate() == 90 && journey::motion == journey::rateIndex("120"));
+    journey::gamescopeHz = 45;
+    assert(m::requestedRate() == 30 && !m::frameLatency(0));
+    journey::gamescopeHz = 60;
+    assert(m::requestedRate() == 60 && !m::frameLatency(0));
+    journey::gamescopeHz = 90;
+    journey::motion = 1;
+    assert(m::requestedRate() == 60 && !m::frameLatency(0));
+    journey::gamescopeHz = 0;
+    m::Cadence cadence;
+    for (U rate : {60, 90, 120, 144, 165, 240}) {
+        assert(journey::frameRates[journey::rateIndex(std::to_string(rate))] == int(rate));
+        U samples = 0;
+        for (U pose = 0; pose < 30; ++pose) {
+            auto b = cadence.next(rate);
+            assert(b.split && b.split < b.count);
+            U previous = 0;
+            for (U i = 0; i < b.count; ++i) {
+                // Every picture represents a new position. Sample spacing
+                // must be uniform even across page and vblank boundaries.
+                assert((b.time(i) <= .5f) == (i < b.split));
+                assert(b.layer(i) < m::storage(rate));
+                assert(std::abs((pose + b.time(i)) * rate - 30.f * ++samples) < .001);
+                auto v = point(120, 10);
+                m::between(v, point(0, 10), false, 1 - b.time(i));
+                assert(v.x > previous);
+                previous = v.x;
+            }
+        }
+        assert(samples == rate);
+    }
+    m::layers = 8;
+    journey::motion = journey::rateIndex("240");
+    m::reset();
+    draw(0, 10);
+    draw(4096, 12);
+    m::select(4096);
+    assert(m::beginSlot == 0 && m::endSlot == 4 && m::displayLayer == 4);
+    m::finish(4096, 1);
+    m::select(4096);
+    assert(m::beginSlot == 4 && m::endSlot == 8 && !m::displayLayer);
+    m::finish(4096, 2);
+    m::select(4096);
+    assert(m::endSlot == 0); // no replay of a stale generation
+    m::layers = 2;
+    journey::motion = 1;
+    m::reset();
+}
+
 int main() {
+    restoredProjection();
+    refreshRates();
     uploads();
     presentationRate();
     deadlines();

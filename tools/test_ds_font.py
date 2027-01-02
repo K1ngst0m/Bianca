@@ -12,7 +12,7 @@ class BitmapLetters(unittest.TestCase):
     def test_sizes_and_spacing(self):
         for small in (False, True):
             cap = 7 if small else 9
-            for c in string.ascii_letters + string.digits + "¡¿ÁÉÍÓÚÑÜáéíóúñü" + "".join(ds_font.SIGNS):
+            for c in string.ascii_letters + string.digits + "àèìòùÀÈÌÒÙê¡¿ÁÉÍÓÚÑÜáéíóúñü" + "".join(ds_font.SIGNS):
                 with self.subTest(char=c, small=small):
                     width, dots = ds_font.points(c, small)
                     self.assertTrue(dots)

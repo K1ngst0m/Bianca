@@ -211,10 +211,13 @@ struct Ui : GameFont {
                  float &bottom) {
         const float h = bottom - y;
         const unsigned idx = (r[25] - firstMask) / 4096;
-        if (wordSpace(r, v, frame, clip, x, end - x, y, h, idx)) {
+        float shift = 0;
+        if (wordSpace(r, v, frame, clip, x, end - x, y, h, idx, shift)) {
             end = x;
             return false;
         }
+        x += shift;
+        end += shift;
         const bool positioned =
             (idx < codes.size() && partyStat(r, v, clip, codes[idx], x, end, y, bottom)) ||
             (idx < figures.size() && idx < latin.size() && compact(r, v, frame, clip, x, end, y, bottom, idx));
@@ -260,7 +263,7 @@ struct Ui : GameFont {
         const int top = (clip >> 32) & 2047;
         const int left = clip & 2047;
         const int span = int((clip >> 16) & 2047) + 1 - left;
-        const bool log = h == 19 && top >= 340 && top <= 344 && (span == 372 || span == 496);
+        const bool log = h == 19 && battleRow(top, span);
         const bool dialogueRow = (h == 23 || h == 22.75f) && top >= 280 && (span == 372 || span == 496);
         if (log || dialogueRow) {
             const float inset = (log ? 48 : 24) * (span / 496.f);
@@ -308,6 +311,15 @@ struct Ui : GameFont {
         if (font == typography::ds && resolved < dsOffsets.size() && dsOffsets[resolved]) {
             r[25] = typography::alternate | dsOffsets[resolved];
             if (bitmapScale != 1.f) {
+                // The 14-dot Latin masks centre odd-width glyphs on a half
+                // cell. Pass that phase to the 1x sampler, outside history.
+                const bool menu = (italianMenus && h == 19.9375f) ||
+                                  (tacticsEnglish && top == 67 && (span == 108 || span == 144));
+                if (resolved < dsSteps.size() && (log || menu)) {
+                    const int columns = int(std::round(dsSteps[resolved] * 14.f / 18.f)) - 1;
+                    r[25] |= 0x40000000u;
+                    if (columns & 1) r[25] |= 0x20000000u;
+                }
                 float width = end - x, height = bottom - y;
                 typography::LatinBitmap::scale(bitmapScale, x, y, width, height);
                 end = x + width;

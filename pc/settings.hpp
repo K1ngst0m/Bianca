@@ -15,7 +15,9 @@ constexpr Option picture[] = {{L::look, C::look},        {L::crt, C::crt},      
                               {L::sharp, C::sharp_2d},   {L::crop, C::overscan},   {L::aspect, C::widescreen},
                               {L::layout, C::ui_layout}, {L::full, C::fullscreen}, {L::screenMode, C::screen_mode},
                               {L::frameRate, C::fps}, {L::chatPortraits, C::portraits}, {L::fontStyle, C::font_style},
-                              {L::fontSize, C::font_size}, {L::speakerBox, C::speaker_box}};
+                              {L::fontSize, C::font_size}, {L::speakerBox, C::speaker_box},
+                              {L::itemIcons, C::item_icons}, {L::battlePortraits, C::battle_portraits},
+                              {L::portraitFrame, C::portrait_frame}};
 constexpr Option controls[] = {
     {L::lang, C::language}, {L::keys, C::keys}, {L::edit, C::change_keys}, {L::confirmButton, C::confirm_button},
     {L::translation, C::translation}, {L::invertX, C::invert_x}, {L::quickAction, C::quick_action}};
@@ -73,7 +75,13 @@ Label value(C cmd, const Values &v) {
     case C::portraits:
         return journey::portraits ? L::on : L::off;
     case C::fps:
-        return std::string(journey::motion == 0 ? "30" : "60");
+        return journey::rateName(journey::motion);
+    case C::item_icons:
+        return journey::itemIcons ? L::on : L::off;
+    case C::battle_portraits:
+        return journey::battlePortraits ? L::on : L::off;
+    case C::portrait_frame:
+        return journey::portraitFrame ? L::on : L::off;
     case C::auto_save:
         return journey::automatic ? L::on : L::off;
     case C::reveal:

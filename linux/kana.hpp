@@ -14,9 +14,11 @@ inline bool addKana(std::string &englishMsf, const std::string &japaneseMsf) {
         for (unsigned char c : bytes) h = (h ^ c) * 1099511628211ULL;
         return h;
     };
-    const bool spanish = tag(englishMsf) == 0xe868e16072ad24dbULL;
-    if (englishMsf.size() != 649216 || japaneseMsf.size() != 647584 ||
-        (!spanish && tag(englishMsf) != 0x2b0db0feda7981c5ULL) || tag(japaneseMsf) != 0x55e26a605f5f0eb1ULL)
+    const auto source = tag(englishMsf);
+    const bool spanish = source == 0xe868e16072ad24dbULL;
+    const bool italian = source == 0xac8afe1be1da2f5cULL;
+    if (englishMsf.size() != (italian ? 720896 : 649216) || japaneseMsf.size() != 647584 ||
+        (!spanish && !italian && source != 0x2b0db0feda7981c5ULL) || tag(japaneseMsf) != 0x55e26a605f5f0eb1ULL)
         return false;
 
     // Three sorted directories with 8-byte records. The last section of
@@ -77,7 +79,8 @@ inline bool addKana(std::string &englishMsf, const std::string &japaneseMsf) {
             entry += 8;
         }
     }
-    if (tag(result) != (spanish ? 0x6207ba7c0136a81fULL : 0x2efd731e588b3ad3ULL)) return false;
+    const auto expected = italian ? 0xc53a5f703bfa31e3ULL : spanish ? 0x6207ba7c0136a81fULL : 0x2efd731e588b3ad3ULL;
+    if (tag(result) != expected) return false;
     englishMsf.swap(result);
     return true;
 }

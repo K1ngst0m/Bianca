@@ -29,6 +29,40 @@ constexpr std::uint64_t nextTick(std::uint64_t last, std::uint64_t now, std::uin
     return last + period;
 }
 
+// Restored VRAM contains the old front page and the game has already
+// prepared its next draw. Wait for the page built with the new camera,
+// without delaying simulation, input or audio. The load barrier drains
+// the render queue before restore(), then only the renderer updates it.
+struct RestoredView {
+    unsigned fields = 0, ready = 0;
+    bool wide = false, projected = false;
+    static bool matches(float x, float y, bool wide) {
+        // The field, overworld and battle projections have X/Y of
+        // 0.75–0.78 at 4:3, multiplied by 3/4 at 16:9.
+        return y > 0 && (wide ? x > .54f * y && x < .61f * y : x > .72f * y && x < .81f * y);
+    }
+    void restore(float x, float y, bool target) {
+        *this = {};
+        wide = target;
+        if (matches(x, y, !wide)) fields = 8;
+    }
+    void view(float x, float y) {
+        if (!fields) return;
+        --fields;
+        projected = matches(x, y, wide);
+    }
+    void draw(unsigned bp) {
+        if (fields && projected && (bp == 0 || bp == 4096)) ready |= 1u << (bp >> 12);
+    }
+    bool hold(unsigned bp) {
+        if (!fields) return false;
+        if ((bp == 0 || bp == 4096) && !(ready & (1u << (bp >> 12)))) return true;
+        fields = 0;
+        return false;
+    }
+};
+inline RestoredView restoredView;
+
 // A field may be skipped or presented later on the submit worker. Only
 // the window thread samples the counter, once per title update.
 class PresentCounter {

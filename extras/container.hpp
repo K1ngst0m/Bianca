@@ -91,21 +91,37 @@ struct Files {
                 readTable(entries, data);
         return entries;
     }
+    static void icon(Output &out, const Blocks &tiles, unsigned index, unsigned side) {
+        auto colors = part(tiles.at(9999), 0, 512);
+        auto pixels = part(tiles.at(index), 0, side * side);
+        for (unsigned y = 0; y < side; ++y)
+            for (unsigned x = 0; x < side; ++x) {
+                auto id = pixels[(y / 8 * (side / 8) + x / 8) * 64 + (y % 8) * 8 + x % 8];
+                auto value = word(colors, 2 * id);
+                for (int shift : {0, 5, 10})
+                    out.bytes.push_back(((value >> shift) & 31) * 255 / 31);
+                out.bytes.push_back(id ? 255 : 0);
+            }
+    }
     void portraits(Output &out) const {
         Blocks faces;
         readTable(faces, index.at("data/G2D/ICON/face48.mpt"));
-        auto colors = part(faces.at(9999), 0, 512);
-        for (int face = 0; face < 96; ++face) {
-            auto pixels = part(faces.at(face), 0, 48 * 48);
-            for (int y = 0; y < 48; ++y)
-                for (int x = 0; x < 48; ++x) {
-                    auto id = pixels[(y / 8 * 6 + x / 8) * 64 + (y % 8) * 8 + x % 8];
-                    auto value = word(colors, 2 * id);
-                    for (int shift : {0, 5, 10})
-                        out.bytes.push_back(((value >> shift) & 31) * 255 / 31);
-                    out.bytes.push_back(id ? 255 : 0);
-                }
-        }
+        for (unsigned i = 0; i < 96; ++i) icon(out, faces, i, 48);
+    }
+    Bytes itemIcons() const {
+        Blocks tiles;
+        // The 16-bit MPT word offset wraps at tile 256. This particular
+        // bank is a dense sequence of 336 tiles followed by one palette.
+        auto data = index.at("data/G2D/ICON/item32.mpt");
+        require(number(data, 16) == 337 && number(data, 28) == 336 * 1024 + 512, "Invalid icon bank.");
+        const auto first = number(data, 20) + number(data, 24);
+        for (unsigned i = 0; i < 336; ++i) tiles.emplace(i, part(data, first + i * 1024, 1024));
+        tiles.emplace(9999, part(data, first + 336 * 1024, 512));
+        Output out;
+        out.fixed("B5ICON01", 8);
+        for (unsigned i = 0; i < 264; ++i)
+            icon(out, tiles, i, 32);
+        return std::move(out.bytes);
     }
 };
 

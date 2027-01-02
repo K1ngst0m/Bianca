@@ -1,7 +1,7 @@
 #pragma once
 
-// DQ5 changes draw pages at 30 Hz. Rasterize a second pose on a private
-// colour/depth surface, without advancing the EE, pad, events or sound clock.
+// DQ5 changes draw pages at 30 Hz. Rasterize intermediate poses on private
+// colour/depth surfaces, without advancing the EE, pad, events or sound clock.
 #include "journal.hpp"
 #include <algorithm>
 #include <array>
@@ -178,8 +178,56 @@ struct Pose {
         return best;
     }
 };
+// Integer phase in units of 1/rate of a 30 Hz pose. Each slot is sampled
+// once, including at non-integral multiples such as 144 and 165 Hz.
+inline constexpr U maxLayers = 16;
+inline U layers = 2;
+// If a batch ends between game updates, even its last pose needs
+// private storage. The current guest image always occupies layer zero.
+constexpr U storage(U rate) {
+    return rate ? std::max(2u, rate / 30 + (rate % 30 ? 2u : 0u)) : maxLayers;
+}
+inline U requestedRate() {
+    const auto choice = journey::motion.load(std::memory_order_relaxed);
+    if (choice < 0 || choice >= journey::rateCount) return 60;
+    const U rate = journey::frameRates[choice];
+    // Gamescope can block acquire even under Mailbox. Never queue poses
+    // beyond its refresh rate at the expense of the game and sound clocks.
+    const U hz = journey::gamescopeHz.load(std::memory_order_relaxed);
+    if (!hz || (rate && rate <= hz)) return rate;
+    // A partial batch below 60 Hz leaves some fields without a slot.
+    // Use the original cadence there to avoid a backwards pose.
+    return hz < 60 ? 30 : hz;
+}
+inline U frameLatency(U overrideValue) {
+    // A full 90 Hz batch needs three images plus room for the compositor.
+    if (overrideValue || !journey::gamescopeHz.load(std::memory_order_relaxed)) return overrideValue;
+    return requestedRate() > 60 ? 4 : 0;
+}
+struct Cadence {
+    U rate = 0, phase = 0;
+    struct Batch {
+        U count = 2, split = 1, first = 30, rate = 60;
+        float time(U i) const { return float(first + i * 30) / rate; }
+        U layer(U i) const { return first + i * 30 == rate ? 0 : i + 1; }
+    };
+    Batch next(U hz) {
+        if (rate != hz) {
+            phase = 0;
+            rate = hz;
+        }
+        const U first = 30 - phase;
+        phase += rate;
+        const U count = phase / 30;
+        phase %= 30;
+        return {count, (rate + 60 - 2 * first) / 60, first, rate};
+    }
+};
+inline Cadence cadence;
 struct Page {
     U generation = 0, projected = 0, shown = 0, moved = 0, triangles = 0, sprites = 0, matched = 0;
+    Cadence::Batch batch{};
+    bool second = false;
 };
 // Adjacent triangles may use different materials at the same corner.
 // Use a single projected position for the whole strip, including newly
@@ -187,7 +235,7 @@ struct Page {
 struct Corner {
     U x, y, z, generation, mx, my, mz;
 };
-inline std::array<Corner, 32768> corners{};
+inline std::array<std::array<Corner, 32768>, maxLayers - 1> corners{};
 
 // Neighbouring faces in a strip usually belong to the same moving part.
 // Track its drift relative to the camera, not the absolute screen velocity.
@@ -214,7 +262,8 @@ inline void reset() {
     serial = 0;
     pending = {};
     orbit = {};
-    corners.fill({});
+    for (auto &table : corners) table.fill({});
+    cadence = {};
     neighbour = {};
     presented = ~0u;
     for (auto &p : pages)
@@ -255,12 +304,12 @@ inline U identity(const Vertex *p, int n, const U *setup, U tag, bool fst) {
     }
     return key ^ (key >> 16);
 }
-inline void between(Vertex &v, const Vertex &old, bool perspective) {
-    // Reconstruct the half-time position before the perspective divide.
-    float t = .5f;
+inline void between(Vertex &v, const Vertex &old, bool perspective, float t = .5f) {
+    // t is the weight of the earlier pose before perspective division.
     if (perspective && v.q > 0 && old.q > 0 && std::isfinite(v.q + old.q)) {
-        t = v.q / (v.q + old.q);
-        const float scale = 2 * (1 - t);
+        const float divisor = t * v.q + (1 - t) * old.q;
+        t = t * v.q / divisor;
+        const float scale = old.q / divisor;
         v.s *= scale;
         v.t *= scale;
         v.q *= scale;
@@ -268,10 +317,11 @@ inline void between(Vertex &v, const Vertex &old, bool perspective) {
     const auto lerp = [t](U now, U prev) { return U(float(now) + (float(prev) - float(now)) * t + .5f); };
     v.x = lerp(v.x, old.x);
     v.y = lerp(v.y, old.y);
-    if (v.z != old.z) v.z = U((std::uint64_t(v.z) + old.z) / 2);
+    if (v.z != old.z) v.z = U(double(v.z) + (double(old.z) - v.z) * t);
 }
 
-inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int ofx, int ofy, float scale, bool fst,
+template<class Emit>
+inline bool samples(Emit emit, U *out, const U *rec, const U *setup, const Vertex *v, int ofx, int ofy, float scale, bool fst,
                    bool iip) {
     const U bp = setup[1], kind = rec[1] & 255u;
     if ((bp != 0 && bp != 4096) || setup[2] != 8 || setup[3] != 0 || (rec[3] & 65535u) >= 512) return false;
@@ -282,12 +332,16 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
             poses[serial & 1].clear();
             neighbour = {};
         }
-        pages[bp >> 12] = {++serial};
+        auto &p = pages[bp >> 12];
+        p = {++serial};
+        const auto hz = requestedRate();
+        p.batch = cadence.next(hz && storage(hz) <= layers ? hz : layers * 30);
         poses[serial & 1].clear();
     }
     if (page != bp) return false;
     auto &stats = pages[bp >> 12];
-    std::memcpy(out, rec, 28 * sizeof(U));
+    const Vertex *old = nullptr, *previous = nullptr;
+    Vertex projected[3];
     if (kind <= 1) {
         const int n = kind ? 2 : 3;
         U key = identity(v, n, setup, rec[1], fst);
@@ -300,11 +354,10 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
             key = mix(mix(key, v[0].x), rec[25]);
         // In a pan the previous position of a fixed point may be far
         // outside the local animation search radius.
-        Vertex projected[3];
         const bool fixed = !kind && !fst && orbit.active && orbit.project(v[0], projected[0]) &&
                            orbit.project(v[1], projected[1]) && orbit.project(v[2], projected[2]);
         const auto &last = poses[1 - (serial & 1)];
-        const auto *old = last.match(key, v, n, fixed ? projected : nullptr);
+        old = last.match(key, v, n, fixed ? projected : nullptr);
         poses[serial & 1].add(key, v, n);
         if (kind)
             ++stats.sprites;
@@ -325,8 +378,11 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
                 }
             }
         }
-        const Vertex *previous = old ? old : (fixed ? projected : nullptr);
+        previous = old ? old : (fixed ? projected : nullptr);
         if (previous) ++stats.matched;
+    }
+    const auto interpolate = [&](U layer, float weight) {
+        std::memcpy(out, rec, 28 * sizeof(U));
         // A name above the dialogue scissor is already in its final position.
         // Its source glyphs scroll with the text, but the tab stays put.
         const bool pinned = kind && (rec[1] >> 16) >= 32768u && rec[26] == 1 &&
@@ -336,8 +392,9 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
             bool changed = false;
             for (int i = 0; i < 3; ++i) {
                 U hash = mix(mix(v[i].x, v[i].y), v[i].z);
-                auto &c = corners[(hash ^ (hash >> 16)) % corners.size()];
-                if (previous) between(p[i], previous[i], !fst && ((setup[0] & 2u) || (rec[1] >> 16)));
+                auto &table = corners[layer - 1];
+                auto &c = table[(hash ^ (hash >> 16)) % table.size()];
+                if (previous) between(p[i], previous[i], !fst && ((setup[0] & 2u) || (rec[1] >> 16)), weight);
                 if (c.generation == serial && c.x == v[i].x && c.y == v[i].y && c.z == v[i].z) {
                     p[i].x = c.mx;
                     p[i].y = c.my;
@@ -360,7 +417,7 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
             // Keep the typeset glyph width and UVs. Translate the whole sprite.
             for (int j = 0; j < 2; ++j) {
                 const int dx = j ? int(old->y) - int(v->y) : int(old->x) - int(v->x);
-                const float x = std::bit_cast<float>(rec[4 + j]) + float(dx) / 32;
+                const float x = std::bit_cast<float>(rec[4 + j]) + float(dx) * weight / 16;
                 const float end = x + std::bit_cast<float>(rec[6 + j]);
                 const int lo = std::max(int(setup[10 + j] & 65535u), int(std::ceil(std::min(x, end))));
                 const int hi = std::min(int(setup[10 + j] >> 16), int(std::ceil(std::max(x, end))) - 1);
@@ -373,16 +430,35 @@ inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int of
             }
             ++stats.moved;
         }
+        // Reserve 0..2047 for guest primitives. Each other 512-pixel
+        // strip has independent colour and depth, sharing texture inputs.
+        const U offset = 2048 + 512 * (layer - 1);
+        out[1] |= 512u;
+        out[2] += offset;
+        out[3] += offset;
+        return true;
+    };
+    bool emitted = false;
+    for (U i = 0; i < stats.batch.count; ++i) {
+        U layer = stats.batch.layer(i);
+        if (layer && layer < layers && interpolate(layer, 1.f - stats.batch.time(i))) {
+            emit(out);
+            emitted = true;
+        }
     }
-    // Separate tile lists, shared immutable material/texture inputs.
-    out[1] |= 512u;
-    out[2] += 2048;
-    out[3] += 2048;
-    return true;
+    return emitted;
 }
+inline bool sample(U *out, const U *rec, const U *setup, const Vertex *v, int ofx, int ofy, float scale,
+                   bool fst, bool iip) {
+    return samples([](const U *) {}, out, rec, setup, v, ofx, ofy, scale, fst, iip);
+}
+
 // Advance only at vblank. Redraws, sparse captures, CRT and menu repaints
 // must agree about which pose belongs to this refresh.
+inline U displayLayer = 0;
+inline U beginSlot = 0, endSlot = 0;
 inline void select(U bp) {
+    displayLayer = beginSlot = endSlot = 0;
     selected = true;
     presented = ~0u;
     if (bp != 0 && bp != 4096) {
@@ -390,7 +466,17 @@ inline void select(U bp) {
         return;
     }
     Page &p = pages[bp >> 12];
-    if (p.generation != p.shown && p.moved && p.matched * 3 >= (p.triangles + p.sprites)) presented = bp;
+    if (journey::motion == 0 || !p.moved || p.matched * 3 < p.triangles + p.sprites) return;
+    if (p.generation != p.shown) {
+        endSlot = p.batch.split;
+    } else if (p.second) {
+        beginSlot = p.batch.split;
+        endSlot = p.batch.count;
+    }
+    if (beginSlot < endSlot) {
+        displayLayer = p.batch.layer(endSlot - 1);
+        if (displayLayer) presented = bp;
+    }
 }
 // The display callback precedes the GS vblank notification. Account for a
 // held page here even if the caller captured only selected refreshes.
@@ -400,6 +486,7 @@ inline void finish(U bp, U tick) {
         return;
     }
     Page &p = pages[bp >> 12];
+    p.second = p.shown != p.generation;
     p.shown = p.generation;
     if (trace() && selected)
         std::fprintf(stderr,

@@ -21,7 +21,7 @@ struct SpeakerHeader {
     Token token{};
     static SpeakerHeader parse(std::string_view text, std::string_view lang) {
         SpeakerHeader out;
-        if ((lang == "en" || lang == "es") && text.starts_with('['))
+        if ((lang == "en" || lang == "es" || lang == "it") && text.starts_with('['))
             text.remove_prefix(1);
         if (!text.starts_with('@') || text.find('@', 1) != 3)
             return out;
@@ -55,14 +55,14 @@ struct SpeakerHeader {
         if (top.starts_with("@\x8e\x71@\xa2") || top.starts_with("@\x96\xba@\x81\x96"))
             name = top.substr(0, 4);
         if (name.empty()) {
-            auto delim = (lang == "en" || lang == "es") ? top.find(": ") : top.find("\x81\x75");
+            auto delim = (lang == "en" || lang == "es" || lang == "it") ? top.find(": ") : top.find("\x81\x75");
             if (delim == top.npos)
                 return out;
             name = top.substr(0, delim);
         }
         if (name.empty() || name.size() > 40)
             return out;
-        if ((lang == "en" || lang == "es") && name.starts_with("@\x8e\x71@ ") && name.ends_with("@\x96\xba@"))
+        if ((lang == "en" || lang == "es" || lang == "it") && name.starts_with("@\x8e\x71@ ") && name.ends_with("@\x96\xba@"))
             out.token = Token::twins;
         else if (name == "@\x8e\x71@")
             out.token = Token::son;

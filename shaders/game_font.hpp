@@ -50,8 +50,11 @@ struct GameFont : NativeText {
         const bool zh = lang == "zh";
         const bool ar = lang == "ar";
         const bool es = lang == "es";
-        const bool latinDisc = es || lang == "en";
-        const bool translated = lang == "ja" && os::env("BIANCA_TRANSLATION") == "ds-en";
+        italianMenus = lang == "it";
+        const bool latinDisc = italianMenus || es || lang == "en";
+        const bool dsEnglish = os::env("BIANCA_TRANSLATION") == "ds-en";
+        const bool translated = lang == "ja" && dsEnglish;
+        tacticsEnglish = dsEnglish && (lang == "ja" || lang == "en");
         japanese = lang == "ja" && !translated;
         translatedMenus = translated;
         // Japanese command labels have five cells. The English disc
@@ -99,8 +102,9 @@ struct GameFont : NativeText {
                 // but no apostrophe. Local English labels use that slot.
                 const bool apostrophe = translated && code == 0x8168;
                 auto it = lookup.find((style << 16) | (apostrophe ? 0x8166 : code));
-                if (es && group != 16) {
-                    auto accent = lookup.find(((group == 48 ? 15u : 14u) << 16) | code);
+                if ((es || italianMenus) && group != 16) {
+                    const unsigned base = es ? 14 : 17;
+                    auto accent = lookup.find(((base + (group == 48)) << 16) | code);
                     if (accent != lookup.end()) it = accent;
                 }
                 if (tabular && (group == 48 || code == 0x1004)) {
@@ -125,7 +129,7 @@ struct GameFont : NativeText {
                     if (previous != glyph.end() && (previous->second.entry.id & 65535) >= 0xe400) continue;
                 }
                 // Some unused kanji on the Spanish disc alias the same bitmap.
-                if (es && code >= 256) {
+                if ((es || italianMenus) && code >= 256) {
                     auto previous = glyph.find(raw);
                     if (previous != glyph.end() && (previous->second.entry.id >> 16) >= 14) continue;
                 }
@@ -245,7 +249,16 @@ struct GameFont : NativeText {
                 const unsigned code = e.id & 65535;
                 const float step = code == 0x8392 ? 8.f : float(g.advance + 1);
                 const bool accent = (e.id >> 16) == 14 || (e.id >> 16) == 15;
-                auto metric = lookup.find(((accent ? 16u : 12u) << 16) | code);
+                const bool italian = (e.id >> 16) == 17 || (e.id >> 16) == 18;
+                auto metric = lookup.find(((italian ? 19u : accent ? 16u : 12u) << 16) | code);
+                // The Latin battle font stores punctuation under kana IDs.
+                // Use the matching ASCII advance and mask for compact runs.
+                if (latinDisc && g.group == 48) {
+                    constexpr unsigned aliases[]{0x8176, 0x8340, 0x8342, 0x8344, 0x8346, 0x8348, 0x8383, 0x8385, 0x8387};
+                    constexpr char punctuation[] = "\"()*+,-./";
+                    for (unsigned j = 0; j < std::size(aliases); ++j)
+                        if (code == aliases[j]) metric = lookup.find((12u << 16) | punctuation[j]);
+                }
                 const bool letter = (code >= 0x8260 && code <= 0x8279) || (code >= 0x8281 && code <= 0x829a) ||
                                     (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z');
                 // The English patch repurposes some kana cells for punctuation.
@@ -263,8 +276,9 @@ struct GameFont : NativeText {
             if (latinDisc) {
                 const unsigned code = e.id & 65535;
                 const auto jp = lookup.find(code);
-                const bool alias = g.group == 48 && code >= 0x8340 && code <= 0x8396 && jp != lookup.end() &&
-                                   jp->second.mask != e.mask;
+                const bool shared = (code >= 0x8340 && code <= 0x8396) ||
+                                    (italianMenus && code >= 0x829f && code <= 0x82f1);
+                const bool alias = g.group == 48 && shared && jp != lookup.end() && jp->second.mask != e.mask;
                 kana.push_back(alias ? jp->second.id : ~0u);
             }
             if (zh) pen.push_back({e.advance, e.flags & 1});

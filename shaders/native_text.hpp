@@ -55,29 +55,48 @@ struct NativeText {
     // English punctuation aliases share codes with small kana. In a
     // transferred name the game still advances a full cell for each kana.
     std::vector<unsigned> kana;
+    bool italianMenus = false;
     struct NameRun {
         Row row{};
-        bool kana = false, latin = false;
+        unsigned kana = 0;
+        bool latin = false;
+        float shift = 0;
     } names[2]{};
     bool wordSpace(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float x, float width, float y,
-                   float h, unsigned idx) {
+                   float h, unsigned idx, float &shift) {
         if (idx >= kana.size()) return false;
         auto &run = names[v.r < 64 && v.g < 64 && v.b < 64];
         auto &prev = run.row;
         const bool same = prev.clip == clip && prev.frame == frame && prev.z == v.z && prev.y == y;
-        const bool adjacent = same && run.kana && prev.next == x;
         const unsigned code = codes[idx];
         // The optional kana bank fills an otherwise empty slot also used
         // between English words. A small tsu in a name keeps its full cell.
         const float scale = width == 11.25f ? .75f : width == 15.f ? 1.f : 0.f;
-        const bool space =
-            code == 0x8362 && h == 19 && scale && same && run.latin && x > prev.x && x - prev.x <= 12 * scale;
-        if (kana[idx] && adjacent) r[25] = kana[idx];
-        run.kana = scale && !space && code >= 0x8340 && code <= 0x8396 && (!kana[idx] || adjacent);
-        run.latin = (code >= 0x824f && code <= 0x8258) || (code >= 0x8260 && code <= 0x8279) ||
-                    (code >= 0x8281 && code <= 0x829a);
+        // Bottega Pixel borrows kana slots for accents. A name from a
+        // Japanese save can mix both alphabets. Recover its full cells
+        // even when the patch gives an alias only a Latin half-cell.
+        const bool italian = italianMenus && scale && (h == 19 || h == 19.9375f);
+        const float gap = x - prev.x;
+        const bool half = italian && (gap == 8 * scale || gap == 9 * scale);
+        const bool adjacent = same && run.kana && (prev.next == x || half || (italian && gap == 17 * scale));
+        const bool space = code == 0x8362 && h == 19 && scale && same &&
+                           ((run.latin && gap > 0 && gap <= 12 * scale) ||
+                            (italian && adjacent && run.kana == 4));
+        const bool katakana = code >= 0x8340 && code <= 0x8396;
+        const bool hiragana = italian && code >= 0x829f && code <= 0x82f1;
+        const bool name = scale && !space && (katakana || hiragana) &&
+                          (!kana[idx] || adjacent || (italian && code == 0x8341));
+        if (name && kana[idx]) r[25] = kana[idx];
+        run.kana = name ? (adjacent ? run.kana + 1 : 1) : 0;
+        run.shift = name && adjacent ? run.shift + (half ? 16 * scale - gap : 0) : 0;
+        shift = run.shift;
+        run.latin = !name && ((code >= 0x824f && code <= 0x8258) || (code >= 0x8260 && code <= 0x8279) ||
+                              (code >= 0x8281 && code <= 0x829a) || (italian && code >= 0x82da && code <= 0x82f1));
         prev = {frame, clip, v.z, x, y, x + 16 * scale};
         return space;
+    }
+    bool battleRow(int top, int span) const {
+        return ((top >= 340 && top <= 344) || (italianMenus && top == 316)) && (span == 372 || span == 496);
     }
     struct Pen {
         Row row;
@@ -94,6 +113,8 @@ struct NativeText {
                    float &bottom, typography::Style font = typography::style.load()) {
         const unsigned idx = (r[25] - firstMask) / 4096;
         const float width = end - x;
+        if (italianMenus && idx < latin.size() && italianLabel(r, v, frame, clip, x, end, y, bottom, idx, font))
+            return typography::LatinBitmap::command;
         if (commandSize && idx < latin.size() && commandLabel(r, v, frame, clip, x, end, y, bottom, idx))
             return typography::LatinBitmap::command;
         if (idx >= latin.size() || !latin[idx].step) return 1.f;
@@ -102,8 +123,7 @@ struct NativeText {
         // The battle log uses compact cells on the wide message scissor.
         // Use one em for the entire line, including values inserted by the
         // game. Keep the two-pixel shake and the original reveal positions.
-        const bool battle = bottom - y == 19.f && (width == 11.25f || width == 15.f) && top >= 340 && top <= 344 &&
-                            (span == 372 || span == 496);
+        const bool battle = bottom - y == 19.f && (width == 11.25f || width == 15.f) && battleRow(top, span);
         const bool field = bottom - y == 23.f && (width == 15.75f || width == 21.0625f) && top >= 280 && span > 360;
         if (!battle && !field) return 1.f;
         const float zoom = battle ? typography::LatinBitmap::battle : typography::LatinBitmap::dialogue;
@@ -115,12 +135,15 @@ struct NativeText {
         float start = x;
         const bool continues = prev.frame == frame && prev.clip == clip && prev.z == v.z && prev.y == y &&
                                x > prev.x && gap >= -2 && gap <= 23;
+        // Italian articles and enemy suffixes use a six-unit word gap.
+        const bool word = gap >= (battle && italianMenus ? 6 : 8);
         if (continues) {
             const typography::TextStyle face{typography::Script::latin, dsOffsets.empty() ? typography::hd : font};
             const float space =
                 battle ? (face.font == typography::ds ? typography::LatinBitmap::space(20.25f * battleAspect * zoom)
                                                       : 5.f) : face.space();
-            start = prev.next + (gap >= 8 ? space * scale : 0.f);
+            const float tracking = battle && face.font == typography::ds ? typography::LatinBitmap::tracking : 0.f;
+            start = prev.next + (word ? space : tracking) * scale;
         }
         // A name from the save can be in kana even in an English sentence.
         // Keep its own glyph and bearing, but continue the proportional pen.
@@ -140,7 +163,10 @@ struct NativeText {
         metric.bitmap *= zoom;
         const float advance = metric.at(font) * (size / 18.f) * scale;
         // Preserve the original line budget on exceptionally wide runs.
-        start = std::min(start, x + 2 * scale);
+        // Compact battle text gives W and i the same source advance.
+        // Clamping the pen after W draws the i over its right stem. Keep
+        // the extra bearing until a word gap can absorb it.
+        if (!battle || (word && font != typography::ds)) start = std::min(start, x + 2 * scale);
         prev = {frame, clip, v.z, x, y, start + advance};
         pen.step = letter.step;
         x = typography::WindowLayout::centered(start, size * scale, advance);
@@ -157,7 +183,135 @@ struct NativeText {
     // each word in the same proportional face as the dialogue.
     float commandSize = 0;
     bool translatedMenus = false;
+    bool tacticsEnglish = false;
     Row commandRows[2]{};
+    // Bottega Pixel draws Latin labels on an eight-unit grid. Use the
+    // dialogue face inside each run, retaining native tabs, figures, price
+    // columns and separators. A single omitted cell is a word boundary.
+    bool italianLabel(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end,
+                      float &y, float &bottom, unsigned idx, typography::Style font) {
+        const float width = end - x;
+        if (bottom - y != 19.9375f || (width != 11.25f && width != 15.f)) return false;
+        const auto &letter = latin[idx];
+        const unsigned code = codes[idx];
+        const bool shadow = v.r < 64 && v.g < 64 && v.b < 64;
+        auto &prev = commandRows[shadow];
+        if (!letter.mask || code == 0x8383) {
+            prev = {};
+            return false;
+        }
+        const bool bitmap = font == typography::ds && !dsOffsets.empty();
+        const bool digit = code >= 0x824f && code <= 0x8258;
+        const float scale = width / 15.f;
+        const float left = float(clip & 2047) + (shadow ? 1.5f * scale : 0);
+        const int span = int(((clip >> 16 & 2047) + 1 - (clip & 2047)) / scale);
+        const int top = int(clip >> 32 & 2047);
+        const float local = (x - left) / scale;
+        const bool stats = span == 176 && top == 62 && left >= 256;
+        const bool list = span == 176 || span == 192;
+        const float size = std::min(1.03f, typography::WindowLayout::commandScale());
+        const float height = (bitmap ? 19.2f : list ? 18.25f : 19.f) * size;
+        auto metric = latinMetrics(letter);
+        metric.bitmap *= typography::LatinBitmap::command;
+        const float em = height * battleAspect;
+        const float step = metric.at(font) * em / 18.f;
+        float pen = x;
+        if (digit) {
+            // Preserve the centre of every numeric cell, including prices,
+            // count and current/max stats. Never carry its pen into a label.
+            pen += (8.f - step) * .5f * scale;
+            prev = {};
+        } else {
+            const float gap = (x - prev.x) / scale;
+            const bool same = prev.frame == frame && prev.clip == clip && prev.z == v.z && prev.y == y;
+            if (stats && code == 0x8146 && local == 128) {
+                pen = left + 122 * scale;
+            } else if (same && (gap == 8 || gap == 16)) {
+                const float tracking = bitmap ? typography::LatinBitmap::tracking : .2f;
+                pen = prev.next + (gap == 16 ? 5.5f : tracking) * scale;
+            } else if (stats && local < 128) {
+                pen = left + 24 * scale;
+            } else if (span == 176 && local == 20) {
+                pen += 4 * scale; // clear the separate E in compact equipment rows
+            }
+            prev = {frame, clip, v.z, x, y, pen + step * scale};
+        }
+        x = typography::WindowLayout::centered(pen, em * scale, step * scale);
+        end = x + em * scale;
+        y += (20.f - height) * .5f;
+        bottom = y + height;
+        r[25] = letter.mask;
+        return true;
+    }
+
+    // The field tactics panel has a centred heading and a separate
+    // cursor gutter. Its English disc uses 8-unit cells, the Japanese
+    // disc uses 16. Both use the same proportional face once translated.
+    bool tacticsLabel(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end,
+                      float &y, float &bottom, unsigned idx, float scale, float offset) {
+        const float row = y - 67.f - offset;
+        const bool heading = row == 1;
+        if (!heading && (row < 24 || row > 156 || std::fmod(row - 24, 22.f) != 0)) return false;
+        if (!latin[idx].mask) return false;
+        const auto font = typography::style.load();
+        const bool bitmap = font == typography::ds && !dsOffsets.empty();
+        const float height = (bitmap ? 19.2f : 20.f) * typography::WindowLayout::commandScale();
+        const float em = height * battleAspect;
+        const float tracking = bitmap ? typography::LatinBitmap::tracking : .2f;
+        auto advance = [&](const Latin &glyph) {
+            auto metric = latinMetrics(glyph);
+            metric.bitmap *= typography::LatinBitmap::command;
+            return metric.at(font) * em / 18.f;
+        };
+        const float left = float(clip & 2047) + offset * scale;
+        auto &prev = commandRows[offset != 0];
+        const float gap = (x - prev.x) / scale;
+        const float cell = translatedMenus ? 16.f : 8.f;
+        const bool same = prev.frame == frame && prev.z == v.z && prev.clip == clip &&
+                          prev.y == y && gap > 0 && gap <= cell * 2.5f;
+        float pen = 32.f;
+        if (same) {
+            pen = prev.next + (gap > 1.5f * cell ? 6.f : tracking);
+        } else if (heading) {
+            const std::string_view title = translatedMenus ? "Plan" : "Tactics";
+            float length = 0;
+            for (char ch : title) {
+                auto it = dialogueCells.find(ch + (ch >= 'a' ? 0x8220 : 0x821f));
+                if (it == dialogueCells.end() || it->second.index >= latin.size()) return false;
+                length += advance(latin[it->second.index]) + tracking;
+            }
+            pen = (144.f - length + tracking) * .5f;
+        }
+        const float step = advance(latin[idx]);
+        prev = {frame, clip, v.z, x, y, pen + step};
+        x = left + typography::WindowLayout::centered(pen, em, step) * scale;
+        end = x + em * scale;
+        y += (20.f - height) * .5f;
+        bottom = y + height;
+        r[25] = latin[idx].mask;
+        return true;
+    }
+    // When the command window closes the GS extends the enemy scissor
+    // downwards for two draws. The text and its other three edges stay
+    // put. Only carry a known plate through that short transition.
+    struct Plate {
+        uint64_t edges{}, frame{};
+        unsigned depth{};
+    } plates[8]{};
+    bool enemyPlate(uint64_t frame, uint64_t clip, unsigned depth, int height) {
+        const auto edges = clip & 0x0000ffffffffffffull;
+        auto *oldest = &plates[0];
+        for (auto &plate : plates) {
+            if (plate.edges == edges && plate.depth == depth) {
+                if (height == 26) plate.frame = frame;
+                return height >= 26 && frame - plate.frame <= 4;
+            }
+            if (plate.frame < oldest->frame) oldest = &plate;
+        }
+        if (height != 26) return false;
+        *oldest = {edges, frame, depth};
+        return true;
+    }
     bool commandLabel(uint32_t *r, const Vertex &v, uint64_t frame, uint64_t clip, float &x, float &end, float &y,
                       float &bottom, unsigned idx) {
         const float width = end - x;
@@ -167,6 +321,35 @@ struct NativeText {
         const int top = int(clip >> 32 & 2047);
         const bool grid = (w == 192 && top == 22) || (w == 208 && (top == 386 || top == 361));
         const bool shadow = v.r == 40 && v.g == 40 && v.b == 40;
+        const float offset = shadow ? 1.5f : 0.f;
+        if (tacticsEnglish && w == 144 && top == 67 &&
+            tacticsLabel(r, v, frame, clip, x, end, y, bottom, idx, scale, offset))
+            return true;
+        // The translated enemy plate budgets eight units per byte (rounded
+        // to pairs), but emits a 16-unit sprite cell for each Latin letter.
+        // Recover the cell number, including spaces and the group count.
+        const int height = int(clip >> 48 & 2047) + 1 - top;
+        if (translatedMenus && y == top + offset && top < 260 && w >= 48 && w <= 257 &&
+            w % 16 <= 1 && latin[idx].mask && enemyPlate(frame, clip, v.z, height)) {
+            // A wide scissor can gain a pixel when its two ends are rounded.
+            const int span = w / 16 * 16;
+            const int cells = (span - 32) / 8;
+            const float left = float(clip & 2047) + offset * scale;
+            const int column = int(std::floor(((x - left) / scale - 8) / 16));
+            if (column < 0 || column >= cells) return false;
+            const float pitch = std::min(10.5f, (span - 18.f) / cells);
+            const float size = 18.f * typography::WindowLayout::commandScale();
+            const float em = size * battleAspect;
+            const float advance = latinMetrics(latin[idx]).at(typography::style) * em / 18.f;
+            const float fit = std::min(1.f, pitch / std::max(advance, 1.f));
+            const float center = (span + (2 * column + 1 - cells) * pitch) * .5f;
+            x = left + (center - em * fit * .5f) * scale;
+            end = x + em * fit * scale;
+            y += (20.f - size) * .5f;
+            bottom = y + size + 1.f;
+            r[25] = latin[idx].mask;
+            return true;
+        }
         // Choice lists use a cursor gutter, then 16-unit cells on 22-unit
         // rows. Match the row geometry even when another window moves it.
         const float row = y - top - (shadow ? 1.5f : 0.f) - 2.f;

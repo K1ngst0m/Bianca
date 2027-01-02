@@ -34,7 +34,7 @@ inline void containers(const std::filesystem::path &disc, std::string_view langu
         auto n = number(directory,i+52);
         if (!n || n > 32u<<20) continue;
         auto data = inflate(read(number(directory,i+48), n));
-        auto script = member(data,"ACST");
+        auto script = member(data, "ACST", language == "it" && key == "soout");
         Program program;
         if (script.empty() || !program.load(script)) continue;
         for (const auto &op : program.instructions()) {

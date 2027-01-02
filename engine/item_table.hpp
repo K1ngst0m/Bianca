@@ -71,6 +71,11 @@ struct ItemTable {
         ram[lastRow] = static_cast<uint8_t>(row);
         return row;
     }
+    static std::string_view label(Memory m, unsigned index) {
+        const auto base = m.word(pointer);
+        if ((base != 0x7526e0 && !active(m)) || index >= limit(m)) return {};
+        return m.string(base + index * stride, 24, true);
+    }
     static unsigned limit(Memory m) { return active(m) ? extended : count; }
 };
 } // namespace bianca::detail

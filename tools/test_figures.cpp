@@ -90,6 +90,98 @@ static void translatedChoices(bool wide) {
     }
 }
 
+static void enemyPlate(bool wide) {
+    Ui ui;
+    ui.translatedMenus = true;
+    ui.latin = {{4096, 16, 10}};
+    const float scale = wide ? .75f : 1.f;
+    for (int span : {80, 112, 144, 192}) {
+        const int width = int(span * scale) + int(wide);
+        const int left = wide ? 212 : 197;
+        const auto clip = left | uint64_t(left + width - 1) << 16 | uint64_t(102) << 32 | uint64_t(127) << 48;
+        for (bool shadow : {false, true}) {
+            ps2::gs::Vertex v{};
+            v.r = v.g = v.b = shadow ? 40 : 128;
+            const float offset = shadow ? 1.5f : 0.f;
+            float last = 0;
+            // Original positions run past the clip, including the final count.
+            for (int col = 0; col < (span - 32) / 8; ++col) {
+                float x = left + (17 + col * 16 + offset) * scale, end = x + 15 * scale;
+                float y = 102 + offset, bottom = y + 19.9375f;
+                uint32_t rec[28]{};
+                ui.translatedMenus = false;
+                assert(!ui.commandLabel(rec, v, 1, clip, x, end, y, bottom, 0));
+                ui.translatedMenus = true;
+                const auto tall = clip + (uint64_t(311) << 48);
+                // An unrelated taller window must not acquire the plate's layout.
+                if (!shadow && !col) assert(!ui.commandLabel(rec, v, 1, tall, x, end, y, bottom, 0));
+                assert(ui.commandLabel(rec, v, 1, clip, x, end, y, bottom, 0));
+                assert(rec[25] == 4096 && x > last && x >= left && end <= left + width);
+                assert(y >= 102 && bottom <= 128);
+                last = x;
+                // The last two native draws use much taller scissors.
+                // Their output must match the open plate, down to the
+                // final digit and the offset of its shadow.
+                for (int pass : {1, 2, 3}) {
+                    const auto lower = uint64_t(pass == 1 ? 438 : 213);
+                    const auto closing = (clip & 0x0000ffffffffffffull) | (lower << 48);
+                    float a = left + (17 + col * 16 + offset) * scale, b = a + 15 * scale;
+                    float c = 102 + offset, d = c + 19.9375f;
+                    uint32_t out[28]{};
+                    bool placed = ui.commandLabel(out, v, 1 + pass * 2, closing, a, b, c, d, 0);
+                    assert(placed == (pass < 3));
+                    if (placed) assert(out[25] == rec[25] && a == x && b == end && c == y && d == bottom);
+                }
+            }
+        }
+    }
+}
+
+static void tacticsMenu(bool wide, bool shadow) {
+    using namespace typography;
+    const float sx = wide ? .75f : 1.f;
+    const float offset = shadow ? 1.5f : 0.f;
+    const int left = wide ? 142 : 104;
+    const auto clip = left | uint64_t(left + 144 * sx - 1) << 16 | uint64_t(67) << 32 | uint64_t(252) << 48;
+    for (bool japanese : {false, true}) {
+        Ui ui;
+        ui.translatedMenus = japanese;
+        ui.tacticsEnglish = true;
+        ui.commandSize = japanese ? 1.125f : .96f;
+        ui.firstMask = 4096;
+        ui.latin = {{4096, 9, 10}, {8192, 9, 4}};
+        ui.dsSteps = {8, 3};
+        ui.dsOffsets = {1, 2};
+        for (char ch : std::string_view("TacticsPlan"))
+            ui.dialogueCells[ch + (ch >= 'a' ? 0x8220 : 0x821f)] = {0, 9};
+        for (Style face : {hd, ds}) {
+            style = face;
+            auto draw = [&](int row, int col, int glyph) {
+                ps2::gs::Vertex v{};
+                v.r = v.g = v.b = shadow ? 40 : 128;
+                uint32_t rec[28]{};
+                float x = left + ((row == 1 ? 40 : 32) + col * (japanese ? 16 : 8) + offset) * sx;
+                float end = x + 15 * sx, y = 67 + row + offset, bottom = y + 19.9375f;
+                assert(ui.commandLabel(rec, v, 1, clip, x, end, y, bottom, glyph));
+                assert(rec[25] == ui.latin[glyph].mask && bottom - y <= 22);
+                return ((x + end) * .5f - left) / sx - offset;
+            };
+            const int length = japanese ? 4 : 7;
+            const float first = draw(1, 0, 0);
+            float last = first;
+            for (int i = 1; i < length; i++) last = draw(1, i, 0);
+            assert(std::abs(first + last - 144) < .001f);
+            const float start = draw(24, 0, 0);
+            const float narrow = draw(24, 1, 1);
+            const float next = draw(24, 2, 0);
+            const float spaced = draw(24, 4, 0);
+            assert(narrow > start && next > narrow && spaced - next > narrow - start + 3);
+            assert(draw(156, 0, 0) == start);
+        }
+    }
+    style = hd;
+}
+
 static void bitmapSize(bool wide) {
     using namespace typography;
     Ui ui;
@@ -112,8 +204,9 @@ static void bitmapSize(bool wide) {
         uint32_t r[28]{};
         r[25] = ui.firstMask;
         ui.typeset(r,v,1,clip,x,end,y,bottom);
-        assert(r[25] == (face == ds ? alternate | 16384u : 8192u));
-        const float size = (battle ? 20.25f : 27.f) * (face == hd ? 1 : battle ? 1.25f : 1.2f);
+        assert(r[25] == (face == ds ? alternate | (battle ? 0x40000000u : 0u) | 16384u : 8192u));
+        const float size = battle ? (face == ds ? 21.6f : 20.25f) : (face == ds ? 32.4f : 27.f);
+        if (battle && face == ds) assert(size * 11 / 14 + 1.5f < 21);
         assert(std::abs(bottom - y - size) < .001f);
         assert(std::abs((bottom + y) * .5f - (top + 5 + (battle ? 9.5f : 11.5f))) < .001f);
         return (x + end) * .5f / sx;
@@ -124,7 +217,9 @@ static void bitmapSize(bool wide) {
         assert(std::abs(step - ui.dimensions('A').at(face)) < .001f);
         const float start = draw(true,face,0);
         const float pitch = draw(true,face,1) - start;
-        assert(std::abs(pitch - 10.125f * Ui::battleAspect * (face == ds ? 1.25f : 1.f)) < .001f);
+        const float expected = face == ds ? 10.8f * Ui::battleAspect + LatinBitmap::tracking
+                                          : 10.125f * Ui::battleAspect;
+        assert(std::abs(pitch - expected) < .001f);
     }
     style = hd;
 }
@@ -193,6 +288,29 @@ static void battleLine(bool wide, bool shadow) {
     }
 }
 
+static void compactWisdom(bool wide, bool shadow) {
+    Ui ui;
+    ui.firstMask = 4096;
+    ui.latin = {{8192, 9, 16}, {12288, 9, 4}, {16384, 9, 8}};
+    const float scale = wide ? .75f : 1.f;
+    const unsigned left = wide ? 70 : 8;
+    const auto clip = uint64_t(342) << 32 | uint64_t(left + 496 * scale - 1) << 16 | left;
+    ps2::gs::Vertex v{};
+    v.r = v.g = v.b = shadow ? 40 : 128;
+    float previous = 0;
+    for (unsigned i = 0; i < 3; ++i) {
+        float x = left + (48 + i * 9 + (shadow ? 1.5f : 0.f)) * scale;
+        float end = x + 15 * scale, y = shadow ? 364.5f : 363.f, bottom = y + 19;
+        uint32_t r[28]{};
+        r[25] = ui.firstMask + i * 4096;
+        ui.dialogue(r, v, 1, clip, x, end, y, bottom);
+        const float width = ui.latin[i].advance * 20.25f / 18 * Ui::battleAspect * scale;
+        const float start = (x + end - width) / 2;
+        if (i) assert(std::abs(start - previous) < .001f);
+        previous = start + width;
+    }
+}
+
 static void arabicMenus(bool wide, bool shadow) {
     Ui ui;
     ui.codes = {0x8289, 0x828c, 0x826b, 0x8275, 0x8250, 0x8146, 0x8267, 0x826f, 0x826d, 0x82a0};
@@ -250,6 +368,79 @@ static void arabicMenus(bool wide, bool shadow) {
     assert(draw(176, 230, 200, 92, 5) > units + 8);
 }
 
+static void italianText(bool wide, bool shadow) {
+    Ui ui;
+    using namespace typography;
+    const float scale = wide ? .75f : 1.f;
+    const float offset = shadow ? 1.5f : 0.f;
+    ps2::gs::Vertex v{};
+    v.r = v.g = v.b = shadow ? 40 : 128;
+    ui.italianMenus = true;
+    ui.codes = {0x8289, 0x82dd, 0x8253, 0x8372, 0x8341, 0x8393, 0x834a, 0x8362, 0x82e8, 0x82f1};
+    ui.latin = {{4096, 9, 4}, {8192, 10, 9}, {12288, 9, 9}};
+    ui.kana = {0, 16384, 0, 0, 20480, 0, 0, 0, 24576, 28672};
+    ui.dsOffsets = {0, 4096, 8192, 12288};
+    ui.dsSteps = {0, 2.57f, 6.43f, 7.71f};
+    uint32_t rec[28]{};
+    for (Style font : {hd, ds}) {
+        auto menu = [&](int pos, unsigned i) {
+            float x = (pos + offset) * scale, end = x + 15 * scale;
+            float y = 78 + offset, bottom = y + 19.9375f;
+            rec[25] = 4096 * i;
+            assert(ui.dialogue(rec, v, 1, 0, x, end, y, bottom, font) == LatinBitmap::command);
+            assert(rec[25] == ui.latin[i].mask);
+            return (x + end) * .5f / scale - offset;
+        };
+        const float first = menu(32, 0);
+        const float next = menu(40, 0);
+        assert(next - first < 5 && next - first > 3);
+        assert(menu(56, 1) - next > 9); // word space
+        assert(std::abs(menu(112, 0) - first - 80) < .001f); // second column
+        assert(std::abs(menu(144, 2) - 148) < .001f && std::abs(menu(152, 2) - 156) < .001f); // aligned digits
+        assert(std::abs(menu(160, 0) - first - 128) < .001f);
+
+        // Italian encounter text uses a shorter blank before an enemy
+        // name than the victory message. Preserve both word boundaries.
+        auto battle = [&](int top, int pos) {
+            const auto clip = uint64_t(top) << 32 | uint64_t(int(496 * scale) - 1) << 16;
+            float x = (pos + offset) * scale, end = x + 15 * scale;
+            float y = top + offset, bottom = y + 19;
+            rec[25] = 0;
+            assert(ui.dialogue(rec, v, 2, clip, x, end, y, bottom, font) == LatinBitmap::battle);
+            return (x + end) * .5f / scale - offset;
+        };
+        for (int top : {316, 342}) {
+            const float a = battle(top, 48);
+            const float b = battle(top, 57);
+            const float c = battle(top, 72);
+            assert(c - b > b - a + 3);
+        }
+    }
+    auto name = [&](unsigned i, float pos, float height, bool space, float correction) {
+        rec[25] = i * 4096;
+        float shift = 0;
+        const bool blank = ui.wordSpace(rec, v, 2, 42, pos * scale, 15 * scale, 342, height, i, shift);
+        assert(blank == space && shift == correction * scale);
+        return rec[25];
+    };
+    name(3, 48, 19, false, 0);
+    assert(name(4, 65, 19, false, 0) == ui.kana[4]);
+    name(5, 74, 19, false, 7);
+    name(6, 90, 19, false, 7);
+    name(7, 106, 19, true, 0);
+    name(3, 48, 19, false, 0);
+    name(7, 64, 19, false, 0); // small tsu inside a name
+    name(0, 48, 19, false, 0);
+    assert(name(1, 57, 19, false, 0) != ui.kana[1]);
+    name(7, 67, 19, true, 0);
+    name(3, 36, 19.9375f, false, 0);
+    assert(name(8, 52, 19.9375f, false, 0) == ui.kana[8]);
+    assert(name(9, 60, 19.9375f, false, 8) == ui.kana[9]);
+    assert(ui.battleRow(316, int(496 * scale)));
+    ui.italianMenus = false;
+    assert(!ui.battleRow(316, int(496 * scale)));
+}
+
 static void fontSwitch() {
     Ui ui;
     ui.firstMask = 1024;
@@ -262,7 +453,8 @@ static void fontSwitch() {
     uint32_t record[28]{};
     for (float scale : {1.f, .75f}) {
         auto space = [&](unsigned i, float x) {
-            return ui.wordSpace(record, v, 1, 42, x * scale, 15 * scale, 342, 19, i);
+            float shift = 0;
+            return ui.wordSpace(record, v, 1, 42, x * scale, 15 * scale, 342, 19, i, shift);
         };
         assert(!space(2, 46) && space(3, 55));
         assert(!space(0, 46) && !space(3, 62));
@@ -568,11 +760,16 @@ int main() {
     bitmapSize(true);
     translatedChoices(false);
     translatedChoices(true);
+    enemyPlate(false);
+    enemyPlate(true);
     for (bool wide : {false, true}) {
         for (bool shadow : {false, true}) {
+            italianText(wide, shadow);
+            tacticsMenu(wide, shadow);
             japaneseMessage(wide, shadow);
             partyGrid(wide, shadow);
             battleLine(wide, shadow);
+            compactWisdom(wide, shadow);
             arabicMenus(wide, shadow);
             const float scale = wide ? .75f : 1.f;
             const float offset = shadow ? 1.5f : 0.f;

@@ -6,7 +6,7 @@
   "inputs": [{
     "id": "game",
     "role": "game",
-    "label": "Dragon Quest V for PS2, Japan, English v1.2 DQ, Chinese patch, Arabic patch or Spanish v1.0.2 (.iso or .chd)",
+    "label": "Dragon Quest V for PS2, Japan, English v1.2 DQ, Chinese patch, Arabic patch, Spanish v1.0.2 or Italian v1.3 (.iso or .chd)",
     "help": "Choose your PS2 disc image. Setup verifies the full disc and keeps an ISO for offline rebuilds. Allow at least 5 GB free.",
     "formats": [{"type": "file", "extensions": ["iso", "chd"]}],
     "dumps": [
@@ -14,6 +14,7 @@
       {"name": "English v1.2 DQ ISO", "size": 2654199808, "crc32": "d36dcc95"},
       {"name": "Chinese patch ISO", "size": 2558394368, "crc32": "78f86839"},
       {"name": "Arabic patch ISO", "size": 3931742208, "crc32": "d1962d29"},
+      {"name": "Italian v1.3 ISO", "size": 2550650880, "crc32": "76e495be"},
       {"name": "Spanish v1.0.2 ISO", "size": 2654175232, "crc32": "563d7a24"},
       {"name": "Chinese patch CHD", "size": 1216148756, "crc32": "7267dbea"}
     ]
@@ -29,7 +30,7 @@
     "label": "Verify the disc and prepare Bianca",
     "program": ["DQ5-v0.4.4-Linux-x64.AppImage", "dq5", "dq5.exe"],
     "args": ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"],
-    "done": ["{data}/game/ready-62", "{data}/game/library-62", "{data}/game/disc.iso", "{data}/game/play"],
+    "done": ["{data}/game/ready-63", "{data}/game/library-63", "{data}/game/disc.iso", "{data}/game/play"],
     "keeps_copy": true
   },
   "start": {
@@ -82,8 +83,14 @@
     },
     {
       "id": "fps", "label": "Rendering frame rate", "in": "args",
-      "help": "Render an extra pose between game updates. Music, input and battle timing stay at the original speed.",
-      "choices": [{"label": "60 FPS", "args": ["--fps", "60"]}, {"label": "30 FPS (original)", "args": ["--fps", "30"]}]
+      "help": "Interpolate motion between game updates. Music, input and battle timing stay at the original speed.",
+      "choices": [{"label": "60 FPS", "args": ["--fps", "60"]}, {"label": "30 FPS (original)", "args": ["--fps", "30"]},
+        {"label": "90 FPS", "args": ["--fps", "90"]},
+        {"label": "120 FPS", "args": ["--fps", "120"]},
+        {"label": "144 FPS", "args": ["--fps", "144"]},
+        {"label": "165 FPS", "args": ["--fps", "165"]},
+        {"label": "240 FPS", "args": ["--fps", "240"]},
+        {"label": "unlimited FPS", "args": ["--fps", "unlimited"]}]
     },
     {
       "id": "crt", "label": "CRT filter (F3)", "in": "args",
@@ -162,7 +169,8 @@
         {"label": "Chinese", "args": ["--language", "zh"]},
         {"label": "English", "args": ["--language", "en"]},
         {"label": "Arabic", "args": ["--language", "ar"]},
-        {"label": "Spanish", "args": ["--language", "es"]}
+        {"label": "Spanish", "args": ["--language", "es"]},
+        {"label": "Italian", "args": ["--language", "it"]}
       ]
     },
     {
@@ -174,8 +182,8 @@
       ]
     },
     {
-      "id": "kana", "label": "Japanese names in English or Spanish", "in": "args",
-      "help": "Use missing kana from your installed Japanese copy in English or Spanish. Requires both discs and Mods off.",
+      "id": "kana", "label": "Japanese names in English, Spanish or Italian", "in": "args",
+      "help": "Use missing kana from your installed Japanese copy in English, Spanish or Italian. Requires both discs and Mods off.",
       "choices": [{"label": "Off", "args": []}, {"label": "On", "args": ["--kana"]}]
     },
     {
@@ -235,7 +243,8 @@
     "{data}/saves/zh/mods",
     "{data}/saves/en/mods",
     "{data}/saves/ar/mods",
-    "{data}/saves/es/mods"
+    "{data}/saves/es/mods",
+    "{data}/saves/it/mods"
   ],
   "folders": {
     "game": [{"path": "{data}/game"}],

@@ -253,7 +253,7 @@ struct BrideAdapter {
                 undo(ram);
             return;
         }
-        GuestActor::localize(ram, (s.language() == "en" || s.language() == "es"));
+        GuestActor::localize(ram, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
         Wardrobe::apply(ram, lib);
         if (flags.test(M::spouseJoined) == true && m.word(record + 328) == 1 && m.word(record + 220) == 0) {
             // Transfer the actual cartridge recruit's initial level and attributes.
@@ -285,7 +285,7 @@ struct BrideAdapter {
                 room = v.map;
                 common = system;
                 loaded = scene;
-                words(ram, system, (s.language() == "en" || s.language() == "es"));
+                words(ram, system, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
                 if (lib.pages.contains(40057)) {
                     if (FamilyEvents::install(ram, world ? std::string_view{"world"} : std::string_view{room},
                                               text, flags.test(M::spouseJoined) == true,
@@ -294,7 +294,7 @@ struct BrideAdapter {
                     else
                         loaded = 0;
                 } else if (!world)
-                    words(ram, scene, (s.language() == "en" || s.language() == "es"));
+                    words(ram, scene, (s.language() == "en" || s.language() == "es" || s.language() == "it"));
             }
             bianca::Field f;
             if (s.field(v.stamp, f))

@@ -27,10 +27,13 @@ enum Key {
     translation,
     invertX,
     quickAction,
+    itemIcons,
+    battlePortraits,
+    portraitFrame,
     count
 };
 constexpr int maximum[count] = {5, 4, 2, 4, 1, 9, 1, 1, 8, 8, 8, rates::maximum, rates::maximum, rates::maximum,
-                                8, 1, 2, 1, 1, typography::count - 1, 1, typography::FontSize::count - 1, 1, 1, 1};
+                                8, 1, 2, journey::rateCount - 1, 1, typography::count - 1, 1, typography::FontSize::count - 1, 1, 1, 1, 1, 1, 1};
 inline std::array<int, count> initial, current;
 static std::string path() {
     return ps2::os::utf8(ps2::os::path(g_keys_path).parent_path() / "preferences.ini");
@@ -39,7 +42,7 @@ constexpr const char *keys[count] = {"filter", "scale",    "text",     "crop",  
                                      "wide",   "layout",   "exp",      "gold",     "speed",      "encounters",
                                      "drops",  "recruits", "dialogue", "autosave", "mode",       "fps",
                                      "portraits", "font-style", "speaker-box", "font-size",
-                                     "translation", "invert-x", "quick-action"};
+                                     "translation", "invert-x", "quick-action", "item-icons", "battle-portraits", "portrait-frame"};
 // One writer owns preferences.ini.tmp. Only whole snapshots cross the
 // thread boundary, so consecutive edits can share one durable write.
 struct Writer {
@@ -131,7 +134,7 @@ static void load(bool &fullscreen) {
                1,
                1,
                g_retro ? (ps2::os::env("DQ5_FIELDS") == "1" ? 2 : 1) : 0,
-               ps2::os::env("DQ5_FPS") != "30",
+               journey::rateIndex(ps2::os::env("DQ5_FPS")),
                0,
                0,
                0,
@@ -167,6 +170,11 @@ static void load(bool &fullscreen) {
         current[mode] = initial[mode];
     journey::mode = current[mode];
     journey::motion = current[fps];
+    journey::itemIcons = current[itemIcons] != 0;
+    journey::battlePortraits = current[battlePortraits] != 0;
+    journey::portraitFrame = current[portraitFrame] != 0;
+    std::fprintf(stderr, "[preferences] fps %s item-icons %d battle-portraits %d portrait-frame %d\n",
+                 journey::rateName(current[fps]).c_str(), current[itemIcons], current[battlePortraits], current[portraitFrame]);
     // Explicit launch choices only override this session. Keep the profile
     // intact until the player changes Font Style in Picture settings.
     const auto style = ps2::os::env("DQ5_FONT_STYLE");

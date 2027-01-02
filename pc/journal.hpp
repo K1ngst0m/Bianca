@@ -26,8 +26,22 @@ namespace fs = std::filesystem;
 constexpr int manual = 5, lastSession = manual + 3, slots = lastSession + 1, width = 480, height = 270;
 inline std::atomic<bool> restoring{}, splice{};
 inline std::atomic<bool> playing{}, automatic{true}, hurry{}, talking{};
-inline std::atomic<bool> portraits{false}, speakerBox{false};
+inline std::atomic<bool> portraits{false}, speakerBox{false}, battlePortraits{}, portraitFrame{}, itemIcons{};
+// Preserve the original 0/1 preference values for 30 and 60 Hz.
+inline constexpr int frameRates[]{30, 60, 90, 120, 144, 165, 240, 0};
+inline constexpr int rateCount = std::size(frameRates);
+inline std::string rateName(int index) {
+    if (index < 0 || index >= rateCount) index = 1;
+    return frameRates[index] ? std::to_string(frameRates[index]) : "Unlimited";
+}
+inline int rateIndex(std::string_view value) {
+    if (value == "unlimited") return rateCount - 1;
+    for (int i = 0; i < rateCount - 1; ++i)
+        if (rateName(i) == value) return i;
+    return 1;
+}
 inline std::atomic<int> mode{0}, motion{-1};
+inline std::atomic<unsigned> gamescopeHz{}; // zero outside Deck Game Mode
 inline bool custom = false;
 inline std::atomic<unsigned> rate{1}, sharp{1};
 inline std::atomic<int> requested{-1}, confirmedCard{-1};

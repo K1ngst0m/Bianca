@@ -10,7 +10,7 @@ fn uiMask(base: u32, st: vec2<f32>) -> f32 {
     if ((base & 0x80000000u) != 0u) {
         let xy=vec2<u32>(clamp(floor(st*128.),vec2<f32>(0.),vec2<f32>(127.)));
         let bit=xy.y*128u+xy.x;
-        return f32((tables[(base & 0x7fffffffu)+bit/32u]>>(bit%32u))&1u);
+        return f32((tables[(base & 0x1fffffffu)+bit/32u]>>(bit%32u))&1u);
     }
     let v=st*128.0-0.5;
     let a=vec2<i32>(floor(v));
@@ -58,7 +58,17 @@ fn uiPaint(kind: u32, base: u32, local: vec2<f32>, extent: vec2<f32>) -> vec2<f3
         let ratio=select(vec2<f32>(1.),vec2<f32>(120./126.,124./113.),kind==17u);
         let point=(unit-0.5)*ratio+0.5;
 
-        if ((base & 0x80000000u) != 0u) { return vec2<f32>(1.,uiMask(base,point)); }
+        if ((base & 0x80000000u) != 0u) {
+            // A single sample must land inside each source column. At 1x
+            // the wide layout has only one screen pixel per Latin dot.
+            if (SCALE == 1u && (base & 0x40000000u) != 0u) {
+                let phase = select(0., 0.5, (base & 0x20000000u) != 0u);
+                let col = (point.x - 0.5) * min(14., extent.x) + 7.;
+                let u = (floor(col - phase) + phase + 0.5) / 14.;
+                return vec2<f32>(1.,uiMask(base,vec2f(u,point.y)));
+            }
+            return vec2<f32>(1.,uiMask(base,point));
+        }
         // Integrate a small sample footprint. No filtering of console ink.
         let d=ratio*vec2<f32>(0.25/f32(SCALE))/extent;
         let o=vec2<f32>(d.x,-d.y);

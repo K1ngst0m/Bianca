@@ -53,7 +53,7 @@ inline std::vector<uint8_t> inflate(Block data) {
     }
     return out;
 }
-inline Block member(Block data, std::string_view tag) {
+inline Block member(Block data, std::string_view tag, bool externalTail = false) {
     unsigned count = number(data, 0);
     if (data.size() < 16 || count > (data.size() - 16) / 8)
         throw std::runtime_error("Invalid scene directory");
@@ -62,6 +62,9 @@ inline Block member(Block data, std::string_view tag) {
         unsigned start = number(data, 16 + 8 * i), len = number(data, 20 + 8 * i);
         if (!len)
             continue;
+        // The Italian soout scene places its last message bank outside
+        // the local chain. No bytes from that bank belong to this view.
+        if (externalTail && i + 1 == count && start == data.size()) continue;
         if (start < 16 + count * 8 || start > data.size() || tag.size() > data.size() - start)
             throw std::runtime_error("Invalid scene member offset");
         // Some editions retained the previous size of a translated

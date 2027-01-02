@@ -21,7 +21,7 @@ Add `--previous "path/to/old-data"` to the audit command to test an upgrade. Use
 
 Also test the [client workflow](../PLAY.md). Confirm that the client offers a rebuild after an incompatible update and retains the game page settings.
 
-Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. The launcher checks `ready-62`, `library-62`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-62` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
+Bump [version](version) when changing runtime, host or translation code compiled into `game/play`. Update `prepare.done` in the [manifest](../recomplauncher.json) at the same time. The launcher checks `ready-63`, `library-63`, `disc.iso` and `play` in `{data}/game`. The first disc stays in that directory. Other discs have their own subdirectories with separate players and markers. Setup writes `library-63` only after all retained editions are ready. Documentation and compatible launcher changes can keep the existing version. Preserve setting IDs and choice order.
 
 Under the library lock, setup moves replaced files into `game/.setup-undo`. A failed install restores all affected editions. After a process interruption the next launch of this version restores them before reading language choices. Renaming the log to `.setup-undo.done` commits the library. Cleanup can resume independently. The log never includes a card or snapshot.
 
@@ -52,6 +52,7 @@ The manifest lists measured file sizes and CRC32 values for the client's disc pi
 | Japanese | ISO | 2549121024 | f86ffca5 |
 | English v1.2 DQ | ISO | 2654199808 | d36dcc95 |
 | Arabic patch | ISO | 3931742208 | d1962d29 |
+| Italian v1.3 | ISO | 2550650880 | 76e495be |
 | Spanish v1.0.2 | ISO | 2654175232 | 563d7a24 |
 | Chinese patch | ISO | 2558394368 | 78f86839 |
 | Chinese patch | CHD | 1216148756 | 7267dbea |

@@ -1,7 +1,8 @@
 """Synthetic fixtures for the optional cartridge import."""
+import struct
 import unittest
 
-from import_ds import anchors, sentence
+from import_ds import anchors, item_icons, sentence
 
 
 def topic(room, number):
@@ -9,6 +10,23 @@ def topic(room, number):
 
 
 class ContextTests(unittest.TestCase):
+    def test_item_bank_offset_wrap(self):
+        start = 32 + 2024
+        bank = bytearray(start + 336 * 1024 + 512)
+        struct.pack_into("<4I", bank, 16, 337, 32, 2024, len(bank) - start)
+        bank[start + 256 * 1024 + 64] = 1
+        struct.pack_into("<H", bank, len(bank) - 510, 31)
+        files = {"data/G2D/ICON/item32.mpt": bank}
+        icons = item_icons(files)
+        self.assertEqual(icons[:8], b"B5ICON01")
+        self.assertEqual(len(icons), 8 + 264 * 4096)
+        self.assertEqual(icons[8:8+4096], bytes(4096))
+        pos = 8 + 256 * 4096 + 8 * 4
+        self.assertEqual(icons[pos:pos+4], bytes((255, 0, 0, 255)))
+        bank.pop()
+        with self.assertRaises(ValueError):
+            item_icons(files)
+
     def test_chapter_order(self):
         line = "\u30a2\u30a4\u30a6\u30a8\u30aa\u30ab"
         match = anchors({50: line, 51: line, 52: line},
