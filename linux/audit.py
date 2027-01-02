@@ -175,8 +175,9 @@ def verify_launcher(manifest):
             or ".chd" not in game["label"].lower()
             or not any({"iso", "chd"} <= set(f.get("extensions", [])) for f in game["formats"])):
         raise ValueError("The required game picker must accept ISO and CHD")
-    if len({(d["size"], d["crc32"]) for d in game["dumps"]}) != 6:
-        raise ValueError("Expected five ISO fingerprints and the verified CHD")
+    fingerprints = {(d["size"], d["crc32"]) for d in game["dumps"]}
+    if len(fingerprints) != 7 or (2550650880, "76e495be") not in fingerprints:
+        raise ValueError("Expected six ISO fingerprints including Italian v1.3 and the verified CHD")
     prepare = manifest["prepare"]
     if (not prepare["keeps_copy"] or prepare["args"] != ["--prepare", "--game={input:game}", "--ds={input:dlc1}", "--data={data}"]
             or manifest["start"]["args"] != ["--data={data}"]):
@@ -200,6 +201,9 @@ def verify_launcher(manifest):
     if [c["args"] for c in settings.get("font_size", {}).get("choices", [])] != [
             [], *(["--font-size", n] for n in ("85", "100", "110", "120"))]:
         raise ValueError("Unexpected font size choices")
+    rates = ("60", "30", "90", "120", "144", "165", "240", "unlimited")
+    if [c["args"] for c in settings.get("fps", {}).get("choices", [])] != [["--fps", rate] for rate in rates]:
+        raise ValueError("Unexpected frame rate choices or default")
     for key in ("encounter_rate", "drop_rate", "recruit_rate"):
         flag = "--" + key.replace("_", "-")
         args = [[], *([flag, v] for v in ("0", "0.25", "0.5", "2", "4", "8", "16", "max"))]
@@ -257,7 +261,7 @@ def verify_crt(tree, manifest):
 
 
 def verify(folder, previous=None):
-    stem = "DQ5-v0.4.4-Linux-x64"
+    stem = "DQ5-v0.5.0-Linux-x64"
     image = folder / (stem + ".AppImage")
     tar = folder / (stem + ".tar.zst")
     expected = (folder / "SHA256SUMS").read_text().splitlines()

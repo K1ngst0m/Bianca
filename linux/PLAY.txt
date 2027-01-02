@@ -1,4 +1,4 @@
-Bianca   /   Linux x64   /   v0.4.4
+Bianca   /   Linux x64   /   v0.5.0
 
 A Japanese PC playthrough reached the ending with boosts. The new routes
 were tested in sections. Back up your saves before updating.

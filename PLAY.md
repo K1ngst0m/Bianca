@@ -2,17 +2,17 @@
 
 [Home](README.md) · [Build from source](BUILD.md)
 
-The development build (runtime 63) adds Italian v1.3, DS item icons, battle portraits, continuous menu audio and frame rates above 60 FPS. These changes require a [new build](BUILD.md). The v0.4.4 downloads predate them.
+Bianca v0.5.0 (runtime 63) adds Italian v1.3, DS item icons, battle portraits, continuous menu audio and frame rates above 60 FPS. When updating, replace the full package and rebuild from your retained disc. In RecompLauncher, run **Set Up** again.
 
 ## What you need
 
 Use Windows x64 or Linux x86-64 (Ubuntu 22.04 or newer) with a working Vulkan driver and at least 5 GB free per language. The Windows build has been tested under Wine 11.23 on Linux only. Both builds include an offline compiler. You provide the PS2 game as an ISO or DVD CHD.
 
-Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic or [Spanish v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
+Use the original Japanese disc or a supported English v1.2 DQ, Chinese, Arabic, [Italian v1.3](PLAY.md#italian-v13) or [Spanish v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) translation. Setup checks the [SHA-256 of the full disc](tools/sources.py) after expanding any CHD. The edition determines the language. Each edition has its own memory card.
 
 ## Download the player
 
-Get [v0.4.4](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.4). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
+Get [v0.5.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.5.0). Extract the full Windows ZIP or Linux tar.zst into an empty folder. Keep the tools and license folders together with the program.
 
 **Windows** · Double-click `dq5.exe`. Choose your disc when prompted and leave the console open during setup. The game opens automatically. Double-click again to play. For options, open PowerShell in the extracted folder. Replace `./dq5` in the examples with `.\dq5.exe`. To change discs or prepare manually, run
 
@@ -24,8 +24,8 @@ Get [v0.4.4](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.4). Extract th
 **Linux and Steam Deck** · Open `dq5` in Desktop Mode and choose your disc. If KDialog and Zenity are unavailable, Bianca opens its own file browser. For the AppImage, make it executable first. To unpack it, use
 
 ```sh
-chmod +x DQ5-v0.4.4-Linux-x64.AppImage
-./DQ5-v0.4.4-Linux-x64.AppImage --appimage-extract
+chmod +x DQ5-v0.5.0-Linux-x64.AppImage
+./DQ5-v0.5.0-Linux-x64.AppImage --appimage-extract
 ```
 
 The extracted AppImage works without FUSE. Use the resulting `squashfs-root` directory just like the extracted tar.zst. The source archive on GitHub uses [different build commands](BUILD.md).

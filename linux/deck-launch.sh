@@ -7,7 +7,7 @@ data="$base/recomplauncher/recompdata"
 if [[ -x "$base/recomplauncher/dq5" && -f "$base/recomplauncher/version" ]]; then
     image="$base/recomplauncher/dq5"
 else
-    for version in 0.4.4 0.4.3 0.4.2 0.4.1 0.3.3 0.3.2 0.3.1 0.3.0; do
+    for version in 0.5.0 0.4.4 0.4.3 0.4.2 0.4.1 0.3.3 0.3.2 0.3.1 0.3.0; do
         image="$base/recomplauncher/DQ5-v$version-Linux-x64.AppImage"
         if [[ -x "$image" ]]; then break; fi
     done

@@ -4,7 +4,7 @@ Bianca is a native PC port of the PS2 version of **Dragon Quest V**.
 
 https://github.com/user-attachments/assets/22ebe1e5-15f2-4c7c-8eb0-3947c1fe88f6
 
-**[Download v0.4.4](https://github.com/K1ngst0m/Bianca/releases/tag/v0.4.4)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.4/DQ5-v0.4.4-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.4/DQ5-v0.4.4-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.4.4/DQ5-v0.4.4-Linux-x64.AppImage)
+**[Download v0.5.0](https://github.com/K1ngst0m/Bianca/releases/tag/v0.5.0)** · [Windows x64 ZIP](https://github.com/K1ngst0m/Bianca/releases/download/v0.5.0/DQ5-v0.5.0-Windows-x64.zip) · [Linux x64 tar.zst](https://github.com/K1ngst0m/Bianca/releases/download/v0.5.0/DQ5-v0.5.0-Linux-x64.tar.zst) · [AppImage](https://github.com/K1ngst0m/Bianca/releases/download/v0.5.0/DQ5-v0.5.0-Linux-x64.AppImage)
 
 ## Play
 
@@ -31,7 +31,7 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
   </tr>
 </table>
 
-The development build also supports **DS item icons** and **Battle portraits**. Import your own DS game, then turn on either option in Picture settings. Both are off by default. Enable **Portrait frame** to give battle portraits a silver border.
+Import your DS game to enable **DS item icons** and **Battle portraits** in Picture settings. If you imported it before v0.5.0, import it again to add the icons. Both are off by default. Enable **Portrait frame** to give battle portraits a silver border.
 
 ## Supported languages
 
@@ -42,8 +42,7 @@ The development build also supports **DS item icons** and **Battle portraits**. 
 | Chinese | Chinese patch |
 | Arabic | Arabic patch |
 | Spanish | [Spanish patch v1.0.2](https://alexen64bits.com/traduccion-dragon-quest-v.html) |
-
-The development build adds [Bottega Pixel Italian v1.3](https://www.bottegapixel.it/dragon-quest-v/). See [Italian setup](PLAY.md#italian-v13).
+| Italian | [Bottega Pixel v1.3](https://www.bottegapixel.it/dragon-quest-v/) · [Setup](PLAY.md#italian-v13) |
 
 Add each disc once. Choose a language in Settings or RecompLauncher for your next launch. Each language has its own saves.
 
@@ -55,11 +54,11 @@ Add each disc once. Choose a language in Settings or RecompLauncher for your nex
 - Quick-save with **F6**. Browse five manual saves and three autosaves with **F7**.
 - Switch between **HD** and **DS Font** lettering in [Picture settings](PLAY.md#display). No DS game required.
 - Set text speed separately and revisit dialogue with **F10**.
-- Play at 60 FPS or choose the original 30 FPS. The development build also offers 90, 120, 144, 165, 240 and Unlimited.
+- Play at 60 FPS by default or choose 30, 90, 120, 144, 165, 240 or Unlimited.
 - Play in 2× HD, Retro 240p or 240i.
 - Choose from five CRT filters in Settings. Toggle with **F3**.
 - Switch between widescreen and 4:3. Adjust the HUD separately.
-- Read menus and dialogue in HD.
+- Keep music and ambient sound playing while you browse menus.
 - Choose your confirm button. In-game hints follow your controls.
 - Set EXP, gold and game speed separately from 1× to 8× in Settings.
 - Adjust random encounters, item drops and monster recruitment separately.

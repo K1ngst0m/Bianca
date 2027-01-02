@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-name=DQ5-v0.4.4-Linux-x64
+name=DQ5-v0.5.0-Linux-x64
 dest=${1:-release}
 mkdir -p "$dest"
 test ! -e AppDir/recompdata
