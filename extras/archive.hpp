@@ -23,7 +23,7 @@ namespace extras {
 using File = std::filesystem::path;
 using Bytes = std::vector<uint8_t>;
 using View = std::span<const uint8_t>;
-inline constexpr size_t imageSize = 128u << 20;
+inline constexpr size_t imageSize = 128u << 20, trimmedSize = 96u << 20;
 inline void require(bool ok, const char *error) {
     if (!ok)
         throw std::runtime_error(error);
@@ -136,14 +136,16 @@ struct Archive {
                 (name[len - 3] | 32) != 'd' || (name[len - 2] | 32) != 's')
                 continue;
             require(selected == UINT32_MAX, "Choose a single DS image.");
-            require(SzArEx_GetFileSize(&table, i) == imageSize, "The DS image is not the expected size.");
+            const auto length = SzArEx_GetFileSize(&table, i);
+            require(length >= trimmedSize && length <= imageSize, "The DS image is not the expected size.");
             selected = i;
         }
         require(selected != UINT32_MAX, "The archive has no DS image.");
         UInt32 index = UINT32_MAX;
         size_t size{}, at{}, n{};
         require(SzArEx_Extract(&table, &input.vt, selected, &index, &output, &size, &at, &n,
-                               alloc, alloc) == SZ_OK && n == imageSize && at <= size && n <= size - at,
+                               alloc, alloc) == SZ_OK && n >= trimmedSize && n <= imageSize && at <= size &&
+                    n <= size - at,
                 "Cannot unpack the DS image. Try a plain .nds file.");
         return {output + at, output + at + n};
     }
@@ -151,16 +153,24 @@ struct Archive {
 
 struct Cartridge {
     Bytes data;
-    bool us{};
+    bool us{}, korean{};
     explicit Cartridge(const File &source) {
         require(std::filesystem::is_regular_file(source) && std::filesystem::file_size(source) <= 192u << 20,
                 "Select your DS .nds file or a .7z archive.");
         auto ext = source.extension().u8string();
-        data = (ext == u8".7z" || ext == u8".7Z") ? Archive().image(source) : readFile(source, imageSize, imageSize);
+        data = (ext == u8".7z" || ext == u8".7Z") ? Archive().image(source) : readFile(source, imageSize, trimmedSize);
         auto hash = digest(data);
         us = hash == "c042d82f33e7b0a8a58f72ff8534a9444cee67bdbd383cf6c6b2942de46dd974";
-        require(us || hash == "dc30e64bebbc1f79f71082508aed0b88a13de8c53637dbc92b08519f183c0a5d",
-                "Use an unmodified US or Japanese Dragon Quest V DS image.");
+        if (us || hash == "dc30e64bebbc1f79f71082508aed0b88a13de8c53637dbc92b08519f183c0a5d")
+            return;
+        // Copies of the Korean patch differ only in the padding after the
+        // length in their header. Compare the part which holds data.
+        size_t used = 0;
+        for (int i = 3; i >= 0; --i)
+            used = used << 8 | data[128 + i];
+        korean = used >= trimmedSize && used <= data.size() &&
+                 digest(View(data).first(used)) == "1649f2bbd4427d59d7bbb8c770cb7a8bf30dc1d713b005c7f134d664832e8d60";
+        require(korean, "Use an unmodified US or Japanese Dragon Quest V DS image or the Korean patch.");
     }
 };
 } // namespace extras

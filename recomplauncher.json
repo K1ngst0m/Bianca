@@ -24,7 +24,7 @@
     "role": "dlc",
     "optional": true,
     "label": "Optional DS content (.nds or .7z)",
-    "help": "Use your US or Japanese DS game. Its contents stay on this PC. Setup downloads two verified models from Bianca-Assets unless already installed.",
+    "help": "Use your US, Japanese or Korean-patched DS game. Its contents stay on this PC. Setup downloads two verified models from Bianca-Assets unless already installed.",
     "formats": [{"type": "file", "extensions": ["nds", "7z"]}]
   }],
   "prepare": {

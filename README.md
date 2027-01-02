@@ -18,7 +18,7 @@ You’ll need your own PS2 ISO or CHD, Vulkan and 5 GB per language.
 
 <a href="docs/showcase/ds-dance.gif"><img src="docs/showcase/ds-dance.gif" alt="Debora leads the Hero in a ballroom dance" width="224"></a>
 
-[Add your US or Japanese DS game](PLAY.md#optional-ds-content) and choose **Remaster** when you start a new adventure.
+[Add your US, Japanese or Korean-patched DS game](PLAY.md#optional-ds-content) and choose **Remaster** when you start a new adventure.
 
 - Meet **Debora** on the opening voyage. Later, you can choose her, Bianca or Nera as your bride.
 - Press **T** or click the **left stick** for **Party Chat**. Hold to pick a speaker, even in the wagon.

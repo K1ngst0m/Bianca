@@ -26,7 +26,7 @@ struct FamilyText {
             result.erase(0, 4);
         for (size_t p = 0; (p = result.find(hero, p)) != result.npos; p += 4)
             result.replace(p, 4, "@W1@");
-        return result;
+        return lib.korean ? korean::battleLine(result) : result;
     }
     std::string operator()(unsigned id) const {
         if (auto translated = lib.events.find(id); translated != lib.events.end())
@@ -35,6 +35,11 @@ struct FamilyText {
         if (it == lib.pages.end())
             return {};
         auto &page = it->second;
+        const bool listed = (id >= 9861 && id <= 9863) || id == 9868 || id == 9870;
+        if (lib.korean) {
+            const auto name = korean::read(lib.glyphs, page.name.data(), page.name.data() + page.name.size());
+            return korean::storyLine(lib, page, listed || page.name == Text{2} || korean::man(name));
+        }
         auto plain = [&](const Text &s) {
             std::string result;
             for (auto c : s) {
@@ -73,7 +78,7 @@ struct FamilyText {
             tag = "\x81\x96";
             text.erase(0, 3);
         }
-        bool man = (id>=9861 && id<=9863) || id==9868 || id==9870 || tag == "Rodrigo Briscoletti" || tag == "Harry" || tag == "Sancho" || tag == "Priest" ||
+        bool man = listed || tag == "Rodrigo Briscoletti" || tag == "Harry" || tag == "Sancho" || tag == "Priest" ||
                    tag == "Whitey" || tag == "Crispin" || tag == "Prince Albert" || tag == "Kon" ||
                    tag == son || tag == "\x90\x5f\x95\x83" || tag == "\x83\x54\x83\x93\x83\x60\x83\x87" ||
                    tag == "\x83\x8b\x83\x68\x83\x7d\x83\x93" || tag == "\x83\x77\x83\x93\x83\x8a\x81\x5b" ||

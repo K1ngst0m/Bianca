@@ -125,7 +125,7 @@ inline void warn(const string &body) {
 #endif
 
 inline Path offer() {
-    if (question("Add optional DS content?\n\nChoose your Japanese or US DS game. Bianca reads it locally and "
+    if (question("Add optional DS content?\n\nChoose your Japanese, US or Korean DS game. Bianca reads it locally and "
                  "downloads two verified art files from Bianca-Assets. You can also add it later."))
         return pick(cartridge);
     return {};

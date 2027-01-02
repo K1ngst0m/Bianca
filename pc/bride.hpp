@@ -1,5 +1,6 @@
 #pragma once
 #include "story_text.hpp"
+#include "korean_text.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <span>
@@ -97,6 +98,11 @@ std::map<unsigned, std::string> sceneText(const Library &lib, bool boat, bool en
         const auto &page = it->second;
         bool father = id == 184 || id == 187 || id == 264 || id == 11432 || id == 11438 || id == 11439 ||
                       (id >= 11446 && id <= 11451) || id == 11456;
+        if (lib.korean) {
+            if (auto line = korean::storyLine(lib, page, father); !line.empty())
+                out.emplace(id, std::move(line));
+            return;
+        }
         // Anonymous speakers in the English disc use a full-width marker.
         // An ASCII asterisk is a control character in these windows.
         bool anonymous = !lib.japanese && page.name.empty() && (id == 261 || id == 11426);

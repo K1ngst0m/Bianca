@@ -2,6 +2,7 @@
 #include "cartridge.hpp"
 #include "menu.hpp"
 #include "ds_overlay.hpp"
+#include "text_layout.hpp"
 #include "../engine/native.hpp"
 #include "../engine/encounter.hpp"
 #include "../engine/encounter_reader.hpp"
@@ -170,8 +171,9 @@ struct Group {
     // each twin. The kitten and the great sabrecat follow at 19 and 20.
     unsigned son = 13, daughter = 16;
     bool debora;
+    const Library &script;
     Group(const Library &lib, const View &v, const Supplies &team, const Story &story, bool isDebora)
-        : debora(isDebora) {
+        : debora(isDebora), script(lib) {
         // Children retain their family portraits while their mother is away.
         if (debora || story.test(Milestone::floraRoute) == true) {
             son = debora ? 15 : 14;
@@ -257,7 +259,7 @@ struct Group {
         for (auto *t : {&p.name, &p.line}) {
             Text result;
             for (uint16_t c : *t) {
-                if (c >= 16)
+                if (c >= 16 || (script.korean && korean::particle(c)))
                     result.push_back(c);
                 else if (c == 6 && monsters.contains(actor) && !monsters.at(actor).empty()) {
                     auto &name = monsters.at(actor);
@@ -267,6 +269,8 @@ struct Group {
                 else
                     return false;
             }
+            if (script.korean)
+                korean::settle(result, script.glyphs);
             t->swap(result);
         }
         return !p.line.empty();
@@ -277,6 +281,8 @@ struct Group {
 inline void observeItems(detail::Game game) {
     using namespace ds_overlay;
     static std::array<std::string, std::size(story::articles)> last{};
+    static const unsigned blank =
+        ps2::os::env("DQ5_LANGUAGE") == "ko" ? typography::TextDecoder::koreanSpace : 0;
     bool changed = !labels();
     for (unsigned i = 1; i < last.size(); ++i) {
         auto label = detail::ItemTable::label(game.m, i);
@@ -290,7 +296,7 @@ inline void observeItems(detail::Game game) {
     for (unsigned i = 1; i < last.size(); ++i) {
         auto id = story::articles[i];
         if (!id) continue;
-        auto label = key(last[i]);
+        auto label = key(last[i], blank);
         if (label.size() < 2) continue;
         auto [entry, fresh] = index->emplace(std::move(label), id);
         if (!fresh && entry->second != id) entry->second = 0;
@@ -437,7 +443,7 @@ struct Director {
             publish(std::move(speech));
         } else if (!preview) {
             Page quiet;
-            quiet.line = lib.literal(lib.japanese ? U"\u2026\u2026" : U"...");
+            quiet.line = lib.literal(lib.japanese || lib.korean ? U"\u2026\u2026" : U"...");
             publish({std::move(quiet)});
         }
     }

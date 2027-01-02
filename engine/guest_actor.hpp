@@ -41,7 +41,9 @@ struct GuestActor {
     static constexpr unsigned record = 0x788030 + 5 * 348;
     static constexpr std::string_view name = "\x83\x66\x83\x7b\x83\x89";
     static constexpr std::string_view latin = "Debora";
-    static_assert(name.size() == latin.size() && name.size() < 10);
+    // In the character table of the Korean disc.
+    static constexpr std::string_view hangul = "\x81\x64\x81\xce\x81\x53";
+    static_assert(name.size() == latin.size() && name.size() == hangul.size() && name.size() < 10);
     static bool legacy(Memory m, unsigned offset) {
         if (m.half(offset) != 5 || m.half(offset + 2) != 5)
             return false;
@@ -62,13 +64,15 @@ struct GuestActor {
         return mode == Adventure::remaster || mode == Adventure::debora ||
                (mode == Adventure::unmarked && saved({{ram, Adventure::address + 1}}));
     }
-    // This companion has a fixed name. Keep both spellings readable on
+    // This companion has a fixed name. Keep every spelling readable on
     // imported adventure logs without touching any player-named member.
-    static void localize(uint8_t *ram, bool english) {
+    static void localize(uint8_t *ram, std::string_view language) {
         auto *label = ram + record + 58;
-        auto source = english ? name : latin;
-        if (!std::memcmp(label, source.data(), source.size()) && !label[source.size()])
-            std::memcpy(label, (english ? latin : name).data(), name.size());
+        const bool english = language == "en" || language == "es" || language == "it";
+        const auto target = english ? latin : language == "ko" ? hangul : name;
+        for (auto source : {name, latin, hangul})
+            if (!std::memcmp(label, source.data(), source.size()) && !label[source.size()])
+                std::memcpy(label, target.data(), target.size());
     }
     unsigned image{}, count{}, actors{}, model{}, key{}, node{};
     std::array<float, 4> pose{};

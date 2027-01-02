@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string_view>
 
 namespace extras {
@@ -128,6 +129,7 @@ struct Files {
 struct Rules {
     Output data;
     std::vector<uint32_t> heads;
+    std::set<uint32_t> brides;
     explicit Rules(const Files &files) {
         auto locations = files.level("floor_list");
         std::map<int, std::string_view> areas;
@@ -147,6 +149,8 @@ struct Rules {
                 data.raw(part(row, 28, 4));
                 data.raw(part(row, 0, 28));
                 heads.push_back(number(row, 4));
+                if (row[38] == 7)
+                    brides.insert(number(row, 4));
             }
             ++era;
         }
